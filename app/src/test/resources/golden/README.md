@@ -24,6 +24,8 @@
   AnyTLS 层版本 2 → 3、enableECH 后追加 false。逐条核对长度只增 1、移除新增零字节后其余字节相同；
   其他输入字段、357 × 3 的所有输出和预期诊断保持原样。原 v0–v2 字节仍在 kryo 历史样本中验证，
   不涉及用户数据库迁移。采集来自全新临时 Android 37.2 ARM64 / 16 KB 模拟器。
+- 导出不写 Clash API 控制接口（2026-11-30）：导出的配置不带本机 secret，sing-box 遇到空 secret 不做认证，
+  `settings-clash-api` 的 `export/export.txt` 按此删去 `experimental.clash_api`，运行与测速模式不变。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

@@ -469,13 +469,14 @@ private class ConfigBuild(
     }
 
     private fun MyOptions.applyLogAndClashApi() {
-        if (!forTest && settings.enableClashAPI) experimental = ExperimentalOptions().apply {
+        // 导出不写控制接口：导出的配置会被分享，不能带本机的 secret，而 sing-box 的 Clash API 遇到空 secret 不做认证
+        //（experimental/clashapi/server.go），原样运行时本机任何进程都能经回环端口读连接列表、切换节点
+        if (!forTest && !forExport && settings.enableClashAPI) experimental = ExperimentalOptions().apply {
             clash_api = ClashAPIOptions().apply {
                 external_controller = CLASH_API_LISTEN
                 external_ui = "../files/yacd"
-                // 没有 secret 时设备上任何应用都能经回环端口读连接列表、切换节点；导出的配置会被分享，
-                // 不能带本机的 secret。secret 由外壳在运行模式开了 Clash API 时取得（为空时生成并写回）
-                if (!forExport) secret = checkNotNull(settings.clashApiSecret) { "clash api secret was not captured" }
+                // secret 由外壳在运行模式开了 Clash API 时取得（为空时生成并写回）
+                secret = checkNotNull(settings.clashApiSecret) { "clash api secret was not captured" }
             }
         }
 
