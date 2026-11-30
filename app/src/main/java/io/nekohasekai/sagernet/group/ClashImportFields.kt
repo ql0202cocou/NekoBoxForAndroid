@@ -215,7 +215,7 @@ internal class ClashFields(
     }
 
     fun kept(vararg names: String) {
-        path(*names)?.let { recordAt(it, ClashFieldResult.KEPT, null) }
+        path(*names)?.let { recordAt(it, ClashFieldResult.KEPT) }
     }
 
     fun converted(reason: ClashFieldReason, vararg names: String) {
@@ -245,7 +245,7 @@ internal class ClashFields(
     fun keptIfFinalAt(path: List<String>, final: String?) {
         val value = valueAt(path) ?: return
         if (value.toString() != final) recordAt(path, ClashFieldResult.IGNORED, OVERRIDDEN)
-        else recordAt(path, ClashFieldResult.KEPT, null)
+        else recordAt(path, ClashFieldResult.KEPT)
     }
 
     // 解析器读进了这个嵌套对象：没有记录的子键逐个走未读分类
@@ -567,12 +567,11 @@ private fun ClashFields.v2ray(type: String, bean: StandardV2RayBean): Pair<Set<S
             }
         }
     }
-    if (vless) proxy.mihomoEntry("flow")?.let { entry ->
-        val path = listOf(entry.key as String)
-        val flow = entry.value
+    if (vless) mihomoPath("flow")?.let { path ->
+        val flow = valueAt(path)
         when {
             flow !is String -> recordAt(path, ClashFieldResult.IGNORED, INVALID_DROPPED)
-            flow.isEmpty() || flow == StandardV2RayBean.FLOW_VISION -> recordAt(path, ClashFieldResult.KEPT, null)
+            flow.isEmpty() || flow == StandardV2RayBean.FLOW_VISION -> recordAt(path, ClashFieldResult.KEPT)
             bean.isVisionFlow -> recordAt(path, ClashFieldResult.CONVERTED, EQUIVALENT_VALUE)
             else -> recordAt(path, ClashFieldResult.IGNORED, UNKNOWN_VALUE)
         }
@@ -705,16 +704,16 @@ private fun ClashFields.network(type: String, network: String?): String? {
     // 与解析器取同一个条目，记录保留原始键名；标准拼写优先于其它大小写写法。
     val path = listOf(proxy.mihomoEntry("network")!!.key as String)
     when {
-        network == "" || network == "tcp" || network == "ws" || network == "grpc" -> recordAt(path, ClashFieldResult.KEPT, null)
+        network == "" || network == "tcp" || network == "ws" || network == "grpc" -> recordAt(path, ClashFieldResult.KEPT)
         // 只有 VLESS 认 xhttp（VMess 的已在解析时被拒）
-        network == "xhttp" && type == "vless" -> recordAt(path, ClashFieldResult.KEPT, null)
+        network == "xhttp" && type == "vless" -> recordAt(path, ClashFieldResult.KEPT)
         // mihomo 的 trojan.go 只认 ws / grpc，其它值（h2、http、xhttp、kcp 等）一律当作 TCP 跑，解析器同样按 TCP 导入；
         // 值在这里不被认识，记「未知值，用了默认」
         type == "trojan" -> recordAt(path, ClashFieldResult.IGNORED, UNKNOWN_VALUE)
         // vmess / vless 的 h2 写成本应用的 http 传输（带 TLS 时是 h2；不带 TLS 的 h2c 已在解析时被拒）
         network == "h2" -> recordAt(path, ClashFieldResult.CONVERTED, EQUIVALENT_VALUE)
         // http 是 HTTP/1.1 伪装头，对应本应用不带 TLS 的 http 传输（带 TLS 的已在解析时被拒）
-        else -> recordAt(path, ClashFieldResult.KEPT, null)
+        else -> recordAt(path, ClashFieldResult.KEPT)
     }
     return optsKeyOf(type, network)
 }
@@ -750,13 +749,12 @@ private fun ClashFields.xhttpOpts(bean: StandardV2RayBean) {
             "host" -> keptIfFinalAt(at, bean.host)
 
             // 大小写与空白不同的写法规范成小写，值等价
-            else -> if (text == bean.xhttpMode) recordAt(at, ClashFieldResult.KEPT, null)
+            else -> if (text == bean.xhttpMode) recordAt(at, ClashFieldResult.KEPT)
             else recordAt(at, ClashFieldResult.CONVERTED, EQUIVALENT_VALUE)
         }
     }
 }
 
-// 解析器从一个 *-opts 对象写进 bean 的值：子键的原始路径，写的是 host（否则是 path），写入的值
 // mihomo 按传输固定的 ALPN；其它组合由节点的 alpn 决定。
 internal fun clashTransportAlpn(trojan: Boolean, network: String?): String? = when (network) {
     "ws" -> if (trojan) null else "http/1.1"
@@ -851,7 +849,7 @@ private fun ClashFields.httpOpts(bean: StandardV2RayBean) {
                 when {
                     joined != bean.host -> recordAt(path, ClashFieldResult.IGNORED, OVERRIDDEN)
                     value is List<*> -> recordAt(path, ClashFieldResult.CONVERTED, LIST_JOINED)
-                    else -> recordAt(path, ClashFieldResult.KEPT, null)
+                    else -> recordAt(path, ClashFieldResult.KEPT)
                 }
             }
         }
@@ -964,10 +962,10 @@ private fun ClashFields.hysteria(bean: HysteriaBean): Pair<Set<String>, ClashIna
             // 没写 obfs 时 mihomo 不混淆，本应用同样不混淆，口令不起作用
             if (obfs.isNullOrEmpty()) ignored(INACTIVE, "obfs-password") else kept("obfs-password")
         }
-        proxy.mihomoEntry("alpn")?.let { entry ->
-            val protocols = entry.value as? List<*> ?: return@let
+        mihomoPath("alpn")?.let { path ->
+            val protocols = valueAt(path) as? List<*> ?: return@let
             val reason = if (protocols.isEmpty()) DEFAULT_VALUE else MATCHES_RESULT
-            recordAt(listOf(entry.key as String), ClashFieldResult.IGNORED, reason)
+            recordAt(path, ClashFieldResult.IGNORED, reason)
         }
     }
     return (if (v1) HYSTERIA_KEYS else HYSTERIA2_KEYS) to echOptsInactive()
@@ -1006,27 +1004,21 @@ private fun ClashFields.tuic(bean: TuicBean): Pair<Set<String>, ClashInactive> {
 
 private fun ClashFields.wireGuard(): Pair<Set<String>, ClashInactive> {
     kept("server"); kept("port")
-    for (key in listOf("private-key", "public-key", "pre-shared-key", "allowed-ips")) {
-        val entry = proxy.mihomoEntry(key) ?: continue
-        val path = listOf(entry.key as String)
-        if (key == "allowed-ips" && entry.value is List<*>) {
-            recordAt(path, ClashFieldResult.CONVERTED, LIST_JOINED)
-        } else {
-            recordAt(path, ClashFieldResult.KEPT, null)
-        }
+    for (key in listOf("private-key", "public-key", "pre-shared-key")) recordAt(mihomoPath(key), ClashFieldResult.KEPT)
+    mihomoPath("allowed-ips")?.let { path ->
+        if (valueAt(path) is List<*>) recordAt(path, ClashFieldResult.CONVERTED, LIST_JOINED)
+        else recordAt(path, ClashFieldResult.KEPT)
     }
     // 裸 IP 导入时补上前缀（同 mihomo），是同一个地址的另一种写法
     for (key in listOf("ip", "ipv6")) {
-        val entry = proxy.mihomoEntry(key) ?: continue
-        val path = listOf(entry.key as String)
-        val address = entry.value?.toString()
+        val path = mihomoPath(key) ?: continue
+        val address = valueAt(path)?.toString()
         if (!address.isNullOrBlank() && '/' !in address) recordAt(path, ClashFieldResult.CONVERTED, EQUIVALENT_VALUE)
-        else recordAt(path, ClashFieldResult.KEPT, null)
+        else recordAt(path, ClashFieldResult.KEPT)
     }
     intField("mtu"); intField("persistent-keepalive")
-    proxy.mihomoEntry("reserved")?.let { entry ->
-        val path = listOf(entry.key as String)
-        val value = entry.value
+    mihomoPath("reserved")?.let { path ->
+        val value = valueAt(path)
         when {
             value is List<*> -> recordAt(path, ClashFieldResult.CONVERTED, LIST_JOINED)
             value == "" -> recordAt(path, ClashFieldResult.IGNORED, DEFAULT_VALUE)
