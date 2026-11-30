@@ -86,7 +86,7 @@ class ConfigPageStateTest : UiBehaviorBase() {
         // 绕过 Repository 直接改库（不发通知）：旋转若重读了库，改动就会出现在列表里
         ui.offMain {
             val first = SagerDatabase.proxyDao.getByGroup(model.groupId).first()
-            SagerDatabase.proxyDao.deleteById(first.id)
+            SagerDatabase.proxyDao.deleteByIds(listOf(first.id))
             SagerDatabase.groupDao.createGroup(
                 io.nekohasekai.sagernet.database.ProxyGroup(name = "Inserted under the hood")
                     .apply { userOrder = SagerDatabase.groupDao.nextOrder() ?: 1 }

@@ -1,7 +1,5 @@
 package io.nekohasekai.sagernet.uitest
 
-import android.os.Parcel
-import android.os.Parcelable
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import com.google.gson.JsonObject
@@ -21,7 +19,6 @@ import io.nekohasekai.sagernet.aidl.TrafficData
 import io.nekohasekai.sagernet.fmt.*
 import io.nekohasekai.sagernet.fmt.ssh.SSHBean
 import io.nekohasekai.sagernet.ui.profile.SSHSettingsActivity
-import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -247,21 +244,11 @@ class SSHAuthSwitchTest : UiTestBase() {
     private fun assertBackupCredentials(id: Long, auth: Int) {
         val snapshot = ui.bg { BackupRepository.readSnapshot(profile = true, rule = false)!! }
         val content = JSONObject()
-            .put("profiles", JSONArray(snapshot.profiles!!.map(::encoded)))
-            .put("groups", JSONArray(snapshot.groups!!.map(::encoded)))
+            .put("profiles", JSONArray(snapshot.profiles!!.map(::encodedParcelable)))
+            .put("groups", JSONArray(snapshot.groups!!.map(::encodedParcelable)))
         val restored = BackupRestore.decode(content, profile = true, rule = false, setting = false)
         assertEquals(0, restored.skipped)
         assertCredentials(restored.profiles!!.single { it.id == id }.sshBean!!, auth)
-    }
-
-    private fun encoded(value: Parcelable): String {
-        val parcel = Parcel.obtain()
-        return try {
-            value.writeToParcel(parcel, 0)
-            Util.b64EncodeUrlSafe(parcel.marshall())
-        } finally {
-            parcel.recycle()
-        }
     }
 
     private companion object {

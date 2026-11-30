@@ -244,7 +244,8 @@ private val SOCKS5_AUTH_ACCEPTED = byteArrayOf(5, 2, 1, 0)
  * 端口能连上，不发字节；否则一次写入 [socks5PasswordHandshake]，读满 4 字节，正好是 05 02 01 00 才算就绪，
  * 别的应答、读超时、连接被关闭都不算。
  */
-fun probeLocalPort(port: Int, auth: LocalSocksAuth?): String? =
+// 测试入口；生产路径走带截止时间与取消检查的版本
+internal fun probeLocalPort(port: Int, auth: LocalSocksAuth?): String? =
     probeLocalPort(port, auth, probeDeadline()) {}
 
 private fun probeLocalPort(

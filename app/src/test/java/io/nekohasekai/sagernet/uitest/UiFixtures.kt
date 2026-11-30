@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.uitest
 
+import android.os.Parcel
+import android.os.Parcelable
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupRepository
@@ -21,6 +23,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.utils.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import moe.matsuri.nb4a.utils.Util
 
 /**
  * 截图用的夹具数据，经现有 Repository / DAO 写入真实的 Room 库。
@@ -78,7 +81,7 @@ object UiFixtures {
                         tx: Long = 0, rx: Long = 0) {
             val entity = ProfileRepository.createProfile(group.id, bean)
             if (status != 0) SagerDatabase.proxyDao.updateStatus(entity.id, status, ping, error)
-            if (tx + rx != 0L) SagerDatabase.proxyDao.updateTraffic(entity.id, tx, rx)
+            if (tx + rx != 0L) SagerDatabase.proxyDao.addTraffic(entity.id, tx, rx, entity.trafficEpoch)
             profiles += entity
         }
 
@@ -206,5 +209,16 @@ object UiFixtures {
         uuid = FAKE_UUID
         token = "fake-token"
         sni = "node.example.net"
+    }
+}
+
+// 备份文件里一条记录的编码：Parcel 字节转 URL 安全 Base64（与 BackupFragment 写出的格式相同）
+internal fun encodedParcelable(value: Parcelable): String {
+    val parcel = Parcel.obtain()
+    return try {
+        value.writeToParcel(parcel, 0)
+        Util.b64EncodeUrlSafe(parcel.marshall())
+    } finally {
+        parcel.recycle()
     }
 }

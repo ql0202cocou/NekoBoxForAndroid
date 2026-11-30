@@ -42,6 +42,9 @@ class GroupSettingsActivity(
 
     // 选择结果重放得比异步初始化早（选择器在前台时进程死亡）时暂存在 ViewModel 里：
     // 初始化要把它们补回缓存，免得实体里的值盖掉用户刚选的。键见下面的常量
+    // 编辑器默认值与保存时用同一条规则：GroupManager.updateGroup 靠两者相等判断名称未被改动
+    private fun groupNameOrDefault(name: String?) = name?.takeIf { it.isNotBlank() } ?: "My group"
+
     fun ProxyGroup.init() {
         EditorCache.groupName = name ?: ""
         EditorCache.groupType = type
@@ -52,7 +55,7 @@ class GroupSettingsActivity(
         EditorCache.landingProxy = landingProxy
         EditorCache.frontProxyTmp = if (frontProxy >= 0) 3 else 0
         EditorCache.landingProxyTmp = if (landingProxy >= 0) 3 else 0
-        editor.groupDefaults = GroupEditorDefaults(name?.takeIf { it.isNotBlank() } ?: "My group", proxyServerNameserver.trim())
+        editor.groupDefaults = GroupEditorDefaults(groupNameOrDefault(name), proxyServerNameserver.trim())
         EditorCache.proxyServerNameserver = proxyServerNameserver
 
         val subscription = subscription ?: SubscriptionBean().applyDefaultValues()
@@ -66,7 +69,7 @@ class GroupSettingsActivity(
     }
 
     fun ProxyGroup.serialize() {
-        name = EditorCache.groupName.takeIf { it.isNotBlank() } ?: "My group"
+        name = groupNameOrDefault(EditorCache.groupName)
         type = EditorCache.groupType
         order = EditorCache.groupOrder
         isSelector = EditorCache.groupIsSelector

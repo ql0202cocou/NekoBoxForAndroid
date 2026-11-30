@@ -15,6 +15,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.muxProtocolName
 import io.nekohasekai.sagernet.fmt.v2ray.resolveWsEarlyData
 import io.nekohasekai.sagernet.fmt.v2ray.v2rayTransportOrNull
 import io.nekohasekai.sagernet.fmt.v2ray.xhttpParametersLost
+import io.nekohasekai.sagernet.ktx.uuidRegex
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.proxy.anytls.hasLocalSocksOverride
 import moe.matsuri.nb4a.proxy.anytls.usesNativeAnyTLSOverrides
@@ -32,7 +33,6 @@ enum class CoreTransport { TCP, HTTP_HEADER, H2, WS, QUIC, GRPC, HTTPUPGRADE, XH
 enum class V2RayIdMapping { COMMON, XRAY_REJECTED, CORE_DEPENDENT }
 
 private val compactId = Regex("[0-9A-Fa-f]{32}")
-private val canonicalId = Regex("[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
 private val xrayIdPrefix = Regex("-?[0-9A-Fa-f]{8}(-?[0-9A-Fa-f]{4}){3}-?[0-9A-Fa-f]{12}")
 
 internal fun v2rayIdMapping(id: String): V2RayIdMapping {
@@ -41,7 +41,7 @@ internal fun v2rayIdMapping(id: String): V2RayIdMapping {
     return when (id.toByteArray(Charsets.UTF_8).size) {
         in 1..30 -> V2RayIdMapping.COMMON
         in 32..36 -> when {
-            compactId.matches(id) || canonicalId.matches(id) -> V2RayIdMapping.COMMON
+            compactId.matches(id) || uuidRegex.matches(id) -> V2RayIdMapping.COMMON
             xrayIdPrefix.matchAt(id, 0) != null -> V2RayIdMapping.CORE_DEPENDENT
             else -> V2RayIdMapping.XRAY_REJECTED
         }

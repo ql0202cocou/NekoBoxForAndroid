@@ -293,9 +293,6 @@ data class ProxyEntity(
         @Query("SELECT * FROM proxy_entities WHERE id = :proxyId")
         fun getById(proxyId: Long): ProxyEntity?
 
-        @Query("DELETE FROM proxy_entities WHERE id IN (:proxyId)")
-        fun deleteById(proxyId: Long): Int
-
         // 与 getEntities 相同，按 SQLITE_MAX_VARIABLES 个参数分批；结果顺序不保证，调用方按自己的 id 顺序重建。
         @Transaction
         fun getGroupRefs(proxyIds: List<Long>): List<ProxyGroupRef> =
@@ -332,9 +329,6 @@ data class ProxyEntity(
 
         @Query("UPDATE proxy_entities SET tx = 0, rx = 0, trafficEpoch = trafficEpoch + 1 WHERE groupId = :groupId")
         fun resetGroupTrafficColumns(groupId: Long)
-
-        @Query("UPDATE proxy_entities SET tx = :tx, rx = :rx WHERE id = :id")
-        fun updateTraffic(id: Long, tx: Long, rx: Long)
 
         @Transaction
         fun getTrafficEpochs(ids: List<Long>): List<TrafficClearEpoch> =

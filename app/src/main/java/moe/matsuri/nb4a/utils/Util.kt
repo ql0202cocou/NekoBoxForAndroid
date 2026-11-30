@@ -321,14 +321,15 @@ object Util {
 
     private val SENSITIVE_KEY_NAMES = SENSITIVE_KEYS.mapTo(HashSet()) { it.lowercase() }
 
-    // 按值遮蔽：sources（本次生成的配置原文，JSON 或 YAML）里敏感键（SENSITIVE_KEYS，连字符当下划线）下的字符串值，
-    // 在 text 里出现就换成 ***；敏感键下的映射与列表整个算进去。给没有键名可依的自由文本用（核心的报错原文），
-    // redactSecrets 只认「键: 值」的写法。长的值先换，免得短值先截断它；解析不了的原文跳过
-    fun redactSecretValues(text: String, sources: List<String>): String = secretValueRedactor(sources)(text)
-
     // URI 解码，但保留字面加号（不当作空格）
     private fun decodeKeepingPlus(text: String): String = URLDecoder.decode(text.replace("+", "%2B"), "UTF-8")
 
+    // 单次遮蔽，等同 secretValueRedactor(sources)(text)
+    fun redactSecretValues(text: String, sources: List<String>): String = secretValueRedactor(sources)(text)
+
+    // 按值遮蔽：sources（本次生成的配置原文，JSON 或 YAML）里敏感键（SENSITIVE_KEYS，连字符当下划线）下的字符串值，
+    // 在 text 里出现就换成 ***；敏感键下的映射与列表整个算进去。给没有键名可依的自由文本用（核心的报错原文），
+    // redactSecrets 只认「键: 值」的写法。长的值先换，免得短值先截断它；解析不了的原文跳过。
     // 外核的两个输出流以及重启后的进程复用同一份只读表，不逐行解析配置或编译正则。
     fun secretValueRedactor(sources: List<String>): (String) -> String {
         val values = HashSet<String>()

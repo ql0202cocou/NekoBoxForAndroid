@@ -35,7 +35,7 @@ class ProfileDeleteTest : UiTestBase() {
         ProfileRepository.moveProfile(moved.id, target.id)
         SagerDatabase.proxyDao.updateOrder(first.id, 3)
         SagerDatabase.proxyDao.updateOrder(last.id, 7)
-        SagerDatabase.proxyDao.deleteById(old.id)
+        SagerDatabase.proxyDao.deleteByIds(listOf(old.id))
         val removed = Removed()
         ProfileRepository.addListener(removed)
         try {

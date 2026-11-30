@@ -351,7 +351,7 @@ internal fun planChain(entity: ProxyEntity, context: ChainPlanContext, checkHop:
 // 保留快照里的原名，供分享、导出以及可能在另一端拨号的同一节点使用。
 private fun AbstractBean.withLocalScope(interfaceIndex: (String) -> Int?): AbstractBean {
     val address = serverAddress ?: return this
-    if ('%' !in address || !address.isScopedIpv6Address()) return this
+    if (!address.isScopedIpv6Address()) return this
     val host = address.removeSurrounding("[", "]")
     val zone = host.substringAfter('%')
     if (zone.all { it in '0'..'9' }) return this

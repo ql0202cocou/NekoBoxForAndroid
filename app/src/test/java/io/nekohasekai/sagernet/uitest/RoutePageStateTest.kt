@@ -75,7 +75,7 @@ class RoutePageStateTest : UiTestBase() {
         ui.offMain {
             val first = SagerDatabase.rulesDao.getById(ids.first())!!.apply { name = "Renamed under the hood" }
             SagerDatabase.rulesDao.updateRule(first)
-            SagerDatabase.proxyDao.deleteById(opened.nodeId)
+            SagerDatabase.proxyDao.deleteByIds(listOf(opened.nodeId))
             SagerDatabase.rulesDao.createRule(RuleEntity(name = "Inserted under the hood", userOrder = SagerDatabase.rulesDao.nextOrder() ?: 1))
         }
         opened.main.rotate()

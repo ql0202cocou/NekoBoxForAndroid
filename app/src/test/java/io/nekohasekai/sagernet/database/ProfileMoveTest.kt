@@ -38,7 +38,7 @@ class ProfileMoveTest : UiTestBase() {
         val last = profile(target, "Last")
         // 目标组允许有空号：追加位置取最大序号，不能用节点数量代替。
         dao.updateOrder(last.id, 8)
-        dao.updateTraffic(moved.id, 1234, 5678)
+        dao.addTraffic(moved.id, 1234, 5678, moved.trafficEpoch)
         dao.updateStatus(moved.id, 3, 42, "synthetic previous error")
         db.execSQL("UPDATE proxy_entities SET uuid = 'move-test-uuid' WHERE id = ?", arrayOf(moved.id))
         DataStore.selectedProxy = moved.id
@@ -95,7 +95,7 @@ class ProfileMoveTest : UiTestBase() {
                 assertEquals(before, snapshot(first.id))
             }
             assertEquals(2, updates.rows.size)
-            dao.deleteById(first.id)
+            dao.deleteByIds(listOf(first.id))
             assertNull(ProfileRepository.moveProfile(first.id, target.id))
             assertEquals(2, updates.rows.size)
             assertEquals(listOf(second.id), dao.getByGroup(target.id).map { it.id })

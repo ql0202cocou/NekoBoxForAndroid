@@ -1,7 +1,5 @@
 package io.nekohasekai.sagernet.uitest
 
-import android.os.Parcel
-import android.os.Parcelable
 import io.nekohasekai.sagernet.database.BackupIntegrity
 import io.nekohasekai.sagernet.database.BackupIntegrityException
 import io.nekohasekai.sagernet.database.BackupRestore
@@ -14,7 +12,6 @@ import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.xhttpParametersLost
-import moe.matsuri.nb4a.utils.Util
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -34,21 +31,11 @@ class BackupXhttpImportTest : UiTestBase() {
             edit()
         })
 
-    private fun encoded(value: Parcelable): String {
-        val parcel = Parcel.obtain()
-        return try {
-            value.writeToParcel(parcel, 0)
-            Util.b64EncodeUrlSafe(parcel.marshall())
-        } finally {
-            parcel.recycle()
-        }
-    }
-
     private fun decode(profiles: List<ProxyEntity>, group: ProxyGroup = ProxyGroup(id = 1)) =
         BackupRestore.decode(
             JSONObject()
-                .put("profiles", JSONArray(profiles.map(::encoded)))
-                .put("groups", JSONArray(listOf(encoded(group)))),
+                .put("profiles", JSONArray(profiles.map(::encodedParcelable)))
+                .put("groups", JSONArray(listOf(encodedParcelable(group)))),
             profile = true, rule = false, setting = false,
         )
 
@@ -67,8 +54,8 @@ class BackupXhttpImportTest : UiTestBase() {
     fun invalidRoutePortsRejectTheSelectedRulesBeforeRestore() {
         fun restore(port: String, source: String) = BackupRestore.decode(
             JSONObject().put("rules", JSONArray(listOf(
-                encoded(RuleEntity(id = 1, port = "443")),
-                encoded(RuleEntity(id = 2, port = port, sourcePort = source)),
+                encodedParcelable(RuleEntity(id = 1, port = "443")),
+                encodedParcelable(RuleEntity(id = 2, port = port, sourcePort = source)),
             ))), false, true, false,
         )
         for (bad in listOf("65536", "-1", ", ,", "443:80", "1:2:3", ":abc", "80,443x")) {
@@ -130,12 +117,12 @@ class BackupXhttpImportTest : UiTestBase() {
                 initializeDefaultValues()
                 proxies = listOf(1L, target)
             })
-            val nodes = JSONArray(listOf(profile(1), invalid, chain).map(::encoded))
+            val nodes = JSONArray(listOf(profile(1), invalid, chain).map(::encodedParcelable))
             if (unknown) nodes.put(JSONObject.NULL)
             val backup = JSONObject()
                 .put("profiles", nodes)
-                .put("groups", JSONArray(listOf(encoded(ProxyGroup(id = 1)))))
-                .put("rules", JSONArray(listOf(encoded(RuleEntity(id = 1, outbound = target)))))
+                .put("groups", JSONArray(listOf(encodedParcelable(ProxyGroup(id = 1)))))
+                .put("rules", JSONArray(listOf(encodedParcelable(RuleEntity(id = 1, outbound = target)))))
             return BackupRestore.decode(backup, true, true, false)
         }
         val decoded = restore(99)

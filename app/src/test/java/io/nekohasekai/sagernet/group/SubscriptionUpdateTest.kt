@@ -29,7 +29,7 @@ class SubscriptionUpdateTest : UiTestBase() {
             fixture.update()
             val old = SagerDatabase.proxyDao.getByGroup(fixture.groupId).first()
             DataStore.selectedProxy = old.id
-            SagerDatabase.proxyDao.updateTraffic(old.id, 123, 456)
+            SagerDatabase.proxyDao.addTraffic(old.id, 123, 456, old.trafficEpoch)
             SagerDatabase.proxyDao.updateStatus(old.id, 1, 42, null)
             fixture.file.writeText(fixture.text().replace("#node-0", "#renamed"))
             val report = fixture.update()
@@ -177,7 +177,7 @@ class SubscriptionUpdateTest : UiTestBase() {
                 fixture.verify(443)
                 val ids = SagerDatabase.proxyDao.getIdsByGroup(fixture.groupId).sorted()
                 ids.forEach {
-                    SagerDatabase.proxyDao.updateTraffic(it, 1234, 5678)
+                    SagerDatabase.proxyDao.addTraffic(it, 1234, 5678, 0)
                     SagerDatabase.proxyDao.updateStatus(it, 1, 42, "old test error")
                 }
                 DataStore.selectedProxy = ids.last()
