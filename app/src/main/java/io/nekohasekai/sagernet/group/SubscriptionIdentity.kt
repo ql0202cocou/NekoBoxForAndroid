@@ -64,16 +64,34 @@ internal fun skipsBackgroundUpdate(subscription: SubscriptionBean, connected: Bo
 internal fun requiresProxyOnlyDownload(subscription: SubscriptionBean, byUser: Boolean): Boolean =
     !byUser && subscription.updateWhenConnectedOnly == true
 
-/** 远程订阅原文交给 Go 下载。要求它本身带有 authority，避免 HTTP 解析器宽松补斜杠后看似可用。 */
-fun isHttpSubscriptionLink(link: String): Boolean = try {
-    // Go 保留原始查询串（订阅过滤器可含 |），但拒绝原文里的控制字符。
-    val queryStart = link.indexOf('?')
-    val queryEnd = link.indexOf('#').let { if (it < 0) link.length else it }
-    val withoutQuery = if (queryStart in 0 until queryEnd) link.removeRange(queryStart, queryEnd) else link
-    link.none { it.code < 0x20 || it.code == 0x7f } &&
-        !URI(withoutQuery).rawAuthority.isNullOrEmpty() && link.toHttpUrlOrNull() != null
-} catch (_: URISyntaxException) {
-    false
+// 不成对的百分号转义：Go 的 url.Parse 拒绝路径和片段里的这种写法
+private val invalidPercentEscape = Regex("%(?![0-9A-Fa-f]{2})")
+
+/**
+ * 远程订阅原文交给 Go 下载，按 Go url.Parse 的宽严判断：
+ * - 原文本身要带 authority（scheme 后紧跟 //），避免 HTTP 解析器宽松补斜杠后看似可用；
+ *   authority 按 URI 规则校验，反斜杠、空格等主机里不合法的字符不放行；
+ * - 路径与片段只拒绝不成对的百分号转义，空格、| 等字符照常放行（Go 发请求时自行转义）；
+ * - 查询串原样保留（订阅过滤器可含 |），整条原文拒绝控制字符。
+ */
+fun isHttpSubscriptionLink(link: String): Boolean {
+    if (link.any { it.code < 0x20 || it.code == 0x7f } || link.toHttpUrlOrNull() == null) return false
+    val scheme = link.substringBefore(':')
+    val hierarchical = link.substring(scheme.length + 1)
+    if (!hierarchical.startsWith("//")) return false
+    val afterSlashes = hierarchical.substring(2)
+    val authority = afterSlashes.takeWhile { it != '/' && it != '?' && it != '#' }
+    if (authority.isEmpty()) return false
+    val valid = try {
+        !URI("$scheme://$authority").rawAuthority.isNullOrEmpty()
+    } catch (_: URISyntaxException) {
+        false
+    }
+    if (!valid) return false
+    val rest = afterSlashes.substring(authority.length)
+    val path = rest.takeWhile { it != '?' && it != '#' }
+    val fragment = rest.substringAfter('#', "")
+    return !invalidPercentEscape.containsMatchIn(path) && !invalidPercentEscape.containsMatchIn(fragment)
 }
 
 /**

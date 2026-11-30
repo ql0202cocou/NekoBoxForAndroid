@@ -106,6 +106,21 @@ class SubscriptionIdentityTest {
     }
 
     @Test
+    fun `路径与片段的宽松字符照 Go 放行，主机与转义仍严格`() {
+        // Go url.Parse 接受、下载照常的写法：片段带空格，路径带 | { } ^
+        for (link in listOf("https://a.example/sub?token=x#My Sub", "https://a.example/a|b",
+            "https://a.example/sub/{token}", "https://a.example/a^b#机场", "https://user@[2001:db8::1]:8443/sub")) {
+            assertTrue(link, isHttpSubscriptionLink(link))
+            assertTrue(link, isEditableSubscriptionLink(link))
+        }
+        // 主机里的反斜杠、空格，以及路径或片段里不成对的百分号转义，Go 同样拒绝
+        for (link in listOf("https://a.example\\@b.example/sub", "https://a .example/sub",
+            "https://a.example/%zz", "https://a.example/sub#%z")) {
+            assertFalse(link, isHttpSubscriptionLink(link))
+        }
+    }
+
+    @Test
     fun `手动更新沿用订阅原文也能识别明文 HTTP`() {
         val subscription = group().subscription!!.apply { updateWhenConnectedOnly = false }
         for (link in listOf("http://a.example/sub", "HtTp://a.example/sub", "  HTTP://a.example/sub  ")) {
