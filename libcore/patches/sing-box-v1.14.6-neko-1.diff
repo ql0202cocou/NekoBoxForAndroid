@@ -1,6 +1,6 @@
 diff -ruN --exclude=.git --exclude=NEKO.md a/box.go b/box.go
---- a/box.go	2026-11-04 15:27:02
-+++ b/box.go	2026-10-24 12:04:19
+--- a/box.go	2026-11-27 23:53:39
++++ b/box.go	2026-11-30 11:07:29
 @@ -151,7 +151,7 @@
  	var needCacheFile bool
  	var needClashAPI bool
@@ -23,7 +23,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/box.go b/box.go
  		router.AppendTracker(trafficManager)
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_http.go b/boxapi/go_http.go
 --- a/boxapi/go_http.go	1970-01-01 07:30:00
-+++ b/boxapi/go_http.go	2026-10-24 12:03:49
++++ b/boxapi/go_http.go	2026-11-30 11:07:30
 @@ -0,0 +1,30 @@
 +package boxapi
 +
@@ -57,7 +57,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_http.go b/boxapi/go_http.
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_net.go b/boxapi/go_net.go
 --- a/boxapi/go_net.go	1970-01-01 07:30:00
-+++ b/boxapi/go_net.go	2026-10-24 12:03:49
++++ b/boxapi/go_net.go	2026-11-30 11:07:30
 @@ -0,0 +1,23 @@
 +package boxapi
 +
@@ -84,7 +84,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_net.go b/boxapi/go_net.go
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server.go b/boxapi/v2ray_server.go
 --- a/boxapi/v2ray_server.go	1970-01-01 07:30:00
-+++ b/boxapi/v2ray_server.go	2026-10-24 12:03:49
++++ b/boxapi/v2ray_server.go	2026-11-30 11:07:30
 @@ -0,0 +1,41 @@
 +package boxapi
 +
@@ -129,7 +129,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server.go b/boxapi/v2r
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_stats_service.go b/boxapi/v2ray_stats_service.go
 --- a/boxapi/v2ray_stats_service.go	1970-01-01 07:30:00
-+++ b/boxapi/v2ray_stats_service.go	2026-10-24 12:03:49
++++ b/boxapi/v2ray_stats_service.go	2026-11-30 11:07:30
 @@ -0,0 +1,205 @@
 +package boxapi
 +
@@ -337,49 +337,48 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_stats_service.go b/box
 +	return counter
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default.go b/common/dialer/default.go
---- a/common/dialer/default.go	2026-11-04 15:27:02
-+++ b/common/dialer/default.go	2026-10-24 13:03:13
-@@ -25,6 +25,8 @@
+--- a/common/dialer/default.go	2026-11-27 23:53:39
++++ b/common/dialer/default.go	2026-11-30 11:07:30
+@@ -27,6 +27,8 @@
  	"github.com/database64128/tfo-go/v2"
  )
  
 +var DoNotSelectInterface = false
 +
  var (
- 	_ ParallelInterfaceDialer = (*DefaultDialer)(nil)
- 	_ UDPListener             = (*DefaultDialer)(nil)
-@@ -273,7 +275,7 @@
+ 	_ ParallelNetworkDialer = (*DefaultDialer)(nil)
+ 	_ UDPListener           = (*DefaultDialer)(nil)
+@@ -290,7 +292,7 @@
  	} else if address.IsDomain() {
  		return nil, E.New("domain not resolved")
  	}
--	if d.networkStrategy == nil {
-+	if DoNotSelectInterface || d.networkStrategy == nil {
- 		conn, err := listener.ListenNetworkNamespace[net.Conn](ctx, d.netns, func() (net.Conn, error) {
- 			switch N.NetworkName(network) {
- 			case N.NetworkUDP:
-@@ -296,6 +298,12 @@
- }
- 
- func (d *DefaultDialer) DialParallelInterface(ctx context.Context, network string, address M.Socksaddr, strategy *C.NetworkStrategy, interfaceType []C.InterfaceType, fallbackInterfaceType []C.InterfaceType, fallbackDelay time.Duration) (net.Conn, error) {
+-	if d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
++	if DoNotSelectInterface || d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
+ 		if d.netns == "" && address.Addr.Zone() == "" && isLinkScoped(address.Addr) {
+ 			if d.bindInterface != "" {
+ 				address.Addr = address.Addr.WithZone(d.bindInterface)
+@@ -333,7 +335,10 @@
+ 	if len(destinationAddresses) == 0 {
+ 		destinationAddresses = []netip.Addr{destination.Addr}
+ 	}
+-	if d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
 +	// DoNotSelectInterface 时接口选择与 Android VPN protect 语义冲突
 +	// （libcore 的 init 置 true，见 DialContext 的同名分支）：即使调用方
-+	// 显式传入非 nil strategy 也必须忽略，兜底走普通拨号
-+	if DoNotSelectInterface {
-+		return d.DialContext(ctx, network, address)
-+	}
- 	if strategy == nil {
++	// 显式传入非 nil strategy（路由规则的 network_strategy）也必须忽略，兜底走普通拨号
++	if DoNotSelectInterface || d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
+ 		strategy = nil
+ 	} else if strategy == nil {
  		strategy = d.networkStrategy
- 	}
-@@ -344,7 +352,7 @@
+@@ -386,7 +391,7 @@
  }
  
  func (d *DefaultDialer) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
--	if d.networkStrategy == nil {
-+	if DoNotSelectInterface || d.networkStrategy == nil {
+-	if d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
++	if DoNotSelectInterface || d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
  		packetConn, err := listener.ListenNetworkNamespace[net.PacketConn](ctx, d.netns, func() (net.PacketConn, error) {
  			listenConfig := d.udpListener
  			if d.autoDetectBindFunc != nil {
-@@ -370,7 +378,9 @@
+@@ -412,7 +417,9 @@
  }
  
  func (d *DefaultDialer) ICMPControl() control.Func {
@@ -390,22 +389,21 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default.go b/common/d
  		return d.dialer4.Control
  	}
  	interfaceControl := d.serialInterfaceControl(*d.networkStrategy, d.networkType, d.fallbackNetworkType)
-@@ -385,6 +395,11 @@
+@@ -442,7 +449,9 @@
  }
  
- func (d *DefaultDialer) ListenSerialInterfacePacket(ctx context.Context, destination M.Socksaddr, strategy *C.NetworkStrategy, interfaceType []C.InterfaceType, fallbackInterfaceType []C.InterfaceType, fallbackDelay time.Duration) (net.PacketConn, error) {
-+	// 同 DialParallelInterface：DoNotSelectInterface 时忽略显式传入的
+ func (d *DefaultDialer) listenSerialInterfacePacket(ctx context.Context, destination M.Socksaddr, strategy *C.NetworkStrategy, interfaceType []C.InterfaceType, fallbackInterfaceType []C.InterfaceType) (net.PacketConn, error) {
+-	if d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
++	// 同 DialParallelNetwork：DoNotSelectInterface 时忽略显式传入的
 +	// strategy，兜底走普通 ListenPacket
-+	if DoNotSelectInterface {
-+		return d.ListenPacket(ctx, destination)
-+	}
- 	if strategy == nil {
++	if DoNotSelectInterface || d.networkStrategy == nil || !d.canUseNetworkStrategy.Load() {
+ 		strategy = nil
+ 	} else if strategy == nil {
  		strategy = d.networkStrategy
- 	}
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go b/common/dialer/default_neko_test.go
 --- a/common/dialer/default_neko_test.go	1970-01-01 07:30:00
-+++ b/common/dialer/default_neko_test.go	2026-10-24 13:02:58
-@@ -0,0 +1,109 @@
++++ b/common/dialer/default_neko_test.go	2026-11-30 11:07:30
+@@ -0,0 +1,113 @@
 +package dialer
 +
 +import (
@@ -421,10 +419,13 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go 
 +
 +// 构造带非 nil networkStrategy、但没有 networkManager 的 dialer：一旦走进接口选择
 +// 路径就会解引用 nil networkManager 而 panic，走普通拨号 / 监听则正常返回。
-+// 以此断言 DoNotSelectInterface 让各个入口都绕开接口选择（Android VPN protect 依赖它）
++// 以此断言 DoNotSelectInterface 让各个入口都绕开接口选择（Android VPN protect 依赖它）。
++// v1.14.5 起入口还要求 canUseNetworkStrategy（NewDefault 置 true），不置位时上游代码自己就绕开了
 +func newStrategyDialer() *DefaultDialer {
 +	strategy := C.NetworkStrategyDefault
-+	return &DefaultDialer{networkStrategy: &strategy}
++	d := &DefaultDialer{networkStrategy: &strategy}
++	d.canUseNetworkStrategy.Store(true)
++	return d
 +}
 +
 +func withDoNotSelectInterface(t *testing.T) {
@@ -479,8 +480,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go 
 +		return closeOK(d.DialContext(context.Background(), "tcp", address))
 +	})
 +	// 调用方显式传入 strategy 也必须忽略
-+	noSelection(t, "DialParallelInterface", func() error {
-+		return closeOK(d.DialParallelInterface(context.Background(), "tcp", address, &strategy, nil, nil, 0))
++	noSelection(t, "DialParallelNetwork", func() error {
++		return closeOK(d.DialParallelNetwork(context.Background(), "tcp", address, nil, &strategy, nil, nil, 0))
 +	})
 +}
 +
@@ -493,8 +494,9 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go 
 +	noSelection(t, "ListenPacket", func() error {
 +		return closeOK(d.ListenPacket(context.Background(), destination))
 +	})
-+	noSelection(t, "ListenSerialInterfacePacket", func() error {
-+		return closeOK(d.ListenSerialInterfacePacket(context.Background(), destination, &strategy, nil, nil, 0))
++	noSelection(t, "ListenSerialNetworkPacket", func() error {
++		conn, _, err := d.ListenSerialNetworkPacket(context.Background(), destination, nil, &strategy, nil, nil, 0)
++		return closeOK(conn, err)
 +	})
 +}
 +
@@ -515,23 +517,9 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go 
 +		t.Fatalf("base control called %d times, want 1", called)
 +	}
 +}
-diff -ruN --exclude=.git --exclude=NEKO.md a/common/tls/utls_client.go b/common/tls/utls_client.go
---- a/common/tls/utls_client.go	2026-11-21 15:28:48
-+++ b/common/tls/utls_client.go	2026-11-21 15:29:20
-@@ -363,6 +363,10 @@
- 	weights := utls.DefaultWeights
- 	weights.TLSVersMax_Set_VersionTLS13 = 1
- 	weights.FirstKeyShare_Set_CurveP256 = 0
-+	// uTLS 的随机模板单独抽取支持组和首包密钥，不能在 HRR 里补发 ML-KEM。
-+	// 同时声明混合组并发送对应密钥，避免 TLS 1.3 对端选择未携带密钥的混合组。
-+	weights.CurveIDs_Append_X25519 = 1
-+	weights.KeyShare_Append_RandomGroups = 1
- 	randomizedFingerprint = utls.HelloRandomized
- 	randomizedFingerprint.Seed, _ = utls.NewPRNGSeed()
- 	randomizedFingerprint.Weights = &weights
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/tls/utls_randomized_neko_test.go b/common/tls/utls_randomized_neko_test.go
 --- a/common/tls/utls_randomized_neko_test.go	1970-01-01 07:30:00
-+++ b/common/tls/utls_randomized_neko_test.go	2026-11-21 15:29:20
++++ b/common/tls/utls_randomized_neko_test.go	2026-11-30 11:07:30
 @@ -0,0 +1,36 @@
 +//go:build with_utls
 +
@@ -570,17 +558,17 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/tls/utls_randomized_neko_tes
 +	}
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/constant/version.go b/constant/version.go
---- a/constant/version.go	2026-11-21 15:28:48
-+++ b/constant/version.go	2026-11-21 15:29:20
+--- a/constant/version.go	2026-11-27 23:53:39
++++ b/constant/version.go	2026-11-30 11:07:30
 @@ -1,3 +1,3 @@
  package constant
  
 -var Version = "unknown"
-+var Version = "1.14.4-neko-4"
++var Version = "1.14.6-neko-1"
 diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
---- a/dns/router.go	2026-11-04 15:27:02
-+++ b/dns/router.go	2026-10-24 12:03:49
-@@ -492,6 +492,8 @@
+--- a/dns/router.go	2026-11-27 23:53:39
++++ b/dns/router.go	2026-11-30 11:07:30
+@@ -500,6 +500,8 @@
  	transport adapter.DNSTransport
  	options   adapter.DNSQueryOptions
  	future    *dnsEvaluatedFuture
@@ -589,7 +577,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  }
  
  type dnsWalkSuspension struct {
-@@ -730,7 +732,7 @@
+@@ -738,7 +740,7 @@
  			if state.terminalFuture != nil && state.terminalIndex == state.ruleIndex {
  				return exchangeWithRulesResult{}, &dnsWalkSuspension{pending: &dnsPendingExchange{transport: state.terminalFuture.transport, future: state.terminalFuture}}
  			}
@@ -598,7 +586,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  		case *R.RuleActionReject:
  			if len(state.armedRules) > 0 {
  				return exchangeWithRulesResult{}, &dnsWalkSuspension{drain: true}
-@@ -785,7 +787,18 @@
+@@ -793,7 +795,18 @@
  		}
  		if suspension != nil {
  			if suspension.pending != nil {
@@ -618,7 +606,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  			}
  			if (suspension.await != nil && !suspension.await.resolved()) || (suspension.drain && len(state.armedRules) > 0) {
  				select {
-@@ -928,7 +941,7 @@
+@@ -936,7 +949,7 @@
  		callback(result)
  		return
  	}
@@ -627,7 +615,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  		cancelDNSFutures(state)
  		pending := suspension.pending
  		r.client.ExchangeAsync(adapter.OverrideContext(ctx), pending.transport, message, r.finalizeExchangeOptions(pending.options), nil, func(response *mDNS.Msg, err error) {
-@@ -1183,6 +1196,13 @@
+@@ -1262,6 +1275,13 @@
  		if responseCheck != nil && rejected {
  			continue
  		}
@@ -641,7 +629,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  		return response, transport, err
  	}
  }
-@@ -1333,10 +1353,15 @@
+@@ -1416,10 +1436,15 @@
  				dnsOptions.Strategy = r.defaultDomainStrategy
  			}
  			responseAddrs, err = r.client.Lookup(dnsCtx, transport, domain, dnsOptions, responseCheck)
@@ -658,7 +646,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  		}
  	}
  response:
-@@ -1358,6 +1383,15 @@
+@@ -1441,6 +1466,15 @@
  		}
  	}
  	return false
@@ -676,7 +664,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  func addressLimitResponseCheck(rule adapter.DNSRule, metadata *adapter.InboundContext) func(response *mDNS.Msg) bool {
 diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fallback_test.go b/dns/router_fallback_test.go
 --- a/dns/router_fallback_test.go	1970-01-01 07:30:00
-+++ b/dns/router_fallback_test.go	2026-10-24 12:03:49
++++ b/dns/router_fallback_test.go	2026-11-30 11:07:30
 @@ -0,0 +1,304 @@
 +package dns
 +
@@ -983,22 +971,19 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fallback_test.go b/dns/r
 +	require.Equal(t, int32(0), final.queryCount.Load())
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/go.mod b/go.mod
---- a/go.mod	2026-11-04 15:27:02
-+++ b/go.mod	2026-11-18 21:37:58
+--- a/go.mod	2026-11-27 23:53:39
++++ b/go.mod	2026-11-30 11:07:29
 @@ -1,6 +1,6 @@
  module github.com/sagernet/sing-box
  
--go 1.25.5
+-go 1.26.0
 +go 1.26.11
  
  require (
  	filippo.io/age v1.3.1
-@@ -27,9 +27,9 @@
- 	github.com/logrusorgru/aurora v2.0.3+incompatible
- 	github.com/mattn/go-runewidth v0.0.27
+@@ -29,7 +29,7 @@
  	github.com/mdlayher/netlink v1.11.2
--	github.com/metacubex/utls v1.8.7
-+	github.com/metacubex/utls v1.8.8
+ 	github.com/metacubex/utls v1.9.0-alpha.1
  	github.com/mholt/acmez/v3 v3.1.6
 -	github.com/miekg/dns v1.1.72
 +	github.com/miekg/dns v1.1.73
@@ -1009,19 +994,18 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.mod b/go.mod
  	github.com/vishvananda/netns v0.0.5
  	go.uber.org/zap v1.27.1
  	go4.org/netipx v0.0.0-20231129151722-fdeea329fbba
--	golang.org/x/crypto v0.54.0
+-	golang.org/x/crypto v0.55.0
 +	golang.org/x/crypto v0.57.0
  	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
--	golang.org/x/mod v0.37.0
--	golang.org/x/net v0.57.0
+-	golang.org/x/mod v0.38.0
+-	golang.org/x/net v0.58.0
 -	golang.org/x/sync v0.22.0
--	golang.org/x/sys v0.47.0
--	golang.org/x/term v0.45.0
--	golang.org/x/text v0.40.0
 +	golang.org/x/mod v0.41.0
 +	golang.org/x/net v0.60.0
 +	golang.org/x/sync v0.23.0
-+	golang.org/x/sys v0.48.0
+ 	golang.org/x/sys v0.49.0
+-	golang.org/x/term v0.45.0
+-	golang.org/x/text v0.41.0
 +	golang.org/x/term v0.46.0
 +	golang.org/x/text v0.42.0
  	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
@@ -1049,13 +1033,13 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.mod b/go.mod
  	go4.org/mem v0.0.0-20240501181205-ae6ca9944745 // indirect
  	golang.org/x/oauth2 v0.36.0 // indirect
  	golang.org/x/time v0.15.0 // indirect
--	golang.org/x/tools v0.47.0 // indirect
+-	golang.org/x/tools v0.48.0 // indirect
  	golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2 // indirect
  	golang.zx2c4.com/wireguard/windows v0.5.3 // indirect
  	google.golang.org/genproto/googleapis/rpc v0.0.0-20251202230838-ff82c1b0f217 // indirect
 diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
---- a/go.sum	2026-11-04 15:27:02
-+++ b/go.sum	2026-11-18 21:39:21
+--- a/go.sum	2026-11-27 23:53:39
++++ b/go.sum	2026-11-30 11:07:29
 @@ -22,8 +22,8 @@
  github.com/alexbrainman/sspi v0.0.0-20231016080023-1a75b4708caa/go.mod h1:cEWa1LVoE5KvSD9ONXsZrj0z6KqySlCCNKHlLzbqAt4=
  github.com/anchore/go-lzo v0.1.0 h1:NgAacnzqPeGH49Ky19QKLBZEuFRqtTG9cdaucc3Vncs=
@@ -1078,14 +1062,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
  github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
  github.com/koron/go-ssdp v0.0.4 h1:1IDwrghSKYM7yLf7XCzbByg2sJ/JcNOZRXS2jczTwz0=
-@@ -201,12 +201,12 @@
- github.com/mdlayher/netlink v1.11.2/go.mod h1:uT2Yc/QLaZubzDpZIBi9d4GoeLwtp3x1AMeqSRrK2sA=
- github.com/mdlayher/socket v0.6.0 h1:ScZPaAGyO1icQnbFrhPM8mnXyMu9qukC1K4ZoM2IQKU=
- github.com/mdlayher/socket v0.6.0/go.mod h1:q7vozUAnxSqnjHc12Fik5yUKIzfZ8ITCfMkhOtE9z18=
--github.com/metacubex/utls v1.8.7 h1:Cp+yWkNTFkSihETgGWq34hlVFds5HpYWVOR1xovUVTs=
--github.com/metacubex/utls v1.8.7/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
-+github.com/metacubex/utls v1.8.8 h1:7fiMYahL+tT1I/vG1MWidv88r/3A5NnPrurjzApZGyQ=
-+github.com/metacubex/utls v1.8.8/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
+@@ -205,8 +205,8 @@
+ github.com/metacubex/utls v1.9.0-alpha.1/go.mod h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko=
  github.com/mholt/acmez/v3 v3.1.6 h1:eGVQNObP0pBN4sxqrXeg7MYqTOWyoiYpQqITVWlrevk=
  github.com/mholt/acmez/v3 v3.1.6/go.mod h1:5nTPosTGosLxF3+LU4ygbgMRFDhbAVpqMI4+a4aHLBY=
 -github.com/miekg/dns v1.1.72 h1:vhmr+TF2A3tuoGNkLDFK9zi36F2LS+hKTRW0Uf8kbzI=
@@ -1108,8 +1086,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/crypto v0.19.0/go.mod h1:Iy9bg/ha4yyC70EfRS8jz+B6ybOBKMaSxLj6P6oBDfU=
  golang.org/x/crypto v0.23.0/go.mod h1:CKFgDieR+mRhux2Lsu27y0fO304Db0wZe70UKqHu0v8=
  golang.org/x/crypto v0.30.0/go.mod h1:kDsLvtWBEx7MV9tJOj9bnXsPbxwJQ6csT/x4KIN4Ssk=
--golang.org/x/crypto v0.54.0 h1:YLIA59K4fiNzHzjnZt2tUJQjQtUWfWbeHBqKtk3eScw=
--golang.org/x/crypto v0.54.0/go.mod h1:KWL8ny2AZdGR2cWmzeHrp2azQPGogOv+HeQaVEXC2dk=
+-golang.org/x/crypto v0.55.0 h1:+KWHjbgOaAQ66dh/YlkZKHlz9ZUlq61AFirAR9ntP8M=
+-golang.org/x/crypto v0.55.0/go.mod h1:uq0V9dE/fzQuJtbnL+2EhWOE63vo164FY8xqEnV9xis=
 +golang.org/x/crypto v0.57.0 h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M=
 +golang.org/x/crypto v0.57.0/go.mod h1:Fdz0i5U6CoizGwLda9DttjSk6qlZo25zYNtR+ycvuZA=
  golang.org/x/exp v0.0.0-20190121172915-509febef88a4/go.mod h1:CJ0aWSM057203Lf6IL+f9T1iT9GByDxfZKAQTCR3kQA=
@@ -1119,8 +1097,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/mod v0.12.0/go.mod h1:iBbtSCu2XBx23ZKBPSOrRkjjQPZFPuis4dIYUhu/chs=
  golang.org/x/mod v0.15.0/go.mod h1:hTbmBsO62+eylJbnUtE2MGJUyE7QWk4xUqPFrRgJ+7c=
  golang.org/x/mod v0.17.0/go.mod h1:hTbmBsO62+eylJbnUtE2MGJUyE7QWk4xUqPFrRgJ+7c=
--golang.org/x/mod v0.37.0 h1:vF1DjpVEshcIqoEaauuHebaLk1O1forxjxBaVn884JQ=
--golang.org/x/mod v0.37.0/go.mod h1:m8S8VeM9r4dzDwjrKO0a1sZP3YjeMamRRlD+fmR2Q/0=
+-golang.org/x/mod v0.38.0 h1:MECBjubtXD7yj4HrhIUcywNaGeNVUdfVnxmPajOk4yk=
+-golang.org/x/mod v0.38.0/go.mod h1:V6Xz0pq8TQ3dGqVQ1FVHuelZpAL0uNhSkk9ogYP3c40=
 +golang.org/x/mod v0.41.0 h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c=
 +golang.org/x/mod v0.41.0/go.mod h1:Ek9pY8RKWXwsWvd3rQiHYtMqkjSUV+s1Rj7j4H5Ur6o=
  golang.org/x/net v0.0.0-20180724234803-3673e40ba225/go.mod h1:mL1N/T3taQHkDXs73rZJwtUhF3w3ftmwwsq0BUmARs4=
@@ -1130,8 +1108,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/net v0.15.0/go.mod h1:idbUs1IY1+zTqbi8yxTbhexhEEk5ur9LInksu6HrEpk=
  golang.org/x/net v0.21.0/go.mod h1:bIjVDfnllIU7BJ2DNgfnXvpSvtn8VRwhlsaeUTyUS44=
  golang.org/x/net v0.25.0/go.mod h1:JkAGAh7GEvH74S6FOH42FLoXpXbE/aqXSrIQjXgsiwM=
--golang.org/x/net v0.57.0 h1:K5+3DljvIuDG9/Jv9rvyMywYNFCQ9RSUY6OOTTkT+tE=
--golang.org/x/net v0.57.0/go.mod h1:KpXc8iv+r3XplLAG/f7Jsf9RPszJzdR0f58q9vGOuEU=
+-golang.org/x/net v0.58.0 h1:ynWG7rqYi4ccpTEuPZ2QGWHktVEM9DMCj9yzDE0Q7To=
+-golang.org/x/net v0.58.0/go.mod h1:YwCddHnFlT7eLQqVprV19OnhLGtc5xOKgE0RyqgfWAU=
 +golang.org/x/net v0.60.0 h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=
 +golang.org/x/net v0.60.0/go.mod h1:2DA/G1UfVbCpQPeWTmMPGY7Cs2PkBkwu743bVX5PIVg=
  golang.org/x/oauth2 v0.0.0-20180821212333-d2e6202438be/go.mod h1:N/0e6XlmueqKjAGxoOufVs8QHGRruUQn6yWY3a++T0U=
@@ -1148,17 +1126,6 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/sys v0.0.0-20180830151530-49385e6e1522/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
  golang.org/x/sys v0.0.0-20190215142949-d0b11bdaac8a/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
  golang.org/x/sys v0.0.0-20190412213103-97732733099d/go.mod h1:h1NjWce9XRLGQEsW7wpKNCjG9DtNlClVuFLEZdDNbEs=
-@@ -512,8 +514,8 @@
- golang.org/x/sys v0.17.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=
- golang.org/x/sys v0.20.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=
- golang.org/x/sys v0.28.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=
--golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
--golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
-+golang.org/x/sys v0.48.0 h1:bbX/i/6MgT9BVLM9RT1thmxL04yeTAhbEz4SyadbXoo=
-+golang.org/x/sys v0.48.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
- golang.org/x/telemetry v0.0.0-20240228155512-f48c80bd79b2/go.mod h1:TeRTkGYfJXctD9OcfyVLyj2J3IxLnKwHJR8f4D8a3YE=
- golang.org/x/term v0.0.0-20201126162022-7de9c90e9dd1/go.mod h1:bj7SfCRtBDWHUb9snDiAeCFNEtKQo2Wmx5Cou7ajbmo=
- golang.org/x/term v0.0.0-20210927222741-03fcf44c2211/go.mod h1:jbD1KX2456YbFQfuXm/mYQcufACuNUgVhRMnK/tPxf8=
 @@ -523,8 +525,8 @@
  golang.org/x/term v0.17.0/go.mod h1:lLRBjIVuehSbZlaOtGMbcMncT+aqLLLmKrsjNrUguwk=
  golang.org/x/term v0.20.0/go.mod h1:8UkIAJTvZgivsXaD6/pH6U9ecQzZ45awqEOzuCvwpFY=
@@ -1174,8 +1141,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/text v0.14.0/go.mod h1:18ZOQIKpY8NJVqYksKHtTdi31H5itFRjB5/qKTNYzSU=
  golang.org/x/text v0.15.0/go.mod h1:18ZOQIKpY8NJVqYksKHtTdi31H5itFRjB5/qKTNYzSU=
  golang.org/x/text v0.21.0/go.mod h1:4IBbMaMmOPCJ8SecivzSH54+73PCFmPWxNTLm+vZkEQ=
--golang.org/x/text v0.40.0 h1:Ub2Z6/xjgF1WrYQz2nuITOEegKFtiIy+rieRJ5lHZKs=
--golang.org/x/text v0.40.0/go.mod h1:hpnzDAfGV753zIKo+wk3u1bVKCGPbrnF7+7LBF/UHVY=
+-golang.org/x/text v0.41.0 h1:vz/seA0lnX87Othu2f/0L24RcgrXD9/YFTSuGjj3rH8=
+-golang.org/x/text v0.41.0/go.mod h1:jvf1O8ajNzZqhSrQBPbutR/EB83Cc0CFrezNQIwbb5M=
 +golang.org/x/text v0.42.0 h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI=
 +golang.org/x/text v0.42.0/go.mod h1:ojzP1Z+2QtioaF8DTtO8K5q7JWVVYwZKenzujK0Zd0E=
  golang.org/x/time v0.15.0 h1:bbrp8t3bGUeFOx08pvsMYRTCVSMk89u4tKbNOZbp88U=
@@ -1185,21 +1152,21 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  golang.org/x/tools v0.6.0/go.mod h1:Xwgl3UAJ/d3gWutnCtw505GrjyAbvKui8lOU390QaIU=
  golang.org/x/tools v0.13.0/go.mod h1:HvlwmtVNQAhOuCjW7xxvovg8wbNq7LwfXh/k7wXUl58=
  golang.org/x/tools v0.21.1-0.20240508182429-e35e4ccd0d2d/go.mod h1:aiJjzUbINMkxbQROHiO6hDPo2LHcIPhhQsa9DLh0yGk=
--golang.org/x/tools v0.47.0 h1:7Kn5x/d1svx/PzryTsqeoZN4TZwqeH5pGWjefhLi/1Q=
--golang.org/x/tools v0.47.0/go.mod h1:dFHnyTvFWY212G+h7ZY4Vsp/K3U4/7W9TyVaAul8uCA=
+-golang.org/x/tools v0.48.0 h1:3+hClM1aLL5mjMKm5ovokw9epgRXPuu2tILgismM6RE=
+-golang.org/x/tools v0.48.0/go.mod h1:08xX0orndb/F7jJxGDicx061tyd5pcMto75YMAXr6lk=
  golang.org/x/xerrors v0.0.0-20190717185122-a985d3407aa7/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
  golang.org/x/xerrors v0.0.0-20191011141410-1b5146add898/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
  golang.org/x/xerrors v0.0.0-20191204190536-9bdfabe68543/go.mod h1:I/5z698sn9Ka8TeJc9MKroUUfqBBauWjQqLJ2OPfmY0=
 diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/callback.go b/nekoutils/callback.go
 --- a/nekoutils/callback.go	1970-01-01 07:30:00
-+++ b/nekoutils/callback.go	2026-10-24 12:03:49
++++ b/nekoutils/callback.go	2026-11-30 11:07:30
 @@ -0,0 +1,3 @@
 +package nekoutils
 +
 +var Selector_OnProxySelected func(selectorTag string, tag string)
 diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/srs.go b/nekoutils/srs.go
 --- a/nekoutils/srs.go	1970-01-01 07:30:00
-+++ b/nekoutils/srs.go	2026-10-24 12:03:49
++++ b/nekoutils/srs.go	2026-11-30 11:07:30
 @@ -0,0 +1,7 @@
 +package nekoutils
 +
@@ -1209,8 +1176,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/srs.go b/nekoutils/srs.go
 +
 +var GetGeoSiteHeadlessRules func(name string) ([]option.HeadlessRule, error)
 diff -ruN --exclude=.git --exclude=NEKO.md a/option/rule_action.go b/option/rule_action.go
---- a/option/rule_action.go	2026-11-04 15:27:02
-+++ b/option/rule_action.go	2026-10-24 12:03:49
+--- a/option/rule_action.go	2026-11-27 23:53:39
++++ b/option/rule_action.go	2026-11-30 11:07:29
 @@ -199,6 +199,8 @@
  type DNSRouteActionOptions struct {
  	Server      string `json:"server,omitempty" reference:"dns_server"`
@@ -1221,8 +1188,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/option/rule_action.go b/option/rule
  }
  
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector.go b/protocol/group/selector.go
---- a/protocol/group/selector.go	2026-11-04 15:27:02
-+++ b/protocol/group/selector.go	2026-10-24 12:03:49
+--- a/protocol/group/selector.go	2026-11-27 23:53:39
++++ b/protocol/group/selector.go	2026-11-30 11:07:29
 @@ -12,6 +12,7 @@
  	"github.com/sagernet/sing-box/common/urltest"
  	C "github.com/sagernet/sing-box/constant"
@@ -1242,8 +1209,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector.go b/protoc
  		s.history.NotifyUpdated()
  	}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protocol/socks/outbound.go
---- a/protocol/socks/outbound.go	2026-11-04 15:27:02
-+++ b/protocol/socks/outbound.go	2026-10-24 12:03:49
+--- a/protocol/socks/outbound.go	2026-11-27 23:53:39
++++ b/protocol/socks/outbound.go	2026-11-30 11:07:29
 @@ -3,6 +3,7 @@
  import (
  	"context"
@@ -1274,9 +1241,9 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protoc
  }
  
  func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.SOCKSOutboundOptions) (adapter.Outbound, error) {
-@@ -56,6 +65,12 @@
+@@ -58,6 +67,12 @@
  		logger:    logger,
- 		client:    socks.NewClient(outboundDialer, options.ServerOptions.Build(), version, options.Username, options.Password),
+ 		client:    client,
  		resolve:   version == socks.Version4,
 +
 +		dialer:     outboundDialer,
@@ -1287,7 +1254,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protoc
  	}
  	uotOptions := common.PtrValueOrDefault(options.UDPOverTCP)
  	if uotOptions.Enabled {
-@@ -90,6 +105,14 @@
+@@ -92,6 +107,14 @@
  		}
  		return N.DialSerial(ctx, h.client, network, destination, destinationAddresses)
  	}
@@ -1302,7 +1269,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protoc
  	return h.client.DialContext(ctx, network, destination)
  }
  
-@@ -113,5 +136,50 @@
+@@ -115,5 +138,50 @@
  		return packetConn, nil
  	}
  	h.logger.InfoContext(ctx, "outbound packet connection to ", destination)
@@ -1355,7 +1322,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protoc
  }
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound_neko_test.go b/protocol/socks/outbound_neko_test.go
 --- a/protocol/socks/outbound_neko_test.go	1970-01-01 07:30:00
-+++ b/protocol/socks/outbound_neko_test.go	2026-10-24 12:03:49
++++ b/protocol/socks/outbound_neko_test.go	2026-11-30 11:07:29
 @@ -0,0 +1,314 @@
 +// 本仓库新增的测试（neko-2 补丁「SOCKS5 出站在 UDP ASSOCIATE 里声明未指定来源」，见 libcore/sing-box/NEKO.md）。
 +// 用假 SOCKS5 服务端抓 UDP ASSOCIATE 请求的原始字节，断言声明的 DST 一律是 [::]:0，且数据报头仍是原目标；
@@ -1672,9 +1639,9 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound_neko_test.g
 +	}
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/vless/outbound.go b/protocol/vless/outbound.go
---- a/protocol/vless/outbound.go	2026-11-04 15:27:02
-+++ b/protocol/vless/outbound.go	2026-10-24 12:03:49
-@@ -92,11 +92,15 @@
+--- a/protocol/vless/outbound.go	2026-11-27 23:53:39
++++ b/protocol/vless/outbound.go	2026-11-30 11:07:29
+@@ -95,11 +95,15 @@
  			return nil, E.New("unknown packet encoding: ", *options.PacketEncoding)
  		}
  	}
@@ -1692,8 +1659,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/vless/outbound.go b/protoc
  		return nil, err
  	}
 diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_action.go b/route/rule/rule_action.go
---- a/route/rule/rule_action.go	2026-11-04 15:27:02
-+++ b/route/rule/rule_action.go	2026-10-24 12:03:49
+--- a/route/rule/rule_action.go	2026-11-27 23:53:39
++++ b/route/rule/rule_action.go	2026-11-30 11:07:29
 @@ -108,6 +108,8 @@
  		return &RuleActionDNSRoute{
  			Server:      action.RouteOptions.Server,
@@ -1713,8 +1680,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_action.go b/route/r
  }
  
 diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local.go b/route/rule/rule_set_local.go
---- a/route/rule/rule_set_local.go	2026-11-04 15:27:02
-+++ b/route/rule/rule_set_local.go	2026-10-24 12:03:49
+--- a/route/rule/rule_set_local.go	2026-11-27 23:53:39
++++ b/route/rule/rule_set_local.go	2026-11-30 11:07:29
 @@ -11,6 +11,7 @@
  	"github.com/sagernet/sing-box/adapter"
  	"github.com/sagernet/sing-box/common/srs"
@@ -1723,7 +1690,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local.go b/rout
  	"github.com/sagernet/sing-box/option"
  	"github.com/sagernet/sing/common"
  	E "github.com/sagernet/sing/common/exceptions"
-@@ -54,6 +55,28 @@
+@@ -52,6 +53,28 @@
  			return nil, err
  		}
  	} else {
@@ -1754,7 +1721,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local.go b/rout
  		err := ruleSet.reloadFile(filePath)
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.go b/transport/wireguard/bind_neko_test.go
 --- a/transport/wireguard/bind_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/bind_neko_test.go	2026-10-24 12:03:49
++++ b/transport/wireguard/bind_neko_test.go	2026-11-30 11:07:29
 @@ -0,0 +1,249 @@
 +// 本仓库新增的测试（1.14.3-neko-3 补丁「WireGuard 只在固定 listen_port 时用 StdNetBind」与「ClientBind 的
 +// 退避与竞争」，见 libcore/sing-box/NEKO.md）。
@@ -1879,8 +1846,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.
 +			name = "device paused"
 +		}
 +		t.Run(name, func(t *testing.T) {
-+			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{}, true,
-+				netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{})
++			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{},
++				M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{})
 +			if _, _, err := bind.Open(0); err != nil {
 +				t.Fatal(err)
 +			}
@@ -1908,8 +1875,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.
 +			name = "device paused"
 +		}
 +		t.Run(name, func(t *testing.T) {
-+			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{}, true,
-+				netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{})
++			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{},
++				M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{})
 +			fns, _, err := bind.Open(0)
 +			if err != nil {
 +				t.Fatal(err)
@@ -1962,7 +1929,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.
 +	}
 +	defer server.Close()
 +	serverAddr := server.LocalAddr().(*net.UDPAddr).AddrPort()
-+	bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoUDPDialer{}, true, serverAddr, [3]uint8{})
++	bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoUDPDialer{}, M.SocksaddrFromNetIP(serverAddr), [3]uint8{})
 +	fns, _, err := bind.Open(0)
 +	if err != nil {
 +		t.Fatal(err)
@@ -2007,8 +1974,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_neko_test.go b/transport/wireguard/bind_reopen_neko_test.go
 --- a/transport/wireguard/bind_reopen_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/bind_reopen_neko_test.go	2026-11-17 13:18:46
-@@ -0,0 +1,253 @@
++++ b/transport/wireguard/bind_reopen_neko_test.go	2026-11-30 11:07:29
+@@ -0,0 +1,258 @@
 +package wireguard
 +
 +import (
@@ -2030,12 +1997,13 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_nek
 +	"golang.org/x/crypto/curve25519"
 +)
 +
-+// 关闭必须取消旧拨号，下一轮则能用新上下文重新收发；覆盖单对端 Dial 与多对端 Listen。
++// 关闭必须取消旧拨号，下一轮则能用新上下文重新收发。v1.14.5 起 ClientBind 只走 ListenPacket，
++// 覆盖单对端（目标为对端地址）与多对端（目标未指定）两种目标。
 +func TestNekoClientBindReopenResumesTraffic(t *testing.T) {
-+	for _, isConnect := range []bool{true, false} {
-+		name := "listen"
-+		if isConnect {
-+			name = "connect"
++	for _, singlePeer := range []bool{true, false} {
++		name := "multi peer"
++		if singlePeer {
++			name = "single peer"
 +		}
 +		t.Run(name, func(t *testing.T) {
 +			server, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -2045,7 +2013,11 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_nek
 +			defer server.Close()
 +			serverAddr := server.LocalAddr().(*net.UDPAddr).AddrPort()
 +			dialer := &nekoReopenDialer{started: make(chan struct{})}
-+			bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), dialer, isConnect, serverAddr, [3]uint8{})
++			destination := M.Socksaddr{Addr: netip.IPv4Unspecified()}
++			if singlePeer {
++				destination = M.SocksaddrFromNetIP(serverAddr)
++			}
++			bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), dialer, destination, [3]uint8{})
 +			if _, _, err := bind.Open(0); err != nil {
 +				t.Fatal(err)
 +			}
@@ -2138,8 +2110,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_nek
 +	workerGate := make(chan struct{})
 +	var releaseWorker sync.Once
 +	bind := &nekoCookieReopenBind{
-+		ClientBind: NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoNopDialer{}, true,
-+			netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{}),
++		ClientBind: NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoNopDialer{},
++			M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{}),
 +		queued:       make(chan struct{}),
 +		cookieReady:  make(chan struct{}),
 +		cookieGate:   make(chan struct{}),
@@ -2263,68 +2235,9 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_nek
 +	return err
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/client_bind.go b/transport/wireguard/client_bind.go
---- a/transport/wireguard/client_bind.go	2026-11-04 15:27:02
-+++ b/transport/wireguard/client_bind.go	2026-11-17 13:18:46
-@@ -5,6 +5,7 @@
- 	"net"
- 	"net/netip"
- 	"sync"
-+	"sync/atomic"
- 	"time"
- 
- 	"github.com/sagernet/sing/common"
-@@ -30,7 +31,7 @@
- 	reservedAccess      sync.RWMutex
- 	reservedForEndpoint map[netip.AddrPort][3]uint8
- 	connAccess          sync.Mutex
--	conn                *wireConn
-+	conn                atomic.Pointer[wireConn]
- 	done                chan struct{}
- 	isConnect           bool
- 	connectAddr         netip.AddrPort
-@@ -51,8 +52,10 @@
- 	}
- }
- 
-+// neko：c.conn 改为 atomic.Pointer。快路径不加锁读它、锁内写它，原来是普通指针，-race 报读写竞争，
-+// 接收与发送协程拿到的连接对象也就没有 happens-before 保证
- func (c *ClientBind) connect() (*wireConn, error) {
--	serverConn := c.conn
-+	serverConn := c.conn.Load()
- 	if serverConn != nil {
- 		select {
- 		case <-serverConn.done:
-@@ -68,7 +71,7 @@
- 		return nil, net.ErrClosed
- 	default:
- 	}
--	serverConn = c.conn
-+	serverConn = c.conn.Load()
- 	if serverConn != nil {
- 		select {
- 		case <-serverConn.done:
-@@ -82,7 +85,7 @@
- 		if err != nil {
- 			return nil, err
- 		}
--		c.conn = &wireConn{
-+		serverConn = &wireConn{
- 			PacketConn: bufio.NewUnbindPacketConn(udpConn),
- 			done:       make(chan struct{}),
- 		}
-@@ -91,15 +94,20 @@
- 		if err != nil {
- 			return nil, err
- 		}
--		c.conn = &wireConn{
-+		serverConn = &wireConn{
- 			PacketConn: bufio.NewPacketConn(udpConn),
- 			done:       make(chan struct{}),
- 		}
- 	}
--	return c.conn, nil
-+	c.conn.Store(serverConn)
-+	return serverConn, nil
+--- a/transport/wireguard/client_bind.go	2026-11-27 23:53:39
++++ b/transport/wireguard/client_bind.go	2026-11-30 11:07:29
+@@ -83,6 +83,10 @@
  }
  
  func (c *ClientBind) Open(port uint16) (fns []conn.ReceiveFunc, actualPort uint16, err error) {
@@ -2335,16 +2248,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/client_bind.go 
  	select {
  	case <-c.done:
  		c.done = make(chan struct{})
-@@ -158,7 +166,7 @@
- 	}
- 	c.connAccess.Lock()
- 	defer c.connAccess.Unlock()
--	common.Close(common.PtrOrNil(c.conn))
-+	common.Close(common.PtrOrNil(c.conn.Load()))
- 	return nil
- }
- 
-@@ -169,7 +177,8 @@
+@@ -151,7 +155,8 @@
  func (c *ClientBind) Send(bufs [][]byte, ep conn.Endpoint, offset int) error {
  	udpConn, err := c.connect()
  	if err != nil {
@@ -2355,8 +2259,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/client_bind.go 
  	}
  	destination := netip.AddrPort(ep.(remoteEndpoint))
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/transport/wireguard/endpoint.go
---- a/transport/wireguard/endpoint.go	2026-11-04 15:27:02
-+++ b/transport/wireguard/endpoint.go	2026-10-24 12:03:49
+--- a/transport/wireguard/endpoint.go	2026-11-27 23:53:39
++++ b/transport/wireguard/endpoint.go	2026-11-30 11:07:29
 @@ -18,6 +18,7 @@
  	E "github.com/sagernet/sing/common/exceptions"
  	F "github.com/sagernet/sing/common/format"
@@ -2374,7 +2278,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/t
  	if isUDPListener {
  		listenerControl, egressEnabled := udpListener.UDPListenerControl()
  		standardBind := conn.NewStdNetBind(listenerControl).(*conn.StdNetBind)
-@@ -253,7 +254,9 @@
+@@ -251,7 +252,9 @@
  	err = wgDevice.IpcSet(ipcConf.String())
  	if err != nil {
  		wgDevice.Close()
@@ -2385,7 +2289,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/t
  	}
  	e.device = wgDevice
  	e.pause = service.FromContext[pause.Manager](e.options.Context)
-@@ -262,6 +265,17 @@
+@@ -260,6 +263,17 @@
  	}
  	e.allowedIPs = wgDevice.AllowedIPs()
  	return nil
@@ -2405,7 +2309,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/t
  func (e *Endpoint) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint_neko_test.go b/transport/wireguard/endpoint_neko_test.go
 --- a/transport/wireguard/endpoint_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/endpoint_neko_test.go	2026-10-24 12:03:49
++++ b/transport/wireguard/endpoint_neko_test.go	2026-11-30 11:07:29
 @@ -0,0 +1,178 @@
 +// 本仓库新增的测试（1.14.3-neko-2 补丁「WireGuard 启动报错不带密钥」，见 libcore/sing-box/NEKO.md）。
 +// 端点 Start 时 IpcSet 失败，上游把整段 ipcConf（私钥、公钥、预共享密钥的十六进制）拼进报错；这条报错会经

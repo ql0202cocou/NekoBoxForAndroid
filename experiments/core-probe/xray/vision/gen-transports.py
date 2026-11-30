@@ -107,9 +107,9 @@ def case(core, net, sec, udp, expect, note):
 
 for core in ("xray", "sb"):
     case(core, "tcp", "tls", False, "PASS", "对照：RAW + TLS")
-    case(core, "tcp", "reality", False, "PASS" if core == "xray" else "FAIL",
+    case(core, "tcp", "reality", False, "PASS",
          "对照：RAW + REALITY" if core == "xray" else
-         "跨核负例：sing-box 去掉 X25519MLKEM768，被 Xray >=26.9.8 转发到 target；26.10.31 / 26.11.9 差分复核均失败")
+         "跨核：sing-box 1.14.5 起不再去掉 X25519MLKEM768，chrome 指纹连 Xray >=26.9.8 服务端可通；1.14.4 及以前被转发到 target")
     for net in ("ws", "grpc", "httpupgrade"):
         case(core, net, "tls", False, "FAIL", "待核实：非 RAW 传输 + TLS")
     case(core, "grpc", "reality", False, "FAIL", "待核实：gRPC + REALITY（Xray 允许 REALITY 配 gRPC）")

@@ -13,10 +13,13 @@ import (
 
 // 构造带非 nil networkStrategy、但没有 networkManager 的 dialer：一旦走进接口选择
 // 路径就会解引用 nil networkManager 而 panic，走普通拨号 / 监听则正常返回。
-// 以此断言 DoNotSelectInterface 让各个入口都绕开接口选择（Android VPN protect 依赖它）
+// 以此断言 DoNotSelectInterface 让各个入口都绕开接口选择（Android VPN protect 依赖它）。
+// v1.14.5 起入口还要求 canUseNetworkStrategy（NewDefault 置 true），不置位时上游代码自己就绕开了
 func newStrategyDialer() *DefaultDialer {
 	strategy := C.NetworkStrategyDefault
-	return &DefaultDialer{networkStrategy: &strategy}
+	d := &DefaultDialer{networkStrategy: &strategy}
+	d.canUseNetworkStrategy.Store(true)
+	return d
 }
 
 func withDoNotSelectInterface(t *testing.T) {
@@ -71,8 +74,8 @@ func TestDoNotSelectInterfaceDial(t *testing.T) {
 		return closeOK(d.DialContext(context.Background(), "tcp", address))
 	})
 	// 调用方显式传入 strategy 也必须忽略
-	noSelection(t, "DialParallelInterface", func() error {
-		return closeOK(d.DialParallelInterface(context.Background(), "tcp", address, &strategy, nil, nil, 0))
+	noSelection(t, "DialParallelNetwork", func() error {
+		return closeOK(d.DialParallelNetwork(context.Background(), "tcp", address, nil, &strategy, nil, nil, 0))
 	})
 }
 
@@ -85,8 +88,9 @@ func TestDoNotSelectInterfaceListenPacket(t *testing.T) {
 	noSelection(t, "ListenPacket", func() error {
 		return closeOK(d.ListenPacket(context.Background(), destination))
 	})
-	noSelection(t, "ListenSerialInterfacePacket", func() error {
-		return closeOK(d.ListenSerialInterfacePacket(context.Background(), destination, &strategy, nil, nil, 0))
+	noSelection(t, "ListenSerialNetworkPacket", func() error {
+		conn, _, err := d.ListenSerialNetworkPacket(context.Background(), destination, nil, &strategy, nil, nil, 0)
+		return closeOK(conn, err)
 	})
 }
 

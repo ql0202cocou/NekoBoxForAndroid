@@ -19,12 +19,13 @@ import (
 	"golang.org/x/crypto/curve25519"
 )
 
-// 关闭必须取消旧拨号，下一轮则能用新上下文重新收发；覆盖单对端 Dial 与多对端 Listen。
+// 关闭必须取消旧拨号，下一轮则能用新上下文重新收发。v1.14.5 起 ClientBind 只走 ListenPacket，
+// 覆盖单对端（目标为对端地址）与多对端（目标未指定）两种目标。
 func TestNekoClientBindReopenResumesTraffic(t *testing.T) {
-	for _, isConnect := range []bool{true, false} {
-		name := "listen"
-		if isConnect {
-			name = "connect"
+	for _, singlePeer := range []bool{true, false} {
+		name := "multi peer"
+		if singlePeer {
+			name = "single peer"
 		}
 		t.Run(name, func(t *testing.T) {
 			server, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -34,7 +35,11 @@ func TestNekoClientBindReopenResumesTraffic(t *testing.T) {
 			defer server.Close()
 			serverAddr := server.LocalAddr().(*net.UDPAddr).AddrPort()
 			dialer := &nekoReopenDialer{started: make(chan struct{})}
-			bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), dialer, isConnect, serverAddr, [3]uint8{})
+			destination := M.Socksaddr{Addr: netip.IPv4Unspecified()}
+			if singlePeer {
+				destination = M.SocksaddrFromNetIP(serverAddr)
+			}
+			bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), dialer, destination, [3]uint8{})
 			if _, _, err := bind.Open(0); err != nil {
 				t.Fatal(err)
 			}
@@ -127,8 +132,8 @@ func TestNekoClientBindReopenDuringCookieReply(t *testing.T) {
 	workerGate := make(chan struct{})
 	var releaseWorker sync.Once
 	bind := &nekoCookieReopenBind{
-		ClientBind: NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoNopDialer{}, true,
-			netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{}),
+		ClientBind: NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoNopDialer{},
+			M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{}),
 		queued:       make(chan struct{}),
 		cookieReady:  make(chan struct{}),
 		cookieGate:   make(chan struct{}),

@@ -121,8 +121,8 @@ func TestNekoClientBindSendFailsFast(t *testing.T) {
 			name = "device paused"
 		}
 		t.Run(name, func(t *testing.T) {
-			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{}, true,
-				netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{})
+			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{},
+				M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{})
 			if _, _, err := bind.Open(0); err != nil {
 				t.Fatal(err)
 			}
@@ -150,8 +150,8 @@ func TestNekoClientBindReceiveStopsOnClose(t *testing.T) {
 			name = "device paused"
 		}
 		t.Run(name, func(t *testing.T) {
-			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{}, true,
-				netip.MustParseAddrPort("127.0.0.1:9"), [3]uint8{})
+			bind := NewClientBind(nekoPauseContext(t, paused), logger.NOP(), nekoNopDialer{},
+				M.ParseSocksaddrHostPort("127.0.0.1", 9), [3]uint8{})
 			fns, _, err := bind.Open(0)
 			if err != nil {
 				t.Fatal(err)
@@ -204,7 +204,7 @@ func TestNekoClientBindConcurrentSendReceiveClose(t *testing.T) {
 	}
 	defer server.Close()
 	serverAddr := server.LocalAddr().(*net.UDPAddr).AddrPort()
-	bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoUDPDialer{}, true, serverAddr, [3]uint8{})
+	bind := NewClientBind(nekoPauseContext(t, false), logger.NOP(), nekoUDPDialer{}, M.SocksaddrFromNetIP(serverAddr), [3]uint8{})
 	fns, _, err := bind.Open(0)
 	if err != nil {
 		t.Fatal(err)

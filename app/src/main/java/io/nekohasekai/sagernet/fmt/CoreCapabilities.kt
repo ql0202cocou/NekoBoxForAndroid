@@ -9,7 +9,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 // 核实依据是固定版本源码、run -test 与真实核心回环；可复用工具在 experiments/core-probe/。
 // 当前行为及源码位置直接写在本表、组合规则、已知差异和相关测试中。
 // 测试配置生成成功不等于核心回环通过；MISMATCH / ANY 的判读边界见工具 README。
-// sing-box 1.14.4-neko-4 修复 randomized uTLS 的混合组密钥共享，协议名单沿用 1.14.4。版本以 vendored libcore/sing-box、NEKO.md 与 libcore/go.mod 为准；生成器以 buildSingBoxOutbound*、
+// sing-box 1.14.6-neko-1：上游 1.14.5 起 REALITY 不再去掉 X25519MLKEM768，randomized uTLS 首包同时提供混合组与密钥，协议名单沿用 1.14.4。版本以 vendored libcore/sing-box、NEKO.md 与 libcore/go.mod 为准；生成器以 buildSingBoxOutbound*、
 // buildXrayOutbound 及其测试为准。uTLS 指纹名单、VLESS flow、ws early data 的上游源码位置写在各常量上。
 //
 // 升级任何一个核心都要回到这里逐条复核：DialCore.version 与 buildScript/lib/plugins.sh、vendored sing-box 的版本
@@ -61,8 +61,8 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 //     它们列为禁止项；再有新的顶层键同样列进去。
 //
 // sing-box（vendored，libcore/sing-box）：
-// 16. common/tls/reality_client.go 的 REALITY 客户端：自报的客户端版本（SessionId 前三字节，现在固定 1.8.1）与
-//     去掉 X25519MLKEM768 的过滤是否还在、「reality verification failed」原文是否不变；对照最新 Xray 服务端对
+// 16. common/tls/reality_client.go 的 REALITY 客户端：自报的客户端版本（SessionId 前三字节，1.14.5 起固定 1.8.2）、
+//     ClientHello 是否仍按指纹模板原样发送 X25519MLKEM768（1.14.5 起不再过滤）、「reality verification failed」原文是否不变；对照最新 Xray 服务端对
 //     ClientHello 的要求（第 3 条），复核 NEKO.md「Accepted upstream behavior」的 REALITY 一条与测速提示
 //     （withRealityHint）。libcore/reality_client_canary_test.go 在这些内容变化时先红。顺带看它有没有加 mldsa65Verify
 //     （抗量子校验，现在只有 Xray 有，能力表按 Requirement 记）。
@@ -98,15 +98,15 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 // Vision 流控的传输（XRAY_VISION_TRANSPORT / SING_BOX_VISION_TRANSPORT）：
 // 21. Xray 的 proxy/vless/outbound（与 inbound）是否仍只认直接的 TLS / REALITY 连接（VLESS Encryption 例外，本应用不支持）；
 //     sing-vmess 的 NewVisionConn 是否仍只认 TLS 连接本身（tlsRegistry），httpupgrade 是否仍把 TLS 连接原样交出。用
-//     experiments/core-probe/xray/vision/ 的 gen-transports.py + run-transports.sh 验证；v26.11.9 / 1.14.4-neko-2 为 27 条。
-//     VT-11 的旧 PASS 预期已按 v26.10.31 / v26.11.9 差分修正：sing-box 的 REALITY 缺少 X25519MLKEM768，两个 Xray 服务端均拒绝；
-//     VT-27 同核对照证明 sing-box 的 RAW + REALITY + Vision 可用。此跨核边界不作为 Vision 传输冲突。
+//     experiments/core-probe/xray/vision/ 的 gen-transports.py + run-transports.sh 验证；v26.11.9 / 1.14.6-neko-1 为 27 条。
+//     VT-11 在 1.14.4 时为 FAIL（sing-box 的 REALITY 去掉 X25519MLKEM768，Xray v26.9.8 起的服务端拒绝）；1.14.5 起不再去掉，
+//     1.14.6-neko-1 用 chrome 指纹连 v26.11.9 服务端实测 PASS。VT-27 同核对照证明 sing-box 的 RAW + REALITY + Vision 可用。
 //     Xray 客户端在 ws / grpc / httpupgrade / http 伪装 / 不带 TLS 上每次连接都失败，UDP 由 Xray 服务端拒收；sing-box 在 ws / grpc /
 //     h2 / quic / http 伪装 / 不带 TLS 上初始化 Vision 失败，httpupgrade 对 sing-box 服务端能通、对 Xray 服务端被拒。
 
 // 能替节点拨号的核心。value 与 ProxyEntity.CORE_* 相同；version 是这张表核实时的版本
 enum class DialCore(val value: Int, val displayName: String, val version: String) {
-    SING_BOX(CORE_SING_BOX, "sing-box", "1.14.4"),
+    SING_BOX(CORE_SING_BOX, "sing-box", "1.14.6"),
     XRAY(CORE_XRAY, "Xray", "v26.11.9");
 
     companion object {

@@ -75,12 +75,11 @@ func TestSequentialBoxConfigMissingMember(t *testing.T) {
 	config := strings.Replace(sequentialBoxConfig,
 		`"servers": ["dns-group-0", "dns-group-1", "dns-direct"]`,
 		`"servers": ["dns-group-0", "dns-gone", "dns-direct"]`, 1)
+	// sing-box 1.14.5 起 box.New 初始化 DNS 服务管理器时就检查依赖，缺成员在创建实例时报错，不再等到 Start
 	instance, err := NewSingBoxInstance(config, nil)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		instance.Close()
 	}
-	defer instance.Close()
-	err = instance.Start()
 	if err == nil || !strings.Contains(err.Error(), "dns-gone") {
 		t.Fatalf("expected missing member dependency error, got: %v", err)
 	}

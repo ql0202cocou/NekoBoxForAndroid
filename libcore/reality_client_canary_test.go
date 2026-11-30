@@ -6,9 +6,10 @@ import (
 	"testing"
 )
 
-// 金丝雀：sing-box 的 REALITY 客户端有两处限制（固定自报版本 1.8.1、去掉
-// X25519MLKEM768），Xray 服务端要求 X25519MLKEM768（v26.9.8 起）或设了
-// minClientVer 时会表现为 "reality verification failed"。应用里的提示与 NEKO.md 的
+// 金丝雀：sing-box 的 REALITY 客户端固定自报版本 1.8.2（1.14.5 起；此前为 1.8.1），
+// ClientHello 按指纹模板原样发送 X25519MLKEM768（1.14.5 起不再去掉）。Xray 服务端设了高于
+// 1.8.2 的 minClientVer，或指纹模板不带 X25519MLKEM768 而服务端是 v26.9.8 起的版本时，
+// 会表现为 "reality verification failed"。应用里的提示与 NEKO.md 的
 // "Accepted upstream behavior" 都建立在这些事实上。升级 sing-box 后若这些
 // 内容变了，本测试先红，提醒回头核对。
 const realityClientFile = "sing-box/common/tls/reality_client.go"
@@ -45,22 +46,20 @@ func TestRealityClientFixedVersionBytes(t *testing.T) {
 	for _, want := range []string{
 		"hello.SessionId[0] = 1",
 		"hello.SessionId[1] = 8",
-		"hello.SessionId[2] = 1",
+		"hello.SessionId[2] = 2",
 	} {
 		if !strings.Contains(src, want) {
-			t.Fatalf("固定自报版本 1.8.1 的写法变了，缺少 %q。%s", want, realityCanaryHint())
+			t.Fatalf("固定自报版本 1.8.2 的写法变了，缺少 %q。%s", want, realityCanaryHint())
 		}
 	}
 }
 
-func TestRealityClientDropsX25519MLKEM768(t *testing.T) {
-	src := squashSpaces(readRealityClient(t))
-	for _, want := range []string{
-		"curveID != utls.X25519MLKEM768",
-		"share.Group != utls.X25519MLKEM768",
-	} {
-		if !strings.Contains(src, want) {
-			t.Fatalf("去掉 X25519MLKEM768 的处理变了，缺少 %q。%s", want, realityCanaryHint())
+// 1.14.4 及以前这里按 utls.X25519MLKEM768 过滤支持组与 key share；再出现对它的特殊处理就要复核
+func TestRealityClientKeepsFingerprintKeyShares(t *testing.T) {
+	src := readRealityClient(t)
+	for _, unwanted := range []string{"X25519MLKEM768", "SupportedCurvesExtension", "KeyShareExtension"} {
+		if strings.Contains(src, unwanted) {
+			t.Fatalf("REALITY 客户端又开始改写指纹模板的支持组或 key share（出现 %q）。%s", unwanted, realityCanaryHint())
 		}
 	}
 }
