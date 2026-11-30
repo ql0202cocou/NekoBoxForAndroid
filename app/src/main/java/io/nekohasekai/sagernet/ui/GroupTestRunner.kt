@@ -14,7 +14,7 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.displayName
-import io.nekohasekai.sagernet.ktx.isServerDomain
+import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.lookupServerAddress
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
@@ -239,7 +239,7 @@ internal class PingAddressCache {
     private val pending = ConcurrentHashMap<String, CompletableDeferred<InetAddress?>>()
 
     suspend fun resolve(host: String, lookup: suspend (String) -> InetAddress?): InetAddress? {
-        if (!host.isServerDomain()) {
+        if (host.isIpAddress()) {
             return try {
                 InetAddress.getByName(host)
             } catch (_: UnknownHostException) {

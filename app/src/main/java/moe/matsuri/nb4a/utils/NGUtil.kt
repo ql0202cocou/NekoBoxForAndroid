@@ -64,16 +64,6 @@ object NGUtil {
         return regV4.matches(value)
     }
 
-    fun isIpv6Address(value: String): Boolean {
-        var addr = value
-        if (addr.indexOf("[") == 0 && addr.lastIndexOf("]") > 0) {
-            addr = addr.drop(1)
-            addr = addr.dropLast(addr.count() - addr.lastIndexOf("]"))
-        }
-        val regV6 = Regex("^((?:[0-9A-Fa-f]{1,4}))?((?::[0-9A-Fa-f]{1,4}))*::((?:[0-9A-Fa-f]{1,4}))?((?::[0-9A-Fa-f]{1,4}))*|((?:[0-9A-Fa-f]{1,4}))((?::[0-9A-Fa-f]{1,4})){7}$")
-        return regV6.matches(addr)
-    }
-
     fun urlDecode(url: String): String {
         return try {
             URLDecoder.decode(url, "UTF-8")

@@ -128,6 +128,23 @@ class NetsTest {
     }
 
     @Test
+    fun `IPv6 字面量与核心（Go netip）的判定一致`() {
+        // IPv4 内嵌写法也是 IP：配置生成、订阅强制解析与测速都不能把它当域名
+        for (addr in listOf("::ffff:192.0.2.1", "::192.0.2.1", "64:ff9b::192.0.2.1", "2001:db8::192.0.2.1")) {
+            assertTrue(addr, addr.isIpAddress())
+            assertEquals("[$addr]", addr.wrapIPV6Host())
+        }
+        // 带端口、多余冒号、括号后的尾巴都不是地址；非 ASCII 数字也不算
+        for (bad in listOf("[2001:db8::1]:443", "[::1]:53", "[2001:db8::1]:", "[2001:db8::1]x", "2001:db8:::1",
+            "1::2::3", "::ffff:256.1.1.1", "02001:db8::1", "[[2001:db8::1]]", "::١", "fe80::١%wlan0")) {
+            assertFalse(bad, bad.isIpAddress())
+        }
+        assertTrue("[2001:db8::1]".isIpAddress())
+        // IPv4 照旧接受前导零（同本机的数字地址解析）
+        assertTrue("010.0.0.1".isIpAddress())
+    }
+
+    @Test
     fun `带接口标识的 IPv6 只按地址部分判定且不查本机接口`() {
         for (addr in listOf("fe80::1%wlan0", "fe80::1%2", "fe80::1%vlan.20")) {
             assertTrue(addr.isIpAddress())

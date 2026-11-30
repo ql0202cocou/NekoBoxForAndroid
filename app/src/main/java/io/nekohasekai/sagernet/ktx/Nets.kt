@@ -61,12 +61,11 @@ fun HttpUrl.Builder.toLink(scheme: String, appendDefaultPort: Boolean = true): S
     }
 }
 
+// 地址是不是 IP 字面量的唯一判断：配置生成（DNS 规则、SNI 回退）、订阅强制解析与测速都按它区分域名。
+// IPv4 沿用前导零可接受的写法（同本机数字地址解析 Os.inet_pton）；IPv6 见 isIpAddressV6
 fun String.isIpAddress(): Boolean {
     return NGUtil.isIpv4Address(this) || isIpAddressV6()
 }
-
-// 节点的域名才交给 DNS；含冒号的输入（包括带 zone 的 IPv6）由数值地址解析器处理。
-internal fun String.isServerDomain(): Boolean = ':' !in this && !NGUtil.isIpv4Address(this)
 
 // Editor check for a server host: a blank value would silently become 127.0.0.1 in
 // initializeDefaultValues, and whitespace or a path only fails later at dial time.
@@ -74,9 +73,15 @@ internal fun String.isServerDomain(): Boolean = ':' !in this && !NGUtil.isIpv4Ad
 fun isServerAddress(value: String): Boolean =
     value.isNotBlank() && value.none { it.isWhitespace() || it == '/' }
 
+// 可带一层方括号；含 IPv4 内嵌写法（::ffff:192.0.2.1、64:ff9b::192.0.2.1），与核心（Go netip）的解析一致
 fun String.isIpAddressV6(): Boolean {
-    return if ('%' in this) isScopedIpv6Address() else NGUtil.isIpv6Address(this)
+    return if ('%' in this) isScopedIpv6Address() else isIpv6Literal(removeSurrounding("[", "]"))
 }
+
+// 只认 ASCII：InetAddresses 按 Character.digit 读数字，会把其它文字的数字也当成地址
+private fun isIpv6Literal(address: String): Boolean =
+    ':' in address && address.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' } &&
+        InetAddresses.isInetAddress(address)
 
 // 接口名和数字索引都属于地址。这里只验证字面量，本机拨号时由 ChainPlan 解析接口名。
 internal fun String.isScopedIpv6Address(): Boolean {
@@ -85,7 +90,7 @@ internal fun String.isScopedIpv6Address(): Boolean {
     if (separator < 0) return false
     val address = host.substring(0, separator)
     val zone = host.substring(separator + 1)
-    return ':' in address && InetAddresses.isInetAddress(address) &&
+    return isIpv6Literal(address) &&
         zone.isNotEmpty() && zone.none { it.isWhitespace() || it.isISOControl() || it in "[]/:" }
 }
 
