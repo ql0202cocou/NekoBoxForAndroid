@@ -624,7 +624,12 @@ class BaseService {
                     }
                 }
                 if (recorded == null) {
-                    if (data.proxy === proxy) stopRunner(false)
+                    // 中断的恢复未完成时库可能处于两库不一致的状态，拒绝启动并说明原因；
+                    // 其余情况（实例已换代、恢复正在进行）静默停止
+                    val reason = if (onIoDispatcher { RestoreJournal.default.isPending() }) {
+                        service.getString(R.string.restore_replay_failed)
+                    } else null
+                    if (data.proxy === proxy) stopRunner(false, reason)
                     return
                 }
 

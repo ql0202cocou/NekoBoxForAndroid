@@ -19,7 +19,8 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
 
     class IncompleteReplacementException : Exception()
 
-    enum class Result { NONE, REPLAYED, PENDING }
+    // DISCARDED：显式重试时日志读不出或选区无效，无法重放，已删除
+    enum class Result { NONE, REPLAYED, PENDING, DISCARDED }
 
     companion object {
         const val MAX_ATTEMPTS = 3
@@ -91,12 +92,18 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
 
     // 启动时重放。`apply` 负责解码并提交暂存的备份；失败的话日志留给下次启动，
     // 达到上限后保留唯一的恢复来源，只有备份页发起的显式重试才再提交。
+    // 读不出或选区无效的日志永远无法重放，留着只会一直挡住服务启动：自动重放保留它，
+    // 显式重试时删除并返回 DISCARDED，由用户另行导入完整备份。
     fun completePending(retry: Boolean = false, apply: (JSONObject, Boolean, Boolean, Boolean) -> Unit): Result {
         if (!isPending()) return Result.NONE
         return withLock {
             if (!isPending()) return@withLock Result.NONE
-            val payload = readPending() ?: return@withLock Result.PENDING
-            val selected = payload.selectedSections() ?: return@withLock Result.PENDING
+            val selected = readPending()?.let { payload -> payload.selectedSections()?.let { payload to it } }
+                ?: return@withLock if (retry) {
+                    clear()
+                    Result.DISCARDED
+                } else Result.PENDING
+            val (payload, sections) = selected
             // 先计一次尝试再应用：崩溃循环必须能终止。
             val previous = payload.optInt("attempts", 0)
             if (previous >= MAX_ATTEMPTS && !retry) return@withLock Result.PENDING
@@ -108,9 +115,9 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
                 }
                 apply(
                     payload.getJSONObject("backup"),
-                    "profiles" in selected,
-                    "rules" in selected,
-                    "settings" in selected,
+                    "profiles" in sections,
+                    "rules" in sections,
+                    "settings" in sections,
                 )
                 clear()
             } catch (e: Exception) {

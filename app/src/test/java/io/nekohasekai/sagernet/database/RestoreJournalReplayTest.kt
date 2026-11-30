@@ -52,6 +52,23 @@ class RestoreJournalReplayTest : UiTestBase() {
     }
 
     @Test
+    fun unreplayableJournalIsDiscardedOnlyOnExplicitRetry() {
+        val dir = temp.newFolder()
+        val journal = RestoreJournal(dir, File(temp.root, "restore.lock"))
+        val pending = File(dir, "pending.json")
+        val badFlags = """{"profiles":false,"rules":true,"backup":{"version":1,"rules":[]}}"""
+        for (damaged in listOf("{", "{}", badFlags)) {
+            pending.writeText(damaged)
+            // 启动时的自动重放保留它，服务据此拒绝启动并提示
+            assertEquals(Result.PENDING, journal.completePending { _, _, _, _ -> fail() })
+            assertTrue(journal.isPending())
+            // 备份页的显式重试无法重放它，删除后交给用户另行导入
+            assertEquals(Result.DISCARDED, journal.completePending(retry = true) { _, _, _, _ -> fail() })
+            assertFalse(journal.isPending())
+        }
+    }
+
+    @Test
     fun repeatedSettingsFailureKeepsRecoveryAvailableToTheNextProcess() = ui.bg {
         val journal = RestoreJournal.default
         val settings = PublicDatabase.kvPairDao

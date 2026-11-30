@@ -135,8 +135,11 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
         binding.retryRestore.setOnClickListener {
             runImport {
                 withStoppedService {
-                    if (BackupRestore.replayPending(retry = true) == RestoreJournal.Result.PENDING) {
-                        throw ReplayPendingException()
+                    when (BackupRestore.replayPending(retry = true)) {
+                        RestoreJournal.Result.PENDING -> throw ReplayPendingException()
+                        // 没有写库，不必重启；提示用户另行导入完整备份
+                        RestoreJournal.Result.DISCARDED -> throw ReplayDiscardedException()
+                        else -> Unit
                     }
                 }
             }
@@ -363,6 +366,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     }
 
     private class ReplayPendingException : Exception()
+    private class ReplayDiscardedException : Exception()
     private class ServiceStopTimeoutException : Exception()
 
     // 状态回调可能滞后，停止后也可能立刻有新启动。拿到独占锁才允许写库，
@@ -383,6 +387,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     private fun importFailureMessage(failure: Throwable): String {
         if (failure is RestoreJournal.IncompleteReplacementException) return getString(R.string.restore_missing_sections)
         if (failure is ReplayPendingException) return getString(R.string.restore_replay_failed)
+        if (failure is ReplayDiscardedException) return getString(R.string.restore_journal_discarded)
         if (failure is ServiceStopTimeoutException) return getString(R.string.backup_import_service_timeout)
         if (failure !is BackupIntegrityException) return failure.readableMessage
         val lines = failure.breaks.map {
