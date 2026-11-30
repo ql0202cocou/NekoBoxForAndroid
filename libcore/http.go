@@ -97,6 +97,7 @@ func NewHttpClient() HTTPClient {
 	client := new(httpClient)
 	client.h1h2Client.Transport = &client.h1h2Transport
 	client.h1h2Client.Timeout = httpOverallTimeout
+	client.h1h2Client.CheckRedirect = checkHTTPRedirect
 	client.h1h2Transport.TLSClientConfig = &client.tls
 	client.h1h2Transport.DisableKeepAlives = true
 	client.h1h2Transport.DialContext = newHTTPDialer().DialContext
@@ -255,7 +256,8 @@ func (r *httpRequest) SetURL(link string) (err error) {
 
 	r.request.URL, err = url.Parse(link)
 	if err != nil {
-		return
+		// url.Parse 的报错带整条原文
+		return redactURLError(err)
 	}
 	if r.request.URL.User != nil {
 		user := r.request.URL.User.Username()
@@ -287,14 +289,14 @@ func (r *httpRequest) Execute() (resp HTTPResponse, err error) {
 		// isolated transport instead of rewriting the shared one
 		ownTransport = r.perRequestTransport()
 		client = &http.Client{
-			Transport: ownTransport,
-			Timeout:   client.Timeout,
+			Transport:     ownTransport,
+			Timeout:       client.Timeout,
+			CheckRedirect: checkHTTPRedirect,
 		}
 	}
 	response, err := client.Do(&r.request)
 	if err == nil && response.StatusCode != http.StatusOK {
-		// errorString consumes and closes the body
-		err = errors.New((&httpResponse{Response: response}).errorString())
+		err = httpStatusError(response)
 	}
 	if err != nil {
 		if ownTransport != nil {
@@ -304,7 +306,7 @@ func (r *httpRequest) Execute() (resp HTTPResponse, err error) {
 		if r.client.tryH3Direct && errors.Is(err, errFailConnectSocks5) {
 			return r.doH3Direct()
 		}
-		return nil, err
+		return nil, redactURLError(err)
 	}
 	httpResp := &httpResponse{Response: response}
 	if ownTransport != nil {

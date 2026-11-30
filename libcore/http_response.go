@@ -6,7 +6,6 @@ import (
 	"libcore/device"
 	"net/http"
 	"os"
-	"strings"
 	"sync"
 )
 
@@ -52,29 +51,6 @@ func (b *bodyCloseHook) Close() error {
 		return err
 	}
 	return afterErr
-}
-
-// errorSnippetSize caps the body read for an error message. Only the first
-// bytes of it are quoted, so an error page must not be pulled into memory in
-// full (getContent allows 32 MB, and turning it into a string copies it
-// again) just to be cut back down.
-const errorSnippetSize = 1024
-
-func (h *httpResponse) errorString() string {
-	defer h.Close()
-
-	content, err := io.ReadAll(io.LimitReader(h.Body, errorSnippetSize))
-	if err != nil {
-		return fmt.Sprint("HTTP ", h.Status)
-	}
-	text := string(content)
-	if len(text) > 100 {
-		// A mid-sequence byte cut would produce invalid UTF-8, which is
-		// undefined behavior once gomobile marshals the string into a Java
-		// exception message.
-		text = strings.ToValidUTF8(text[:100], "") + " ..."
-	}
-	return fmt.Sprint("HTTP ", h.Status, ": ", text)
 }
 
 func (h *httpResponse) GetHeader(key string) *StringBox {

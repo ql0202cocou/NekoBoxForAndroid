@@ -84,7 +84,8 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 		{name: "http(s)", fn: func(ctx context.Context) (response *http.Response, err error) {
 			request := r.request.Clone(ctx)
 			echClient := &http.Client{
-				Transport: r.echTransport(),
+				Transport:     r.echTransport(),
+				CheckRedirect: checkHTTPRedirect,
 			}
 			return echClient.Do(request)
 		}},
@@ -98,7 +99,8 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 				},
 			}
 			h3Client := &http.Client{
-				Transport: h3Transport,
+				Transport:     h3Transport,
+				CheckRedirect: checkHTTPRedirect,
 			}
 			response, err = h3Client.Do(request)
 			if err != nil {
@@ -141,7 +143,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			rsp, err := f.fn(reqCtx)
 			if rsp == nil || err != nil {
 				mu.Lock()
-				finalErr = errors.Join(finalErr, fmt.Errorf("%s: %w", t, err))
+				finalErr = errors.Join(finalErr, fmt.Errorf("%s: %w", t, redactURLError(err)))
 				mu.Unlock()
 				if rsp != nil && rsp.Body != nil {
 					rsp.Body.Close()
@@ -151,8 +153,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 
 			// 处理 HTTP 状态码
 			if rsp.StatusCode != http.StatusOK {
-				hr := &httpResponse{Response: rsp}
-				err = fmt.Errorf("%s: %s", t, hr.errorString())
+				err = fmt.Errorf("%s: %w", t, httpStatusError(rsp))
 				mu.Lock()
 				finalErr = errors.Join(finalErr, err)
 				mu.Unlock()
