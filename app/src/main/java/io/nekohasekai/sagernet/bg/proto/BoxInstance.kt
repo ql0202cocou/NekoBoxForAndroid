@@ -74,19 +74,23 @@ abstract class BoxInstance(
         return ::config.isInitialized && ::box.isInitialized
     }
 
-    // 报错文本按本次构建的凭据脱敏（与外核输出同一个 redactExternalOutput，外核配置取已组装的这几份）；
-    // 构建没完成时没有可按值遮的配置，只按键名脱敏
-    fun redactErrorText(text: String): String =
-        if (::config.isInitialized) redactExternalOutput(text)
-        else Util.redactSecrets(text)
+    // 构建没完成时没有生成的配置，退回按节点自带的配置原文（自定义配置节点）按值遮蔽，再按键名脱敏
+    private val prebuildRedactor by lazy {
+        val values = Util.secretValueRedactor(listOfNotNull(profile.configBean?.config))
+        fun(text: String) = values(Util.redactSecrets(text))
+    }
+
+    // 报错文本的唯一脱敏入口：构建完成后与外核输出同一个 redactExternalOutput（外核配置取已组装的这几份），
+    // 否则用 prebuildRedactor。测速错误会存进库和备份，服务错误进日志和界面，两者必须同样严格
+    private fun errorRedactor(): (String) -> String =
+        if (::config.isInitialized) redactExternalOutput else prebuildRedactor
+
+    fun redactErrorText(text: String): String = errorRedactor()(text)
 
     // 异常链与 suppressed 也可能带配置值；传给日志的只有处理过的字符串。
     internal suspend fun reportServiceError(error: Throwable): String = onIoDispatcher {
         runCatching {
-            val redact = if (::config.isInitialized) redactExternalOutput else {
-                val values = Util.secretValueRedactor(listOfNotNull(profile.configBean?.config))
-                fun(text: String) = values(Util.redactSecrets(text))
-            }
+            val redact = errorRedactor()
             val reason = redact(error.readableMessage)
             if (Logs.enabled) {
                 Logs.w(if (error.javaClass.name.endsWith("proxyerror")) reason else redact(error.stackTraceToString()))

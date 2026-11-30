@@ -97,6 +97,22 @@ class BoxInstanceLifecycleTest : UiTestBase() {
     }
 
     @Test
+    fun errorTextBeforeBuildMasksProfileConfigValues() = ui.bg {
+        // 构建前失败（测速错误随后存进库和备份）也要按节点配置原文按值遮蔽，不能只按键名
+        val node = profile().apply {
+            configBean!!.config = """{"outbounds":[{"type":"trojan","tag":"proxy","password":"synthetic-prebuild-secret"}]}"""
+        }
+        val instance = object : BoxInstance(node) {}
+        try {
+            assertFalse(instance.isInitialized())
+            assertEquals("bad value ***", instance.redactErrorText("bad value synthetic-prebuild-secret"))
+            assertEquals("bad value ***", instance.reportServiceError(Exception("bad value synthetic-prebuild-secret")))
+        } finally {
+            instance.close()
+        }
+    }
+
+    @Test
     fun activeServiceUrlTestMasksConfiguredCredentialsBeforeBinderReturns() {
         val service = ProxyService()
         val node = profile().apply {
