@@ -103,6 +103,7 @@ object RawUpdater : GroupUpdater() {
 
             val response = Libcore.newHttpClient().apply {
                 useLocalProxy()
+                if (requiresProxyOnlyDownload(subscription, byUser)) strictSocks5()
                 tryH3Direct()
                 when (DataStore.appTLSVersion) {
                     "1.3" -> restrictedTLS()

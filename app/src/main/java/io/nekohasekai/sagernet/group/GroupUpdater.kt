@@ -157,6 +157,11 @@ abstract class GroupUpdater {
                             return@coroutineScope false
                         }
 
+                        if (!byUser && skipsBackgroundUpdate(subscription, connected)) {
+                            Logs.d("work: skipping group ${group.id}, its update settings changed")
+                            return@coroutineScope false
+                        }
+
                         if (byUser && !connected && needsDisconnectedUpdateConfirmation(subscription)) {
                             if (userInterface == null || !userInterface.confirm(app.getString(R.string.update_subscription_warning))) {
                                 return@coroutineScope true

@@ -119,6 +119,26 @@ class SubscriptionIdentityTest {
     }
 
     @Test
+    fun `后台更新按重新读出的设置复核`() {
+        val subscription = group().subscription!!.apply { autoUpdate = true; updateWhenConnectedOnly = false }
+        assertFalse(skipsBackgroundUpdate(subscription, connected = false))
+        subscription.updateWhenConnectedOnly = true
+        assertTrue(skipsBackgroundUpdate(subscription, connected = false))
+        assertFalse(skipsBackgroundUpdate(subscription, connected = true))
+        subscription.autoUpdate = false
+        assertTrue(skipsBackgroundUpdate(subscription, connected = true))
+    }
+
+    @Test
+    fun `只在连接时更新的后台下载不回退直连`() {
+        val subscription = group().subscription!!.apply { updateWhenConnectedOnly = true }
+        assertTrue(requiresProxyOnlyDownload(subscription, byUser = false))
+        assertFalse(requiresProxyOnlyDownload(subscription, byUser = true))
+        subscription.updateWhenConnectedOnly = false
+        assertFalse(requiresProxyOnlyDownload(subscription, byUser = false))
+    }
+
+    @Test
     fun `编辑器额外接受选择文件得到的 content 链接，深链规则不变`() {
         assertTrue(isEditableSubscriptionLink("https://a.example/sub"))
         assertTrue(isEditableSubscriptionLink("content://docs/x"))

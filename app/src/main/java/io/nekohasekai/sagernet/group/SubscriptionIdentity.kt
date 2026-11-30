@@ -53,6 +53,17 @@ fun isSubscriptionSuperseded(started: SubscriptionIdentity, current: ProxyGroup)
 internal fun needsDisconnectedUpdateConfirmation(subscription: SubscriptionBean): Boolean =
     subscription.updateWhenConnectedOnly == true || subscription.link?.trim()?.substringBefore(':', "").equals("http", ignoreCase = true)
 
+/**
+ * 后台自动更新在每组开始下载前按重新读出的设置复核。整批只在开始时按连接状态筛过一次，逐组串行执行，
+ * 排队期间用户可能关了本组的自动更新，或服务已经停止而本组只在连接时更新。
+ */
+internal fun skipsBackgroundUpdate(subscription: SubscriptionBean, connected: Boolean): Boolean =
+    subscription.autoUpdate != true || (subscription.updateWhenConnectedOnly == true && !connected)
+
+/** 只在连接时更新的后台下载不回退直连：下载途中服务停止时宁可失败，也不绕过代理 */
+internal fun requiresProxyOnlyDownload(subscription: SubscriptionBean, byUser: Boolean): Boolean =
+    !byUser && subscription.updateWhenConnectedOnly == true
+
 /** 远程订阅原文交给 Go 下载。要求它本身带有 authority，避免 HTTP 解析器宽松补斜杠后看似可用。 */
 fun isHttpSubscriptionLink(link: String): Boolean = try {
     // Go 保留原始查询串（订阅过滤器可含 |），但拒绝原文里的控制字符。
