@@ -124,7 +124,7 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
                         killed -> Logs.w("$cmdName was killed")
                         else -> Logs.w(IOException("$cmdName unexpectedly exits with code $exitCode"))
                     }
-                    Logs.i("restart process: ${redactOutput(Commandline.toString(cmd))} (last exit code: $exitCode)")
+                    if (Logs.enabled) Logs.i("restart process: ${redactOutput(Commandline.toString(cmd))} (last exit code: $exitCode)")
                     start()
                     state.onStarted()
                     running = true
@@ -136,7 +136,7 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
                 // IOException 是进程退得太快 / 重启失败；其余意外异常同样按守护失败
                 // 处理：逃逸出协程会崩溃 :bg（池没有 CoroutineExceptionHandler），
                 // 吞掉则 start() 已失败的 guard 会永远挂在 exitChannel.receive() 上不再守护
-                Logs.w("error occurred. stop guard: ${redactOutput(Commandline.toString(cmd))}")
+                if (Logs.enabled) Logs.w("error occurred. stop guard: ${redactOutput(Commandline.toString(cmd))}")
                 if (coroutineContext.isActive) {
                     appScope.launch(Dispatchers.Main) {
                         if (this@GuardedProcessPool.coroutineContext.isActive) {
@@ -173,7 +173,8 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
         env: Map<String, String> = emptyMap(),
         redactOutput: (String) -> String,
     ): ProcessState {
-        Logs.i("start process: ${redactOutput(Commandline.toString(cmd))}")
+        // redactOutput 可能要先解析整份配置才能脱敏，日志关闭时不该付这笔开销
+        if (Logs.enabled) Logs.i("start process: ${redactOutput(Commandline.toString(cmd))}")
         val guard = Guard(cmd, env, redactOutput).apply {
             start() // 启动失败会直接抛出 IOException
             guards.add(this)

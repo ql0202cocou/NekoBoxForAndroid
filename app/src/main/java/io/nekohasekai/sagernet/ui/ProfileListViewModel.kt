@@ -445,7 +445,8 @@ class ProfileListViewModel(private val handle: SavedStateHandle) : ListViewModel
             }
             mutateList {
                 cached.sourceOrder = configurationList.getValue(profile.id).sourceOrder
-                val visible = indexOfId(profile.id)
+                // 没有被搜索滤掉的行时 items 与 allProfileIds 同序，不必再扫一遍（insertProfile 同理）
+                val visible = if (items.size == allProfileIds.size) index else indexOfId(profile.id)
                 // 排序位置与搜索可见性都没变（只改流量、测速等）时原地替换；清零整组会逐行发更新，
                 // 每行都摘下再二分插回是整组平方级的主线程开销
                 if (staysInPlace(index, cached) && (visible >= 0) == matchesQuery(cached)) {
