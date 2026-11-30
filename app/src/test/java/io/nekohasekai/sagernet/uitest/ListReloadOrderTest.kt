@@ -27,7 +27,12 @@ class ListReloadOrderTest : UiTestBase() {
             tasks.add(block)
         }
 
-        fun next(): Runnable = checkNotNull(tasks.poll(10, TimeUnit.SECONDS)) { "没有收到主线程任务" }
+        // 超时时附上全部线程栈：读库卡在哪里（锁、连接、IO 调度器）只能从这里看出
+        fun next(): Runnable = tasks.poll(10, TimeUnit.SECONDS) ?: error(
+            "没有收到主线程任务\n" + Thread.getAllStackTraces().entries.joinToString("\n") { (t, stack) ->
+                "  ${t.name} [${t.state}]\n" + stack.take(30).joinToString("\n") { "    at $it" }
+            }
+        )
         fun runNext() = next().run()
     }
 
