@@ -185,19 +185,19 @@ private const val REALITY_VERIFICATION_FAILED = "reality verification failed"
 // 带了 REALITY 提示的测速错误，cause 是原来的异常
 class RealityHintException(message: String, cause: Exception) : Exception(message, cause)
 
-// 测速报 REALITY 握手失败时补一句提示：sing-box 的 REALITY 客户端不提供 X25519MLKEM768（自报版本也固定），
-// Xray v26.9.8 起的服务端要求它、运营者没有开关（NEKO.md 的「接受上游行为」）。同一句报错也可能是公钥、shortId
-// 填错或时间偏差，所以只说「可能」。Xray 能完整承载的节点建议改核心，并提醒指纹要选带 X25519MLKEM768 的模板：
-// 不带的（ios、edge、qq 等）在 Xray 上同样连不上这类服务端；不能改用 Xray 的列出冲突字段。错误里没有出站 tag，
+// 测速报 REALITY 握手失败时补一句提示：Xray v26.9.8 起的服务端要求 X25519MLKEM768，两个核心都只在指纹模板带它时提供
+// （ios、edge、qq 等不带）；sing-box 的 REALITY 客户端还固定自报 1.8.2，服务端的 minClientVer 高于它就拒绝
+// （NEKO.md 的「接受上游行为」）。同一句报错也可能是公钥、shortId 填错或时间偏差，所以只说「可能」。
+// Xray 自报自身版本，能完整承载的节点建议改核心；不能改用 Xray 的列出冲突字段。错误里没有出站 tag，
 // 认不出是哪一跳：本次构建里有多个这样的节点时全部列出，不猜。消息不含这一句或构建里没有这样的节点时原样返回同一个对象。
 // 只用于测速（TestInstance、BaseService.urlTest）；运行时的连接失败只进日志，不经过这里
 fun ConfigBuildResult.withRealityHint(e: Exception): Exception {
     val message = e.message ?: return e
     if (realityOnSingBox.isEmpty() || !message.contains(REALITY_VERIFICATION_FAILED)) return e
-    val cause = "the server may require X25519MLKEM768, which the sing-box REALITY client does not offer"
+    val cause = "the server may require X25519MLKEM768, which only fingerprints such as chrome, firefox or safari offer, " +
+        "or a minClientVer above 1.8.2, the version the sing-box REALITY client reports"
     fun RealityOnSingBox.advice() = if (xrayConflicts.isEmpty()) {
-        "profile \"$name\" can run on Xray: set its core to Xray and use a fingerprint with X25519MLKEM768 " +
-            "(chrome / firefox / safari family)"
+        "profile \"$name\" can run on Xray, which reports its own version: set its core to Xray"
     } else {
         "profile \"$name\" cannot run on Xray: " + xrayConflicts.joinToString("; ") { it.fieldText() }
     }

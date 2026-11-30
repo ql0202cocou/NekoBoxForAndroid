@@ -91,7 +91,7 @@ val CAPABILITY_TABLE: Map<Requirement, Map<DialCore, CapabilityCell>> = linkedMa
     // 安全层：AnyTLS 总是 TLS
     Requirement.SECURITY_TLS to row(supported(SB), supported(XR)),
     Requirement.SECURITY_REALITY to row(
-        supported(SB, "固定自报客户端版本 1.8.1，去掉 X25519MLKEM768；不能配 ECH"),
+        supported(SB, "固定自报客户端版本 1.8.2，X25519MLKEM768 随指纹模板；不能配 ECH"),
         supported(XR, "只能配 tcp / grpc / xhttp"),
     ),
     Requirement.MLDSA65_VERIFY to row(
