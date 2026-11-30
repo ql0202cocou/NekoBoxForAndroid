@@ -49,6 +49,13 @@ class KeyValuePair() : Parcelable {
         @Query("DELETE FROM `KeyValuePair` WHERE `key` = :key")
         fun delete(key: String): Int
 
+        // 只在该键仍是读到的类型和字节时改写，返回改写的行数。一条 UPDATE 在 SQLite 里是原子的，跨进程同样成立
+        @Query(
+            "UPDATE `KeyValuePair` SET `valueType` = :newType, `value` = :newValue " +
+                "WHERE `key` = :key AND `valueType` = :expectedType AND `value` = :expectedValue"
+        )
+        fun replaceIf(key: String, expectedType: Int, expectedValue: ByteArray, newType: Int, newValue: ByteArray): Int
+
         @Query("DELETE FROM `KeyValuePair`")
         fun reset(): Int
 

@@ -13,6 +13,17 @@ open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
     fun getLong(key: String) = kvPairDao[key]?.long
     fun getString(key: String) = kvPairDao[key]?.string
     fun getStringSet(key: String) = kvPairDao[key]?.stringSet
+
+    // 读出原始记录，供 replaceLongIf 比对
+    fun getPair(key: String) = kvPairDao[key]
+
+    // 键的内容仍与 expected 相同时才写入 value，返回是否写入：读出与写入之间别的进程改过这个键时不覆盖
+    fun replaceLongIf(key: String, expected: KeyValuePair, value: Long): Boolean {
+        val replacement = KeyValuePair(key).put(value)
+        val written = kvPairDao.replaceIf(key, expected.valueType, expected.value, replacement.valueType, replacement.value) > 0
+        if (written) fireChangeListener(key)
+        return written
+    }
     fun reset() = kvPairDao.reset()
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue

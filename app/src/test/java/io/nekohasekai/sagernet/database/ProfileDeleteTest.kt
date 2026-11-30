@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.database
 
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.aidl.TrafficData
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.uitest.UiTestBase
@@ -80,6 +81,22 @@ class ProfileDeleteTest : UiTestBase() {
         val updated = GroupRepository.getGroup(reference.id)!!
         assertEquals(-1L, updated.frontProxy)
         assertEquals(-1L, updated.landingProxy)
+    }
+
+    // 后台删除旧节点时前台可能已改选：清除选择只在设置仍是读到的 id 时生效
+    @Test
+    fun `清除选择不覆盖读取之后的新选择`() = ui.bg {
+        val g = group()
+        val gone = node(g)
+        val chosen = node(g)
+        DataStore.selectedProxy = gone.id
+        val stale = DataStore.configurationStore.getPair(Key.PROFILE_ID)!!
+        DataStore.selectedProxy = chosen.id
+        assertFalse(DataStore.configurationStore.replaceLongIf(Key.PROFILE_ID, stale, 0L))
+        assertEquals(chosen.id, DataStore.selectedProxy)
+        val current = DataStore.configurationStore.getPair(Key.PROFILE_ID)!!
+        assertTrue(DataStore.configurationStore.replaceLongIf(Key.PROFILE_ID, current, 0L))
+        assertEquals(0L, DataStore.selectedProxy)
     }
 
     @Test

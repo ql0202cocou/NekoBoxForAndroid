@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.database
 
 import android.database.sqlite.SQLiteCantOpenDatabaseException
+import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.aidl.TrafficData
 import io.nekohasekai.sagernet.database.preference.PublicDatabase
@@ -224,11 +225,13 @@ object ProfileManager {
 
     // 选中节点指向的行已不存在时清掉选择；在删除行之后调用，调用处不必各自
     // 匹配删除列表。不清的话下次 reload 时 getProfile(selectedProxy) 返回
-    // null，VPN 静默停止
+    // null，VPN 静默停止。后台订阅更新删旧节点时，前台可能已改选别的节点：
+    // 只在设置仍是读到的那个 id 时清零，不覆盖期间的新选择
     fun clearSelectedProxyIfGone() {
-        val selected = DataStore.selectedProxy
+        val stored = DataStore.configurationStore.getPair(Key.PROFILE_ID) ?: return
+        val selected = stored.long ?: return
         if (selected > 0L && SagerDatabase.proxyDao.getById(selected) == null) {
-            DataStore.selectedProxy = 0L
+            DataStore.configurationStore.replaceLongIf(Key.PROFILE_ID, stored, 0L)
         }
     }
 
