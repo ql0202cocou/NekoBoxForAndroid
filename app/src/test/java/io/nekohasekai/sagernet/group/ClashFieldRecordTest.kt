@@ -135,7 +135,7 @@ class ClashFieldRecordTest {
     @Test
     fun `vless 全部可转换（REALITY 与 vision）`() {
         val (bean, fields) = imported(
-            "{name: l, type: vless, server: l.example.com, port: 443, uuid: $uuid, flow: xtls-rprx-vision, tls: true, servername: www.example.com, client-fingerprint: chrome, packet-encoding: xudp, encryption: none, reality-opts: {public-key: $pbk, short-id: 0123abcd, support-x25519mlkem768: false}, network: tcp}"
+            "{name: l, type: vless, server: l.example.com, port: 443, uuid: $uuid, flow: xtls-rprx-vision, tls: true, servername: www.example.com, client-fingerprint: chrome, packet-encoding: xudp, encryption: none, reality-opts: {public-key: $pbk, short-id: 0123abcd, support-x25519mlkem768: true}, network: tcp}"
         )
         assertNoLoss(fields)
         bean as VMessBean
@@ -289,7 +289,7 @@ class ClashFieldRecordTest {
     @Test
     fun `没导入的顶层与嵌套字段按路径记有损`() {
         val fields = fields(
-            "{name: v, type: vless, server: v.example.com, port: 443, uuid: $uuid, tls: true, dialer-proxy: other, network: ws, ws-opts: {path: /ws, headers: {Host: cdn.example.com, User-Agent: ua-placeholder}}, reality-opts: {public-key: $pbk, support-x25519mlkem768: true}, smux: {enabled: true, max-connections: 4, protocol: smux}}"
+            "{name: v, type: vless, server: v.example.com, port: 443, uuid: $uuid, tls: true, dialer-proxy: other, network: ws, ws-opts: {path: /ws, headers: {Host: cdn.example.com, User-Agent: ua-placeholder}}, reality-opts: {public-key: $pbk, support-x25519mlkem768: false}, smux: {enabled: true, max-connections: 4, protocol: smux}}"
         )
         assertField(fields, "dialer-proxy", IGNORED, ClashFieldReason.NOT_READ)
         assertField(fields, "ws-opts.headers.User-Agent", IGNORED, ClashFieldReason.NOT_READ)

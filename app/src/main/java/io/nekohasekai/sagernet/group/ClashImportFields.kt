@@ -608,10 +608,12 @@ private fun ClashFields.v2ray(type: String, bean: StandardV2RayBean): Pair<Set<S
         !realityKey -> ignored(INACTIVE, "reality-opts")
         else -> {
             kept("reality-opts", "public-key"); kept("reality-opts", "short-id")
-            // sing-box 的 REALITY 不提供 X25519MLKEM768（libcore/sing-box/NEKO.md），false 与之相同
+            // mihomo（component/tls/reality.go）为 false 时从 ClientHello 去掉 X25519MLKEM768，为 true 时按指纹模板原样发送。
+            // 两个内置核心都按模板原样发送（sing-box 1.14.5 起，libcore/sing-box/NEKO.md），true 与之相同；false 读不进来。
+            // 不带 X25519MLKEM768 的模板上 false 也等价，但各 uTLS 版本的模板内容不同，不按指纹判断
             if (present("reality-opts", "support-x25519mlkem768")) {
-                if (flag("reality-opts", "support-x25519mlkem768")) ignored(NOT_READ, "reality-opts", "support-x25519mlkem768")
-                else ignored(MATCHES_RESULT, "reality-opts", "support-x25519mlkem768")
+                if (flag("reality-opts", "support-x25519mlkem768")) ignored(MATCHES_RESULT, "reality-opts", "support-x25519mlkem768")
+                else ignored(NOT_READ, "reality-opts", "support-x25519mlkem768")
             }
             open("reality-opts")
         }
