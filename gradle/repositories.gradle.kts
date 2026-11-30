@@ -6,14 +6,13 @@ repositories {
     // 根目录与 buildSrc 的 settings.gradle.kts 里，插件解析用同一个镜像
     maven(url = "https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
-    // jitpack serves arbitrary com.github.* builds; restrict it to the groups
-    // this project actually resolves from there (add a group when adding one).
-    // 这些分组只从 jitpack 取：否则会先向上面的仓库逐个查询，Central 对这类请求同样会回 429，
-    // Gradle 遇到 429 就停用整个仓库，解析随之失败
+    // material-about-library 只在 jitpack 有（Central 404）：用 exclusiveContent 锁到 jitpack，
+    // 否则会先向上面的仓库逐个查询，Central 对这类请求同样会回 429，
+    // Gradle 遇到 429 就停用整个仓库，解析随之失败。
+    // 注意 zxing-lite（com.github.jenly1314）相反：只在 Central，jitpack 404，不能加进这里
     exclusiveContent {
         forRepository { maven(url = "https://jitpack.io") }
         filter {
-            includeGroup("com.github.jenly1314")
             includeGroup("com.github.daniel-stoneuk")
         }
     }
