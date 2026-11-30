@@ -26,6 +26,10 @@
   不涉及用户数据库迁移。采集来自全新临时 Android 37.2 ARM64 / 16 KB 模拟器。
 - 导出不写 Clash API 控制接口（2026-11-30）：导出的配置不带本机 secret，sing-box 遇到空 secret 不做认证，
   `settings-clash-api` 的 `export/export.txt` 按此删去 `experimental.clash_api`，运行与测速模式不变。
+- IP 字面量判断统一（2026-11-30）：`isIpAddress` / `isIpAddressV6` 的 IPv6 改为严格解析（含 IPv4 内嵌写法），
+  `address/corpus.json` 只有 9 条输入的这两列与 `wrapIPV6Host` 变化（`::ffff:192.0.2.1` 等 4 条变为地址，
+  `[::1]:53`、`2001:db8:::1` 等 5 条不再算地址），在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后替换该文件，
+  其余 368 个场景三种模式的产物与基线一致（同次采集也覆盖 sing-box 1.14.6-neko-1、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

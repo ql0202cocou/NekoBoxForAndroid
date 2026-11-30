@@ -756,11 +756,11 @@
     {
       "input": "2001:db8:::1",
       "results": {
-        "isIpAddress": true,
-        "isIpAddressV6": true,
+        "isIpAddress": false,
+        "isIpAddressV6": false,
         "parseNumericAddress": null,
         "unwrapIPV6Host": "2001:db8:::1",
-        "wrapIPV6Host": "[2001:db8:::1]",
+        "wrapIPV6Host": "2001:db8:::1",
         "splitHostPort": [
           "2001:db8:::1",
           null
@@ -896,8 +896,8 @@
     {
       "input": "::ffff:192.0.2.1",
       "results": {
-        "isIpAddress": false,
-        "isIpAddressV6": false,
+        "isIpAddress": true,
+        "isIpAddressV6": true,
         "parseNumericAddress": {
           "class": "Inet4Address",
           "hostAddress": "192.0.2.1",
@@ -905,7 +905,7 @@
           "scopeId": null
         },
         "unwrapIPV6Host": "::ffff:192.0.2.1",
-        "wrapIPV6Host": "::ffff:192.0.2.1",
+        "wrapIPV6Host": "[::ffff:192.0.2.1]",
         "splitHostPort": [
           "::ffff:192.0.2.1",
           null
@@ -946,8 +946,8 @@
     {
       "input": "::192.0.2.1",
       "results": {
-        "isIpAddress": false,
-        "isIpAddressV6": false,
+        "isIpAddress": true,
+        "isIpAddressV6": true,
         "parseNumericAddress": {
           "class": "Inet6Address",
           "hostAddress": "::192.0.2.1",
@@ -955,7 +955,7 @@
           "scopeId": 0
         },
         "unwrapIPV6Host": "::192.0.2.1",
-        "wrapIPV6Host": "::192.0.2.1",
+        "wrapIPV6Host": "[::192.0.2.1]",
         "splitHostPort": [
           "::192.0.2.1",
           null
@@ -971,8 +971,8 @@
     {
       "input": "64:ff9b::192.0.2.1",
       "results": {
-        "isIpAddress": false,
-        "isIpAddressV6": false,
+        "isIpAddress": true,
+        "isIpAddressV6": true,
         "parseNumericAddress": {
           "class": "Inet6Address",
           "hostAddress": "64:ff9b::c000:201",
@@ -980,7 +980,7 @@
           "scopeId": 0
         },
         "unwrapIPV6Host": "64:ff9b::192.0.2.1",
-        "wrapIPV6Host": "64:ff9b::192.0.2.1",
+        "wrapIPV6Host": "[64:ff9b::192.0.2.1]",
         "splitHostPort": [
           "64:ff9b::192.0.2.1",
           null
@@ -996,8 +996,8 @@
     {
       "input": "2001:db8::192.0.2.1",
       "results": {
-        "isIpAddress": false,
-        "isIpAddressV6": false,
+        "isIpAddress": true,
+        "isIpAddressV6": true,
         "parseNumericAddress": {
           "class": "Inet6Address",
           "hostAddress": "2001:db8::c000:201",
@@ -1005,7 +1005,7 @@
           "scopeId": 0
         },
         "unwrapIPV6Host": "2001:db8::192.0.2.1",
-        "wrapIPV6Host": "2001:db8::192.0.2.1",
+        "wrapIPV6Host": "[2001:db8::192.0.2.1]",
         "splitHostPort": [
           "2001:db8::192.0.2.1",
           null
@@ -1121,11 +1121,11 @@
     {
       "input": "[2001:db8::1]:443",
       "results": {
-        "isIpAddress": true,
-        "isIpAddressV6": true,
+        "isIpAddress": false,
+        "isIpAddressV6": false,
         "parseNumericAddress": null,
         "unwrapIPV6Host": "[2001:db8::1]:443",
-        "wrapIPV6Host": "[[2001:db8::1]:443]",
+        "wrapIPV6Host": "[2001:db8::1]:443",
         "splitHostPort": [
           "2001:db8::1",
           "443"
@@ -1181,11 +1181,11 @@
     {
       "input": "[::1]:53",
       "results": {
-        "isIpAddress": true,
-        "isIpAddressV6": true,
+        "isIpAddress": false,
+        "isIpAddressV6": false,
         "parseNumericAddress": null,
         "unwrapIPV6Host": "[::1]:53",
-        "wrapIPV6Host": "[[::1]:53]",
+        "wrapIPV6Host": "[::1]:53",
         "splitHostPort": [
           "::1",
           "53"
@@ -1307,11 +1307,11 @@
     {
       "input": "[2001:db8::1]x",
       "results": {
-        "isIpAddress": true,
-        "isIpAddressV6": true,
+        "isIpAddress": false,
+        "isIpAddressV6": false,
         "parseNumericAddress": null,
         "unwrapIPV6Host": "[2001:db8::1]x",
-        "wrapIPV6Host": "[[2001:db8::1]x]",
+        "wrapIPV6Host": "[2001:db8::1]x",
         "splitHostPort": null,
         "isLocalNameserverAddress": false,
         "usableNameservers": [
@@ -1324,11 +1324,11 @@
     {
       "input": "[2001:db8::1]:",
       "results": {
-        "isIpAddress": true,
-        "isIpAddressV6": true,
+        "isIpAddress": false,
+        "isIpAddressV6": false,
         "parseNumericAddress": null,
         "unwrapIPV6Host": "[2001:db8::1]:",
-        "wrapIPV6Host": "[[2001:db8::1]:]",
+        "wrapIPV6Host": "[2001:db8::1]:",
         "splitHostPort": [
           "2001:db8::1",
           ""
