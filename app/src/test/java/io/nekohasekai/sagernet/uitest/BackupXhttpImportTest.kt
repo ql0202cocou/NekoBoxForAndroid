@@ -51,16 +51,19 @@ class BackupXhttpImportTest : UiTestBase() {
     }
 
     @Test
-    fun invalidRoutePortsRejectTheSelectedRulesBeforeRestore() {
+    fun invalidRoutePortsSkipOnlyThatRule() {
         fun restore(port: String, source: String) = BackupRestore.decode(
             JSONObject().put("rules", JSONArray(listOf(
                 encodedParcelable(RuleEntity(id = 1, port = "443")),
                 encodedParcelable(RuleEntity(id = 2, port = port, sourcePort = source)),
             ))), false, true, false,
         )
+        // 端口写坏的规则按损坏记录跳过并计数，其余规则照常恢复
         for (bad in listOf("65536", "-1", ", ,", "443:80", "1:2:3", ":abc", "80,443x")) {
-            assertThrows(IllegalArgumentException::class.java) { restore(bad, "") }
-            assertThrows(IllegalArgumentException::class.java) { restore("", bad) }
+            for (decoded in listOf(restore(bad, ""), restore("", bad))) {
+                assertEquals(1, decoded.skipped)
+                assertEquals(listOf(1L), decoded.rules!!.map { it.id })
+            }
         }
         val ports = "0, 80, 00100:200, :1024, 65535:, :"
         assertEquals(ports, restore(ports, "443\n8080").rules!!.last().port)

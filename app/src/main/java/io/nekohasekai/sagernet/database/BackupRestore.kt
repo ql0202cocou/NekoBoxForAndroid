@@ -118,10 +118,10 @@ object BackupRestore {
         } else null
         val rules = if (rule && content.has("rules")) {
             decodeArray("rules") { encoded ->
-                unmarshal(encoded, ParcelizeBridge::createRule)?.also {
-                    require(parseRulePorts(it.port) != null && parseRulePorts(it.sourcePort) != null) {
-                        "Invalid port in backup routing rule"
-                    }
+                // 旧版编辑器不校验端口，备份里可能有端口写坏的规则（常是停用的）：按损坏记录跳过并计数，
+                // 不拖垮整次恢复；恢复出来的规则因此都能通过构建
+                unmarshal(encoded, ParcelizeBridge::createRule)?.takeIf {
+                    parseRulePorts(it.port) != null && parseRulePorts(it.sourcePort) != null
                 }
             }
         } else null
