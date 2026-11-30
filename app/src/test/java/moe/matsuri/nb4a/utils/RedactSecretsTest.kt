@@ -640,9 +640,11 @@ class RedactSecretsTest {
         assertEquals("dial 192.0.2.123:443: *** authentication failed", Util.redactSecretValues(error, listOf("""{"auth":"password"}""")))
         assertEquals("rejected ***", Util.redactSecretValues("rejected password", listOf("""{"password":"password"}""")))
         assertEquals("rejected ***", Util.redactSecretValues("rejected noauth", listOf("""{"auth":"noauth"}""")))
-        for (secret in listOf("x", "xy", "xyz")) {
+        for (secret in listOf("xy", "xyz")) {
             assertEquals("rejected *** (***)", Util.redactSecretValues("rejected $secret ($secret)", listOf("""{"password":"$secret"}""")))
         }
+        // 单个字符的值不按值遮蔽，否则日志里每个独立的同一字符都会被换掉
+        assertEquals("TLS 1.3, exit code 1", Util.redactSecretValues("TLS 1.3, exit code 1", listOf("""{"password":"1"}""")))
     }
 
     @Test

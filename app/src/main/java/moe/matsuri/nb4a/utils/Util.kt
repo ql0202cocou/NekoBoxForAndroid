@@ -287,6 +287,10 @@ object Util {
     // 短于这个长度的值只按完整片段遮蔽：子串替换会撞上端口、地址、时间等普通片段，整段诊断就没法读了。
     private const val SECRET_VALUE_MIN_LENGTH = 4
 
+    // 单个字符的值不按值遮蔽：它本身谈不上保密，按完整片段遮也会把日志里每个独立的 1、a 都换掉
+    //（TLS 1.3、exit code 1）。写成「键: 值」时仍由 redactSecrets 按键名遮蔽
+    private const val SECRET_VALUE_MASK_MIN_LENGTH = 2
+
     // Xray socks 入站 settings.auth 的取值是认证方式，由生成器写出，不是凭据
     private val SOCKS_AUTH_METHODS = setOf("password", "noauth")
 
@@ -363,7 +367,7 @@ object Util {
             value.lineSequence().filter { it.isNotBlank() }.forEach(forms::add)
             forms.add(JsonPrimitive(value).toString().removeSurrounding("\""))
         }
-        val (long, short) = forms.filter { it.isNotEmpty() }.sortedByDescending { it.length }
+        val (long, short) = forms.filter { it.length >= SECRET_VALUE_MASK_MIN_LENGTH }.sortedByDescending { it.length }
             .partition { it.length >= SECRET_VALUE_MIN_LENGTH }
         // 短值两侧不能是字母或数字：「192.0.2.123:443」里的 123 会遮蔽，「41234」里的不会
         val shortPatterns = short.map { Regex("(?<![A-Za-z0-9])${Regex.escape(it)}(?![A-Za-z0-9])") }
