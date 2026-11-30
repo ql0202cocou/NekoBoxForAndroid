@@ -2,17 +2,36 @@
 <data-extraction-rules xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="FullBackupContent">
     <!-- 云备份不上传任何数据：sager_net.db 存着节点凭证，configuration.db 里的自定义
-         DoH 地址带个人 ID、自定义配置也可能含凭证。缺省某个模式等于全部备份，所以必须
-         显式排除所有域（普通存储、设备加密存储、外部存储） -->
+         DoH 地址带个人 ID、自定义配置也可能含凭证。缺省某个模式等于全部备份；备份代理
+         按域分别遍历（root 不包含 file / database / sharedpref 等域，排除项按规范路径
+         精确匹配，见 BackupAgent.onFullBackup），所以每个域都要显式排除 -->
     <cloud-backup>
         <exclude
             domain="root"
             path="." />
         <exclude
-            domain="device_root"
+            domain="file"
+            path="." />
+        <exclude
+            domain="database"
+            path="." />
+        <exclude
+            domain="sharedpref"
             path="." />
         <exclude
             domain="external"
+            path="." />
+        <exclude
+            domain="device_root"
+            path="." />
+        <exclude
+            domain="device_file"
+            path="." />
+        <exclude
+            domain="device_database"
+            path="." />
+        <exclude
+            domain="device_sharedpref"
             path="." />
     </cloud-backup>
     <device-transfer>
