@@ -95,9 +95,7 @@ func NewHttpClient() HTTPClient {
 	waitAssetsReady()
 
 	client := new(httpClient)
-	client.h1h2Client.Transport = &client.h1h2Transport
-	client.h1h2Client.Timeout = httpOverallTimeout
-	client.h1h2Client.CheckRedirect = checkHTTPRedirect
+	client.h1h2Client = *newDownloadClient(&client.h1h2Transport, httpOverallTimeout)
 	client.h1h2Transport.TLSClientConfig = &client.tls
 	client.h1h2Transport.DisableKeepAlives = true
 	client.h1h2Transport.DialContext = newHTTPDialer().DialContext
@@ -288,11 +286,7 @@ func (r *httpRequest) Execute() (resp HTTPResponse, err error) {
 		// this request's TLS config differs from the client's; give it an
 		// isolated transport instead of rewriting the shared one
 		ownTransport = r.perRequestTransport()
-		client = &http.Client{
-			Transport:     ownTransport,
-			Timeout:       client.Timeout,
-			CheckRedirect: checkHTTPRedirect,
-		}
+		client = newDownloadClient(ownTransport, client.Timeout)
 	}
 	response, err := client.Do(&r.request)
 	if err == nil && response.StatusCode != http.StatusOK {

@@ -68,7 +68,8 @@ type BoxInstance struct {
 	cancel context.CancelFunc
 	state  int
 
-	v2api        *boxapi.SbV2rayServer
+	v2api *boxapi.SbV2rayServer
+	// 登记给路由的流量统计 tracker；运行时只经路由调用，留在实例上供测试直接驱动
 	statsTracker adapter.ConnectionTracker
 	selector     *group.Selector
 	pauseManager pause.Manager

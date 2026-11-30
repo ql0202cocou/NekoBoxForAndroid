@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // 订阅与规则资源的下载错误经 JNI 回到应用：应用把异常栈写进日志，用户分享日志时
@@ -19,6 +20,12 @@ var errHTTPSDowngrade = errors.New("refused a redirect from https to a non-https
 
 // 与 net/http 的缺省上限相同
 const maxHTTPRedirects = 10
+
+// newDownloadClient 构造下载用的 http.Client：所有下载客户端都从这里建，统一带上 checkHTTPRedirect，
+// 免得新加的客户端漏掉重定向策略，跟随 https→http 跳转把 Authorization 头带出去
+func newDownloadClient(transport http.RoundTripper, timeout time.Duration) *http.Client {
+	return &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: checkHTTPRedirect}
+}
 
 // checkHTTPRedirect 是所有下载客户端共用的重定向策略：在缺省策略之外拒绝 https 降级
 func checkHTTPRedirect(req *http.Request, via []*http.Request) error {

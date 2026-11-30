@@ -83,11 +83,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 		// Http(s) With Ech
 		{name: "http(s)", fn: func(ctx context.Context) (response *http.Response, err error) {
 			request := r.request.Clone(ctx)
-			echClient := &http.Client{
-				Transport:     r.echTransport(),
-				CheckRedirect: checkHTTPRedirect,
-			}
-			return echClient.Do(request)
+			return newDownloadClient(r.echTransport(), 0).Do(request)
 		}},
 		// H3 HTTPS
 		{name: "h3", fn: func(ctx context.Context) (response *http.Response, err error) {
@@ -98,11 +94,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 					MaxIdleTimeout: time.Second,
 				},
 			}
-			h3Client := &http.Client{
-				Transport:     h3Transport,
-				CheckRedirect: checkHTTPRedirect,
-			}
-			response, err = h3Client.Do(request)
+			response, err = newDownloadClient(h3Transport, 0).Do(request)
 			if err != nil {
 				h3Transport.Close()
 				return nil, err
