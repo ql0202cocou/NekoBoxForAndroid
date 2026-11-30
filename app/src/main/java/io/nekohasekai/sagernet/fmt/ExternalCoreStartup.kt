@@ -132,17 +132,33 @@ class HopReadiness(
 class ExternalReadyOutcome(val failure: Exception?, val warnings: List<String>)
 
 fun externalReadyOutcome(results: List<HopReadiness>, timeoutMs: Long): ExternalReadyOutcome {
+    // 非 strict 跳的未就绪只记警告。starting 为假（整体失败、不再启动）时不说「starting anyway」，
+    // 也不报超时：守护提前放弃时等待提前结束，其余端口只有当时的快照；进程退出、被放弃则与等多久无关，照常记下
+    fun nonStrictWarnings(starting: Boolean): List<String> = results.filter { !it.strict && !it.ready }.mapNotNull { result ->
+        val hop = result.hop
+        val suffix = if (starting) "; starting anyway" else ""
+        when {
+            result.exitCode != null -> "${hop.pluginId} exited with code ${result.exitCode} before " +
+                "${hop.bean.displayName()} (${localInbound(hop)}) was ready$suffix"
+            result.abandoned -> "${hop.pluginId} stopped before ${hop.bean.displayName()} (${localInbound(hop)}) was ready$suffix"
+            !starting -> null
+            else -> "${hop.pluginId}: ${hop.bean.displayName()} (${localInbound(hop)}) not ready after $timeoutMs ms" +
+                "${result.lastError?.let { " ($it)" }.orEmpty()}$suffix"
+        }
+    }
     val strictFailures = results.filter { it.strict && !it.ready }
     // 进程退出排在前面：它是原因，同组其余跳实例的未就绪只是结果
     strictFailures.firstOrNull { it.exitCode != null }?.let { exited ->
         val core = coreName(exited.hop)
         val message = "$core exited with code ${exited.exitCode} before its local inbounds were ready; " +
             "see the log for details"
-        return ExternalReadyOutcome(IOException(message), emptyList())
+        return ExternalReadyOutcome(IOException(message), nonStrictWarnings(starting = false))
     }
     // 守护提前放弃时其余端口只有当时的快照，不能给它们报超时。
     strictFailures.firstOrNull { it.abandoned }?.let {
-        return ExternalReadyOutcome(IOException("${coreName(it.hop)} stopped before its local inbounds were ready"), emptyList())
+        return ExternalReadyOutcome(
+            IOException("${coreName(it.hop)} stopped before its local inbounds were ready"), nonStrictWarnings(starting = false),
+        )
     }
     val failure = when (strictFailures.size) {
         0 -> null
@@ -168,22 +184,7 @@ fun externalReadyOutcome(results: List<HopReadiness>, timeoutMs: Long): External
             )
         }
     }
-    if (failure != null) return ExternalReadyOutcome(failure, emptyList())
-    val warnings = ArrayList<String>()
-    for (result in results) {
-        if (result.strict || result.ready) continue
-        val hop = result.hop
-        warnings += if (result.exitCode != null) {
-            "${hop.pluginId} exited with code ${result.exitCode} before ${hop.bean.displayName()} " +
-                "(${localInbound(hop)}) was ready; starting anyway"
-        } else if (result.abandoned) {
-            "${hop.pluginId} stopped before ${hop.bean.displayName()} (${localInbound(hop)}) was ready; starting anyway"
-        } else {
-            "${hop.pluginId}: ${hop.bean.displayName()} (${localInbound(hop)}) not ready after $timeoutMs ms" +
-                "${result.lastError?.let { " ($it)" }.orEmpty()}; starting anyway"
-        }
-    }
-    return ExternalReadyOutcome(null, warnings)
+    return ExternalReadyOutcome(failure, nonStrictWarnings(starting = failure == null))
 }
 
 // ExternalCoreProbes 写进 lastError 的进程状态，readinessReason 据此归类：探测期间重启过、

@@ -4,6 +4,7 @@ import io.nekohasekai.sagernet.fmt.naive.NaiveBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -339,6 +340,30 @@ class ExternalCoreStartupTest {
             assertEquals(expected, outcome.failure?.message)
             assertTrue(outcome.warnings.isEmpty())
         }
+    }
+
+    @Test
+    fun `严格失败时仍记下非严格进程的退出，但不说将继续启动`() {
+        val exitedPlugin = HopReadiness(plan(naive("exited")).hops.single(), false, false, 1, null)
+        val pendingPlugin = HopReadiness(plan(naive("pending")).hops.single(), false, false, null, "Connection refused")
+        val strict = xrayGroup.hops
+        for (strictResult in listOf(
+            HopReadiness(strict[0], true, false, null, "Connection refused"),
+            HopReadiness(strict[0], true, false, 255, null),
+            HopReadiness(strict[0], true, false, null, null, abandoned = true),
+        )) {
+            val outcome = externalReadyOutcome(listOf(exitedPlugin, pendingPlugin, strictResult), 5000)
+            assertNotNull(outcome.failure)
+            assertEquals(1, outcome.warnings.size)
+            val warning = outcome.warnings.single()
+            assertTrue(warning, warning.contains("exited with code 1 before exited"))
+            assertFalse(warning, warning.contains("starting anyway"))
+        }
+        // 整体照常启动时两条都记，并说明将继续启动
+        val started = externalReadyOutcome(listOf(exitedPlugin, pendingPlugin), 5000)
+        assertNull(started.failure)
+        assertEquals(2, started.warnings.size)
+        assertTrue(started.warnings.all { it.endsWith("; starting anyway") })
     }
 
     @Test
