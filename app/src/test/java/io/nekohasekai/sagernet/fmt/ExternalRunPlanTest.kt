@@ -216,7 +216,7 @@ class ExternalRunPlanTest {
         )
         // 各跳实例自己的出站内容（传输方式）没有串
         assertEquals("ws", config.getAsJsonArray("outbounds")[3].asJsonObject.getAsJsonObject("streamSettings")["network"].asString)
-        assertEquals("raw", config.getAsJsonArray("outbounds")[1].asJsonObject.getAsJsonObject("streamSettings")["network"].asString)
+        assertEquals("tcp", config.getAsJsonArray("outbounds")[1].asJsonObject.getAsJsonObject("streamSettings")["network"].asString)
     }
 
     // ---- 同一个节点、分组与标识

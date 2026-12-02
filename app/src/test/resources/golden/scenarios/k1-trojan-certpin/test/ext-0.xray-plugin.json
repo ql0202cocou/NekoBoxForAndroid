@@ -39,7 +39,7 @@
         ]
       },
       "streamSettings": {
-        "network": "raw",
+        "network": "tcp",
         "security": "tls",
         "tlsSettings": {
           "serverName": "trojan.example.com",

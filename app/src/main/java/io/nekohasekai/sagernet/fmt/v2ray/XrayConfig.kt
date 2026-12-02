@@ -237,7 +237,8 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
     return LinkedHashMap<String, Any?>().apply {
         // transport；存量节点的未知传输方式明确报错，不退成 TCP。
         // Xray v24.9.30 起把 tcp 改名为 raw，tcp / tcpSettings 仍作别名（infra/conf/transport_internet.go 的
-        // TransportProtocol.Build 与 StreamConfig.Build）。存储值仍是 tcp，输出用新名字 raw / rawSettings，与上游文档一致
+        // TransportProtocol.Build 与 StreamConfig.Build）；编辑器显示为 raw。输出仍写旧名：受信任的外部 xray-plugin
+        // 优先于内置核心（Plugins.getPlugin），MatsuriDayo 官方插件最后一版是 Xray v1.7.5，不认识 raw
         when (requireV2RayTransport(bean.type)) {
             "ws" -> {
                 put("network", "ws")
@@ -255,10 +256,10 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 })
             }
 
-            // h2 已被 requireXrayCarries 拦下（XRAY_TRANSPORT_H2），到这里的只有 raw 的伪 HTTP 头
+            // h2 已被 requireXrayCarries 拦下（XRAY_TRANSPORT_H2），到这里的只有 tcp 的伪 HTTP 头
             "http" -> {
-                put("network", "raw")
-                put("rawSettings", LinkedHashMap<String, Any?>().apply {
+                put("network", "tcp")
+                put("tcpSettings", LinkedHashMap<String, Any?>().apply {
                     put("header", LinkedHashMap<String, Any?>().apply {
                         put("type", "http")
                         put("request", LinkedHashMap<String, Any?>().apply {
@@ -291,7 +292,7 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 })
             }
 
-            "tcp" -> put("network", "raw")
+            "tcp" -> put("network", "tcp")
 
             // XHTTP（旧名 splithttp）：network 写 xhttp。参数残缺的旧节点、extra 或 mode 不合格的节点在这里报错，
             // 选核阶段与编辑器保存已经挡过一遍，这是最后一道防线（导入的、升级留下的值绕过编辑器也进不来）

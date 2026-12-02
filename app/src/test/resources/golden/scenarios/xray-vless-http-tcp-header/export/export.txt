@@ -193,8 +193,8 @@
         ]
       },
       "streamSettings": {
-        "network": "raw",
-        "rawSettings": {
+        "network": "tcp",
+        "tcpSettings": {
           "header": {
             "type": "http",
             "request": {

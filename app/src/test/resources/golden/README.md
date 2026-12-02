@@ -30,10 +30,6 @@
   `address/corpus.json` 只有 9 条输入的这两列与 `wrapIPV6Host` 变化（`::ffff:192.0.2.1` 等 4 条变为地址，
   `[::1]:53`、`2001:db8:::1` 等 5 条不再算地址），在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后替换该文件，
   其余 368 个场景三种模式的产物与基线一致（同次采集也覆盖 sing-box 1.14.6-neko-1、Xray v26.11.9）。
-- Xray 传输改用新名 raw（2026-12-02）：Xray v24.9.30 起把 tcp 改名为 raw，tcp / tcpSettings 仍作别名
-  （`infra/conf/transport_internet.go`）。生成器的 streamSettings 改写 `"network": "raw"` 与 `rawSettings`，
-  255 个文件（`ext-*.xray-plugin.json` 与 `export.txt` 的 Xray 段）共 283 处 network、6 处设置键只改了名字，
-  sing-box 一侧与其余外核不变。节点存储值与分享链接仍是 tcp。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

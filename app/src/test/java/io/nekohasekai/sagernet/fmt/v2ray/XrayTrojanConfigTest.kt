@@ -58,7 +58,7 @@ class XrayTrojanConfigTest {
             utlsFingerprint = "firefox"
         })
         assertJson(
-            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"raw","security":"tls",
+            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"tcp","security":"tls",
             "tlsSettings":{"serverName":"sni.example.com","alpn":["h2","http/1.1"],"fingerprint":"firefox"}}}""",
             outbound,
         )
@@ -72,7 +72,7 @@ class XrayTrojanConfigTest {
             realityShortId = "0123abcd"
         })
         assertJson(
-            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"raw","security":"reality",
+            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"tcp","security":"reality",
             "realitySettings":{"serverName":"www.example.org","publicKey":"$realityKey","shortId":"0123abcd",
             "fingerprint":"chrome"}}}""",
             outbound,
@@ -148,7 +148,7 @@ class XrayTrojanConfigTest {
             path = "/fake"
         })
         assertJson(
-            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"raw","rawSettings":
+            """{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"tcp","tcpSettings":
             {"header":{"type":"http","request":{"path":["/fake"],"headers":{"Host":["a.example.com","b.example.com"]}}}}}}""",
             outbound,
         )
@@ -162,7 +162,7 @@ class XrayTrojanConfigTest {
             realityPubKey = realityKey
             allowInsecure = true
         })
-        assertJson("""{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"raw"}}""", outbound)
+        assertJson("""{"protocol":"trojan","settings":$servers,"streamSettings":{"network":"tcp"}}""", outbound)
     }
 
     @Test
@@ -334,7 +334,7 @@ class XrayTrojanConfigTest {
         )
         assertJson(
             """{"tag":"out-3","protocol":"trojan","settings":{"servers":[{"address":"127.0.0.1","port":30003,
-            "password":"fake-trojan-pass-2"}]},"streamSettings":{"network":"raw","security":"tls",
+            "password":"fake-trojan-pass-2"}]},"streamSettings":{"network":"tcp","security":"tls",
             "tlsSettings":{"serverName":"trojan.example.com"}},"mux":{"enabled":true,"concurrency":1,"xudpProxyUDP443":"allow"}}""",
             written[4],
         )
