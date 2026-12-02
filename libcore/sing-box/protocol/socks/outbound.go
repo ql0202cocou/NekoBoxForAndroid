@@ -155,8 +155,9 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 
 // neko：上游 1.14.7 去掉了 SOCKS / HTTP 出站的握手超时（sing-box 67e6c92c，sing 同时删了 Client.SetHandshakeTimeout），
 // 只剩 TCP 建连超时：本机外核接了 TCP 却不回握手时，经它的连接会一直挂到 box 停止。这里在出站入口给整次拨号
-// （建连加握手，含 UoT 与 associate）限 C.TCPTimeout，与 1.14.6 一样很快失败。sing 的 Client、uot.Client 与
-// associate 都在返回前解除与 ctx 的绑定，返回的连接不受这个期限影响。变量供测试改短
+// 限 C.TCPTimeout，卡住的握手照样在期限内失败。与 1.14.6 不同，期限从入口算起，是整次调用的总预算：含建连
+// （经 detour 时含前置跳）、域名解析、握手、UoT 与 associate；1.14.6 是建连成功后单独给握手 15 秒。sing 的
+// Client、uot.Client 与 associate 都在返回前解除与 ctx 的绑定，返回的连接不受这个期限影响。变量供测试改短
 var handshakeTimeout = C.TCPTimeout
 
 // associate 与 sing 的 Client.DialContext（UDP 分支）相同，只是 UDP ASSOCIATE 请求里不带目标：

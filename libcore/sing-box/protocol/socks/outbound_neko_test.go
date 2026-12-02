@@ -385,25 +385,80 @@ func TestHandshakeTimeoutOnSilentServer(t *testing.T) {
 	}
 }
 
-// 期限只管握手：握手成功后过了期限，TCP 控制连接仍然开着（关掉它关联就结束），数据报照常送达。
-// associate 返回后若仍让 ctx 到期关掉控制连接，这里会失败
-func TestHandshakeTimeoutSparesEstablishedAssociation(t *testing.T) {
+// 期限只管握手：握手成功后过了期限，TCP 连接仍然开着（UDP 关联的控制连接一关关联就结束），UDP 两个入口的
+// 数据报照常送达。覆盖 associate 的两个入口、TCP CONNECT 与 UoT（经 CONNECT 走 sing 的 Client 与 uot.Client）；
+// 哪一层返回后仍让 ctx 到期关掉连接，对应的子测试就会失败
+func TestHandshakeTimeoutSparesEstablishedConnections(t *testing.T) {
 	setHandshakeTimeout(t, 200*time.Millisecond)
 	destination := M.ParseSocksaddr("10.0.0.5:9999")
-	server := newFakeSocksServer(t)
-	packetConn, err := newTestOutbound(t, server).ListenPacket(context.Background(), destination)
+	for name, open := range map[string]func(*fakeSocksServer) (func() error, func() error){
+		"ListenPacket": func(server *fakeSocksServer) (func() error, func() error) {
+			packetConn, err := newTestOutbound(t, server).ListenPacket(context.Background(), destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func() error {
+				_, err := packetConn.WriteTo([]byte("x"), destination.UDPAddr())
+				return err
+			}, packetConn.Close
+		},
+		"DialContext udp": func(server *fakeSocksServer) (func() error, func() error) {
+			conn, err := newTestOutbound(t, server).DialContext(context.Background(), N.NetworkUDP, destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func() error {
+				_, err := conn.Write([]byte("x"))
+				return err
+			}, conn.Close
+		},
+		"DialContext tcp": func(server *fakeSocksServer) (func() error, func() error) {
+			conn, err := newTestOutbound(t, server).DialContext(context.Background(), N.NetworkTCP, destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return nil, conn.Close
+		},
+		"UoT ListenPacket": func(server *fakeSocksServer) (func() error, func() error) {
+			packetConn, err := newTestOutboundUoT(t, server.port()).ListenPacket(context.Background(), destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return nil, packetConn.Close
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := newFakeSocksServer(t)
+			send, closeConn := open(server)
+			defer closeConn()
+			receive(t, server.requests, "request")
+			select {
+			case <-server.controlClosed:
+				t.Fatal("connection closed after the handshake deadline")
+			case <-time.After(500 * time.Millisecond):
+			}
+			if send == nil {
+				return
+			}
+			if err := send(); err != nil {
+				t.Fatal(err)
+			}
+			receive(t, server.packets, "datagram")
+		})
+	}
+}
+
+// newTestOutboundUoT 同 newTestOutboundPort，开 UDP over TCP（UDP 经 CONNECT 到 UoT 的约定域名）
+func newTestOutboundUoT(t *testing.T, port uint16) *Outbound {
+	t.Helper()
+	outbound, err := NewOutbound(context.Background(), nil, log.NewNOPFactory().NewLogger("socks"), "test", option.SOCKSOutboundOptions{
+		ServerOptions: option.ServerOptions{Server: "127.0.0.1", ServerPort: port},
+		Username:      "user",
+		Password:      "pass",
+		UDPOverTCP:    &option.UDPOverTCPOptions{Enabled: true},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer packetConn.Close()
-	receive(t, server.requests, "request")
-	select {
-	case <-server.controlClosed:
-		t.Fatal("control connection closed after the handshake deadline")
-	case <-time.After(500 * time.Millisecond):
-	}
-	if _, err := packetConn.WriteTo([]byte("x"), destination.UDPAddr()); err != nil {
-		t.Fatal(err)
-	}
-	receive(t, server.packets, "datagram")
+	return outbound.(*Outbound)
 }
