@@ -178,8 +178,8 @@ fun ConfigBuildResult.withBoxErrorProfileName(e: Exception): Exception {
 // （coreConflicts），空表示可以改用 Xray（手动选了 sing-box 的节点才可能为空：自动选核时 REALITY 优先 Xray）
 class RealityOnSingBox(val profileId: Long, val name: String, val xrayConflicts: List<Conflict>)
 
-// sing-box 的 REALITY 客户端在服务端没认出它时报这一句（vendored sing-box common/tls/reality_client.go，
-// libcore 的金丝雀测试钉住）。错误外面还有 Go http.Client 等的包装，按子串匹配
+// sing-box 的 REALITY 客户端在服务端没认出它时报这一句（vendored sing-box common/tls/client.go 的
+// errRealityVerificationFailed，由 reality_client.go 返回；libcore 的金丝雀测试钉住）。错误外面还有 Go http.Client 等的包装，按子串匹配
 private const val REALITY_VERIFICATION_FAILED = "reality verification failed"
 
 // 带了 REALITY 提示的测速错误，cause 是原来的异常

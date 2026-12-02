@@ -235,7 +235,9 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
     val sni = bean.sni.takeIf { it.isNotBlank() }
         ?: bean.serverAddress.takeIf { it.isNotBlank() }
     return LinkedHashMap<String, Any?>().apply {
-        // transport；存量节点的未知传输方式明确报错，不退成 TCP
+        // transport；存量节点的未知传输方式明确报错，不退成 TCP。
+        // Xray v24.9.30 起把 tcp 改名为 raw，tcp / tcpSettings 仍作别名（infra/conf/transport_internet.go 的
+        // TransportProtocol.Build 与 StreamConfig.Build）。存储值仍是 tcp，输出用新名字 raw / rawSettings，与上游文档一致
         when (requireV2RayTransport(bean.type)) {
             "ws" -> {
                 put("network", "ws")
@@ -253,7 +255,7 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 })
             }
 
-            // h2 已被 requireXrayCarries 拦下（XRAY_TRANSPORT_H2），到这里的只有 tcp 的伪 HTTP 头
+            // h2 已被 requireXrayCarries 拦下（XRAY_TRANSPORT_H2），到这里的只有 raw 的伪 HTTP 头
             "http" -> {
                 put("network", "raw")
                 put("rawSettings", LinkedHashMap<String, Any?>().apply {
@@ -289,8 +291,6 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 })
             }
 
-            // Xray v24.9.30 起把 tcp 改名为 raw，tcp / tcpSettings 仍作别名（infra/conf/transport_internet.go 的
-            // TransportProtocol.Build 与 StreamConfig.Build）。输出用新名字，与上游文档一致
             "tcp" -> put("network", "raw")
 
             // XHTTP（旧名 splithttp）：network 写 xhttp。参数残缺的旧节点、extra 或 mode 不合格的节点在这里报错，

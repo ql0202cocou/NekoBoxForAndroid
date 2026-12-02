@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt
 
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.database.ProxyEntity
+import io.nekohasekai.sagernet.fmt.v2ray.V2RAY_TRANSPORTS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,7 +43,7 @@ class CoreCapabilitiesTest {
     @Test
     fun `声明的核心版本等于仓库固定的版本`() {
         assertEquals(pinnedInPluginsSh("XRAY_VERSION"), DialCore.XRAY.version)
-        // vendored sing-box 的版本声明形如 1.14.7-neko-1，能力表只记上游版本
+        // vendored sing-box 的版本声明形如 X.Y.Z-neko-N，能力表只记上游版本
         val goVersion = Regex("""var Version = "([^"]+)"""")
             .find(repoFile("libcore/sing-box/constant/version.go").readText())!!.groupValues[1]
         assertTrue(goVersion, Regex("""\d+\.\d+\.\d+-neko-\d+""").matches(goVersion))
@@ -194,6 +195,15 @@ class CoreCapabilitiesTest {
         val body = Regex("""<string-array name="$name"[^>]*>(.*?)</string-array>""", RegexOption.DOT_MATCHES_ALL)
             .find(xml)?.groupValues?.get(1) ?: error("arrays.xml 里没有 $name")
         return Regex("""<item>(.*?)</item>|<item\s*/>""").findAll(body).map { it.groupValues[1] }.toList()
+    }
+
+    // 传输方式下拉框：显示名（tcp 显示为 raw）与存储值逐项对应，存储值正好是能识别的规范名
+    @Test
+    fun `传输方式下拉框的显示名与存储值对齐`() {
+        val values = stringArray("networks_value")
+        assertEquals(V2RAY_TRANSPORTS, values.toSet())
+        assertEquals(values.size, values.toSet().size)
+        assertEquals(values.map { if (it == "tcp") "raw" else it }, stringArray("networks_entry"))
     }
 
     // 编辑器下拉框里能选到的 uTLS 指纹（空表示不用）：sing-box 与 Xray 都认

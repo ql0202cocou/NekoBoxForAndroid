@@ -26,11 +26,6 @@ func readSource(t *testing.T, path string) string {
 	return string(data)
 }
 
-func readRealityClient(t *testing.T) string {
-	t.Helper()
-	return readSource(t, realityClientFile)
-}
-
 // 压缩空白，使断言不受缩进与换行影响。
 func squashSpaces(s string) string {
 	return strings.Join(strings.Fields(s), " ")
@@ -46,13 +41,13 @@ func TestRealityClientErrorText(t *testing.T) {
 	if !strings.Contains(squashSpaces(readSource(t, tlsClientFile)), `errRealityVerificationFailed = E.New("reality verification failed")`) {
 		t.Fatalf("握手失败的报错文本变了（应用按这句话附加提示）。%s", realityCanaryHint())
 	}
-	if !strings.Contains(squashSpaces(readRealityClient(t)), "return nil, errRealityVerificationFailed") {
+	if !strings.Contains(squashSpaces(readSource(t, realityClientFile)), "return nil, errRealityVerificationFailed") {
 		t.Fatalf("验证失败不再返回 errRealityVerificationFailed。%s", realityCanaryHint())
 	}
 }
 
 func TestRealityClientFixedVersionBytes(t *testing.T) {
-	src := squashSpaces(readRealityClient(t))
+	src := squashSpaces(readSource(t, realityClientFile))
 	for _, want := range []string{
 		"hello.SessionId[0] = 1",
 		"hello.SessionId[1] = 8",
@@ -66,7 +61,7 @@ func TestRealityClientFixedVersionBytes(t *testing.T) {
 
 // 1.14.4 及以前这里按 utls.X25519MLKEM768 过滤支持组与 key share；再出现对它的特殊处理就要复核
 func TestRealityClientKeepsFingerprintKeyShares(t *testing.T) {
-	src := readRealityClient(t)
+	src := readSource(t, realityClientFile)
 	for _, unwanted := range []string{"X25519MLKEM768", "SupportedCurvesExtension", "KeyShareExtension"} {
 		if strings.Contains(src, unwanted) {
 			t.Fatalf("REALITY 客户端又开始改写指纹模板的支持组或 key share（出现 %q）。%s", unwanted, realityCanaryHint())
