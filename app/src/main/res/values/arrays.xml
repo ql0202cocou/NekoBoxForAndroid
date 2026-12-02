@@ -257,6 +257,17 @@
         <item>3</item>
     </string-array>
 
+    <!-- 显示名：tcp 按 Xray 的新名字显示为 raw，存储值仍是 tcp。顺序同 networks_value -->
+    <string-array name="networks_entry">
+        <item>raw</item>
+        <item>ws</item>
+        <item>http</item>
+        <item>quic</item>
+        <item>grpc</item>
+        <item>httpupgrade</item>
+        <item>xhttp</item>
+    </string-array>
+
     <string-array name="networks_value">
         <item>tcp</item>
         <item>ws</item>
