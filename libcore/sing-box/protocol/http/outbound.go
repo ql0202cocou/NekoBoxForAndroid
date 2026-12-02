@@ -63,8 +63,15 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 	metadata.Outbound = h.Tag()
 	metadata.Destination = destination
 	h.logger.InfoContext(ctx, "outbound connection to ", destination)
+	// neko：握手限时，原因同 protocol/socks/outbound.go 的 handshakeTimeout。sing 的 http.Client 在返回前
+	// 解除与 ctx 的绑定，返回的连接不受这个期限影响
+	ctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	defer cancel()
 	return h.client.DialContext(ctx, network, destination)
 }
+
+// neko：同 protocol/socks/outbound.go，变量供测试改短
+var handshakeTimeout = C.TCPTimeout
 
 func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
 	return nil, os.ErrInvalid

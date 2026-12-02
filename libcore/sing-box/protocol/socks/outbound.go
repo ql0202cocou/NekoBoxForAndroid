@@ -86,6 +86,9 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 	ctx, metadata := adapter.ExtendContext(ctx)
 	metadata.Outbound = h.Tag()
 	metadata.Destination = destination
+	// neko：握手限时，见 handshakeTimeout
+	ctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	defer cancel()
 	switch N.NetworkName(network) {
 	case N.NetworkTCP:
 		h.logger.InfoContext(ctx, "outbound connection to ", destination)
@@ -120,6 +123,9 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	ctx, metadata := adapter.ExtendContext(ctx)
 	metadata.Outbound = h.Tag()
 	metadata.Destination = destination
+	// neko：同上
+	ctx, cancel := context.WithTimeout(ctx, handshakeTimeout)
+	defer cancel()
 	if h.uotClient != nil {
 		h.logger.InfoContext(ctx, "outbound UoT packet connection to ", destination)
 		return h.uotClient.ListenPacket(ctx, destination)
@@ -146,6 +152,12 @@ func (h *Outbound) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 	}
 	return h.client.ListenPacket(ctx, destination)
 }
+
+// neko：上游 1.14.7 去掉了 SOCKS / HTTP 出站的握手超时（sing-box 67e6c92c，sing 同时删了 Client.SetHandshakeTimeout），
+// 只剩 TCP 建连超时：本机外核接了 TCP 却不回握手时，经它的连接会一直挂到 box 停止。这里在出站入口给整次拨号
+// （建连加握手，含 UoT 与 associate）限 C.TCPTimeout，与 1.14.6 一样很快失败。sing 的 Client、uot.Client 与
+// associate 都在返回前解除与 ctx 的绑定，返回的连接不受这个期限影响。变量供测试改短
+var handshakeTimeout = C.TCPTimeout
 
 // associate 与 sing 的 Client.DialContext（UDP 分支）相同，只是 UDP ASSOCIATE 请求里不带目标：
 // sing 的 ClientHandshake5 按目标改写请求的 DST（私有 IPv4 → [::1]:0，私有 IPv6 → 127.0.0.1:0），

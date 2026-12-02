@@ -29,6 +29,8 @@ type fakeSocksServer struct {
 	listener net.Listener
 	requests chan []byte
 	packets  chan []byte
+	// 回复 ASSOCIATE 之后，客户端关掉 TCP 控制连接时收到一项（关联随之结束）
+	controlClosed chan struct{}
 }
 
 func newFakeSocksServer(t *testing.T) *fakeSocksServer {
@@ -37,7 +39,7 @@ func newFakeSocksServer(t *testing.T) *fakeSocksServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &fakeSocksServer{listener: listener, requests: make(chan []byte, 16), packets: make(chan []byte, 16)}
+	s := &fakeSocksServer{listener: listener, requests: make(chan []byte, 16), packets: make(chan []byte, 16), controlClosed: make(chan struct{}, 16)}
 	t.Cleanup(func() { listener.Close() })
 	go func() {
 		for {
@@ -108,6 +110,10 @@ func (s *fakeSocksServer) serve(conn net.Conn) {
 	reply := []byte{5, 0, 0, 1, 127, 0, 0, 1}
 	reply = binary.BigEndian.AppendUint16(reply, uint16(packetConn.LocalAddr().(*net.UDPAddr).Port))
 	conn.Write(reply)
+	go func() {
+		io.Copy(io.Discard, conn)
+		s.controlClosed <- struct{}{}
+	}()
 	packetConn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	buffer := make([]byte, 2048)
 	n, _, err := packetConn.ReadFromUDP(buffer)
@@ -311,4 +317,93 @@ func TestUDPAssociateContextDoneClosesTCP(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 握手限时（neko，见 outbound.go 的 handshakeTimeout）：把期限改短，测试结束时恢复
+func setHandshakeTimeout(t *testing.T, timeout time.Duration) {
+	t.Helper()
+	old := handshakeTimeout
+	handshakeTimeout = timeout
+	t.Cleanup(func() { handshakeTimeout = old })
+}
+
+// 接了 TCP 却从不回握手的服务端（模拟卡住的本机外核），读到的内容全部丢掉
+func newSilentServer(t *testing.T) uint16 {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				io.Copy(io.Discard, conn)
+			}()
+		}
+	}()
+	return uint16(listener.Addr().(*net.TCPAddr).Port)
+}
+
+// 服务端不回握手：TCP CONNECT、UDP ASSOCIATE 的两个入口都在期限到时返回 context.DeadlineExceeded。
+// 去掉入口的期限时它们会一直等下去（上游 1.14.7 的行为），按 5 秒判失败
+func TestHandshakeTimeoutOnSilentServer(t *testing.T) {
+	setHandshakeTimeout(t, 200*time.Millisecond)
+	outbound := newTestOutboundPort(t, newSilentServer(t))
+	destination := M.ParseSocksaddr("10.0.0.5:9999")
+	for name, open := range map[string]func() error{
+		"DialContext tcp": func() error {
+			_, err := outbound.DialContext(context.Background(), N.NetworkTCP, destination)
+			return err
+		},
+		"DialContext udp": func() error {
+			_, err := outbound.DialContext(context.Background(), N.NetworkUDP, destination)
+			return err
+		},
+		"ListenPacket": func() error {
+			_, err := outbound.ListenPacket(context.Background(), destination)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			done := make(chan error, 1)
+			go func() { done <- open() }()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("error %v, want %v", err, context.DeadlineExceeded)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("handshake not bounded")
+			}
+		})
+	}
+}
+
+// 期限只管握手：握手成功后过了期限，TCP 控制连接仍然开着（关掉它关联就结束），数据报照常送达。
+// associate 返回后若仍让 ctx 到期关掉控制连接，这里会失败
+func TestHandshakeTimeoutSparesEstablishedAssociation(t *testing.T) {
+	setHandshakeTimeout(t, 200*time.Millisecond)
+	destination := M.ParseSocksaddr("10.0.0.5:9999")
+	server := newFakeSocksServer(t)
+	packetConn, err := newTestOutbound(t, server).ListenPacket(context.Background(), destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer packetConn.Close()
+	receive(t, server.requests, "request")
+	select {
+	case <-server.controlClosed:
+		t.Fatal("control connection closed after the handshake deadline")
+	case <-time.After(500 * time.Millisecond):
+	}
+	if _, err := packetConn.WriteTo([]byte("x"), destination.UDPAddr()); err != nil {
+		t.Fatal(err)
+	}
+	receive(t, server.packets, "datagram")
 }
