@@ -42,7 +42,7 @@ class CoreCapabilitiesTest {
     @Test
     fun `声明的核心版本等于仓库固定的版本`() {
         assertEquals(pinnedInPluginsSh("XRAY_VERSION"), DialCore.XRAY.version)
-        // vendored sing-box 的版本声明形如 1.14.6-neko-1，能力表只记上游版本
+        // vendored sing-box 的版本声明形如 1.14.7-neko-1，能力表只记上游版本
         val goVersion = Regex("""var Version = "([^"]+)"""")
             .find(repoFile("libcore/sing-box/constant/version.go").readText())!!.groupValues[1]
         assertTrue(goVersion, Regex("""\d+\.\d+\.\d+-neko-\d+""").matches(goVersion))

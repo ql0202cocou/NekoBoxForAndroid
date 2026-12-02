@@ -23,13 +23,13 @@ package io.nekohasekai.sagernet.fmt
 // method），所以报错只回显形如 ^[A-Za-z0-9._+-]{1,64}$ 的取值，其余写 (value not shown)，不暴露长度。
 
 // 名单核实时 vendored sing-box 的上游版本（libcore/sing-box/constant/version.go 去掉 -neko-N）
-const val SING_BOX_VALUE_SETS_VERSION = "1.14.6"
+const val SING_BOX_VALUE_SETS_VERSION = "1.14.7"
 
 // 名单依赖的上游模块与核实时的版本（libcore/sing-box/go.mod 的 require）
 val SING_BOX_VALUE_SET_MODULES = mapOf(
-    "github.com/sagernet/sing-shadowsocks2" to "v0.2.2-0.20261110092058-52ade8ab7e95",
-    "github.com/sagernet/sing-vmess" to "v0.2.9-0.20261124075649-4acc92a6f6c6",
-    "github.com/sagernet/sing-quic" to "v0.7.2-0.20261126024618-6fa4bb84d0bd",
+    "github.com/sagernet/sing-shadowsocks2" to "v0.2.2-0.20261130040933-46f0d2cda3d6",
+    "github.com/sagernet/sing-vmess" to "v0.2.9-0.20261130040717-f97239c0f17e",
+    "github.com/sagernet/sing-quic" to "v0.7.2-0.20261130061349-ffca1ff8aeb0",
 )
 
 // 取值不在 sing-box 的名单里。field 是报错里的字段说明，value 是原值（只给代码判断用，不进消息）；

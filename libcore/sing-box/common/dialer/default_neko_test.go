@@ -75,7 +75,7 @@ func TestDoNotSelectInterfaceDial(t *testing.T) {
 	})
 	// 调用方显式传入 strategy 也必须忽略
 	noSelection(t, "DialParallelNetwork", func() error {
-		return closeOK(d.DialParallelNetwork(context.Background(), "tcp", address, nil, &strategy, nil, nil, 0))
+		return closeOK(d.DialParallelNetwork(context.Background(), "tcp", address, nil, &strategy, 0))
 	})
 }
 
@@ -89,7 +89,7 @@ func TestDoNotSelectInterfaceListenPacket(t *testing.T) {
 		return closeOK(d.ListenPacket(context.Background(), destination))
 	})
 	noSelection(t, "ListenSerialNetworkPacket", func() error {
-		conn, _, err := d.ListenSerialNetworkPacket(context.Background(), destination, nil, &strategy, nil, nil, 0)
+		conn, _, err := d.ListenSerialNetworkPacket(context.Background(), destination, nil, &strategy)
 		return closeOK(conn, err)
 	})
 }

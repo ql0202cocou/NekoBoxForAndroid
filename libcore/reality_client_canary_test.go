@@ -14,13 +14,21 @@ import (
 // 内容变了，本测试先红，提醒回头核对。
 const realityClientFile = "sing-box/common/tls/reality_client.go"
 
-func readRealityClient(t *testing.T) string {
+// 1.14.7 起报错文本定义在这里（errRealityVerificationFailed），reality_client.go 只返回这个变量
+const tlsClientFile = "sing-box/common/tls/client.go"
+
+func readSource(t *testing.T, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(realityClientFile)
+	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("读不到 %s: %v", realityClientFile, err)
+		t.Fatalf("读不到 %s: %v", path, err)
 	}
 	return string(data)
+}
+
+func readRealityClient(t *testing.T) string {
+	t.Helper()
+	return readSource(t, realityClientFile)
 }
 
 // 压缩空白，使断言不受缩进与换行影响。
@@ -29,15 +37,17 @@ func squashSpaces(s string) string {
 }
 
 func realityCanaryHint() string {
-	return "sing-box 的 REALITY 客户端实现变了：请核对 " + realityClientFile +
+	return "sing-box 的 REALITY 客户端实现变了：请核对 " + realityClientFile + " 与 " + tlsClientFile +
 		" 的自报版本、X25519MLKEM768 处理与报错文本，对照新版 Xray 服务端对 ClientHello 的要求（key share、默认 minClientVer），" +
 		"并更新 libcore/sing-box/NEKO.md 的「Accepted upstream behavior」条目与应用里的 REALITY 失败提示"
 }
 
 func TestRealityClientErrorText(t *testing.T) {
-	src := readRealityClient(t)
-	if !strings.Contains(src, `E.New("reality verification failed")`) {
+	if !strings.Contains(squashSpaces(readSource(t, tlsClientFile)), `errRealityVerificationFailed = E.New("reality verification failed")`) {
 		t.Fatalf("握手失败的报错文本变了（应用按这句话附加提示）。%s", realityCanaryHint())
+	}
+	if !strings.Contains(squashSpaces(readRealityClient(t)), "return nil, errRealityVerificationFailed") {
+		t.Fatalf("验证失败不再返回 errRealityVerificationFailed。%s", realityCanaryHint())
 	}
 }
 

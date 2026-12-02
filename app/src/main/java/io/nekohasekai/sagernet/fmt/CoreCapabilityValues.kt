@@ -4,7 +4,7 @@ package io.nekohasekai.sagernet.fmt
 
 // ---- 取值名单
 
-// sing-box 1.14.6 的 uTLS 指纹（utls_client.go 的名单自 1.14.2 未变），区分大小写，名单外在加载配置时报 unknown uTLS fingerprint
+// sing-box 1.14.7 的 uTLS 指纹（utls_client.go 的名单自 1.14.2 未变），区分大小写，名单外在加载配置时报 unknown uTLS fingerprint
 // （libcore/sing-box/common/tls/utls_client.go 的 uTLSClientHelloID；空串在那里等于 chrome，但生成器不写空值）。
 // randomized 每个进程抽一次种子，首包同时提供 X25519MLKEM768 组和密钥（已知差异 SING_BOX_UTLS_RANDOMIZED_SEED）
 val SING_BOX_UTLS_FINGERPRINTS = CoreNames(
