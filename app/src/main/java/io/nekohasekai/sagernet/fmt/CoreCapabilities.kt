@@ -98,9 +98,9 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 // Vision 流控的传输（XRAY_VISION_TRANSPORT / SING_BOX_VISION_TRANSPORT）：
 // 21. Xray 的 proxy/vless/outbound（与 inbound）是否仍只认直接的 TLS / REALITY 连接（VLESS Encryption 例外，本应用不支持）；
 //     sing-vmess 的 NewVisionConn 是否仍只认 TLS 连接本身（tlsRegistry），httpupgrade 是否仍把 TLS 连接原样交出。用
-//     experiments/core-probe/xray/vision/ 的 gen-transports.py + run-transports.sh 验证；v26.11.9 / 1.14.6-neko-1 为 27 条。
+//     experiments/core-probe/xray/vision/ 的 gen-transports.py + run-transports.sh 验证；v26.11.9 / 1.14.7-neko-2 为 27 条（2026-12-02 复测：23 条判定全部符合预期，4 条只记录、与下文一致）。
 //     VT-11 在 1.14.4 时为 FAIL（sing-box 的 REALITY 去掉 X25519MLKEM768，Xray v26.9.8 起的服务端拒绝）；1.14.5 起不再去掉，
-//     1.14.6-neko-1 用 chrome 指纹连 v26.11.9 服务端实测 PASS。VT-27 同核对照证明 sing-box 的 RAW + REALITY + Vision 可用。
+//     1.14.6-neko-1 与 1.14.7-neko-2 用 chrome 指纹连 v26.11.9 服务端实测 PASS。VT-27 同核对照证明 sing-box 的 RAW + REALITY + Vision 可用。
 //     Xray 客户端在 ws / grpc / httpupgrade / http 伪装 / 不带 TLS 上每次连接都失败，UDP 由 Xray 服务端拒收；sing-box 在 ws / grpc /
 //     h2 / quic / http 伪装 / 不带 TLS 上初始化 Vision 失败，httpupgrade 对 sing-box 服务端能通、对 Xray 服务端被拒。
 
