@@ -97,7 +97,7 @@ class XrayConfigTest {
     fun `tcp 伪 HTTP 头没有 host 时不写 headers`() {
         val stream = build(bean(vless = true) { type = "http" }).stream()
         assertJson(
-            """{"network":"tcp","tcpSettings":{"header":{"type":"http","request":{"path":["/"]}}}}""",
+            """{"network":"raw","rawSettings":{"header":{"type":"http","request":{"path":["/"]}}}}""",
             stream,
         )
     }
@@ -115,7 +115,7 @@ class XrayConfigTest {
             realityPubKey = realityKey
         }).stream()
         assertJson(
-            """{"network":"tcp","security":"reality","realitySettings":
+            """{"network":"raw","security":"reality","realitySettings":
             {"serverName":"server.example.com","publicKey":"$realityKey","fingerprint":"chrome"}}""",
             stream,
         )
@@ -136,7 +136,7 @@ class XrayConfigTest {
             security = "tls"
             serverAddress = ""
         }).stream()
-        assertJson("""{"network":"tcp","security":"tls","tlsSettings":{}}""", tls)
+        assertJson("""{"network":"raw","security":"tls","tlsSettings":{}}""", tls)
     }
 
     @Test
@@ -146,7 +146,7 @@ class XrayConfigTest {
             realityPubKey = realityKey
             realityShortId = "abcd"
         }).stream()
-        assertJson("""{"network":"tcp"}""", stream)
+        assertJson("""{"network":"raw"}""", stream)
     }
 
     @Test
@@ -220,7 +220,7 @@ class XrayConfigTest {
                 settings.copy(globalAllowInsecure = true),
             ).stream()
             assertJson(
-                """{"network":"tcp","security":"reality","realitySettings":""" +
+                """{"network":"raw","security":"reality","realitySettings":""" +
                     """{"serverName":"sni.example.com","publicKey":"$realityKey","fingerprint":"chrome"}}""",
                 stream,
             )

@@ -194,7 +194,7 @@
         ]
       },
       "streamSettings": {
-        "network": "tcp"
+        "network": "raw"
       }
     }
   ],

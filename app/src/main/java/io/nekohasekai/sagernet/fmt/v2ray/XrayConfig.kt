@@ -255,8 +255,8 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
 
             // h2 已被 requireXrayCarries 拦下（XRAY_TRANSPORT_H2），到这里的只有 tcp 的伪 HTTP 头
             "http" -> {
-                put("network", "tcp")
-                put("tcpSettings", LinkedHashMap<String, Any?>().apply {
+                put("network", "raw")
+                put("rawSettings", LinkedHashMap<String, Any?>().apply {
                     put("header", LinkedHashMap<String, Any?>().apply {
                         put("type", "http")
                         put("request", LinkedHashMap<String, Any?>().apply {
@@ -289,7 +289,9 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 })
             }
 
-            "tcp" -> put("network", "tcp")
+            // Xray v24.9.30 起把 tcp 改名为 raw，tcp / tcpSettings 仍作别名（infra/conf/transport_internet.go 的
+            // TransportProtocol.Build 与 StreamConfig.Build）。输出用新名字，与上游文档一致
+            "tcp" -> put("network", "raw")
 
             // XHTTP（旧名 splithttp）：network 写 xhttp。参数残缺的旧节点、extra 或 mode 不合格的节点在这里报错，
             // 选核阶段与编辑器保存已经挡过一遍，这是最后一道防线（导入的、升级留下的值绕过编辑器也进不来）

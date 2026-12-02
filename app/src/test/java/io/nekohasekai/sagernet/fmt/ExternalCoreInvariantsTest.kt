@@ -96,7 +96,7 @@ class ExternalCoreInvariantsTest {
     // Xray 的 Trojan 出站还没有生成器（K1 接入）：用与 buildXrayOutbound 同形的手写出站走 buildXrayConfig，
     // 保证白名单已经容纳 settings.servers 的写法，也保证接入后的输出会被同一套检查约束
     private fun trojanOutbound(
-        network: String = "tcp",
+        network: String = "raw",
         port: Int = 31000,
         extra: Map<String, Any?> = emptyMap(),
         server: Map<String, Any?> = linkedMapOf("address" to "127.0.0.1", "port" to port, "password" to "example-pass-1"),
@@ -189,6 +189,8 @@ class ExternalCoreInvariantsTest {
         expectXray("streamSettings sockopt", "禁用的键 sockopt") { outbound(1).sub("streamSettings").add("sockopt", JsonObject()) }
         expectXray("streamSettings dialerProxy", "禁用的键 dialerProxy") { outbound(1).sub("streamSettings").addProperty("dialerProxy", "x") }
         expectXray("streamSettings 未知网络", "network") { outbound(1).sub("streamSettings").addProperty("network", "quic") }
+        expectXray("streamSettings 旧名 tcp", "network") { outbound(1).sub("streamSettings").addProperty("network", "tcp") }
+        expectXray("streamSettings 旧名 tcpSettings", "表外的键 tcpSettings") { outbound(1).sub("streamSettings").add("tcpSettings", JsonObject()) }
         expectXray("tls 里的未知键", "表外的键 echForceQuery") { outbound(1).sub("streamSettings", "tlsSettings").addProperty("echForceQuery", "full") }
         expectXray("tls 里的 dns 键", "表外的键 dns") { outbound(1).sub("streamSettings", "tlsSettings").add("dns", JsonObject()) }
         expectXray("tls 写 allowInsecure", "禁用的键 allowInsecure") { outbound(1).sub("streamSettings", "tlsSettings").addProperty("allowInsecure", true) }
@@ -255,7 +257,7 @@ class ExternalCoreInvariantsTest {
         expectXhttp("streamSettings 的 sockopt", "禁用的键 sockopt") { outbound(1).sub("streamSettings").add("sockopt", JsonObject()) }
         expectXhttp("streamSettings 的 dialerProxy", "dialerProxy") { outbound(1).sub("streamSettings").addProperty("dialerProxy", "x") }
         expectXhttp("network 是 xhttp 却缺 xhttpSettings", "缺少 xhttpSettings") { outbound(1).sub("streamSettings").remove("xhttpSettings") }
-        expectXhttp("network 不是 xhttp 却有 xhttpSettings", "不该有 xhttpSettings") { outbound(1).sub("streamSettings").addProperty("network", "tcp") }
+        expectXhttp("network 不是 xhttp 却有 xhttpSettings", "不该有 xhttpSettings") { outbound(1).sub("streamSettings").addProperty("network", "raw") }
     }
 
 }

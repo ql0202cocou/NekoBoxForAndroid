@@ -100,20 +100,21 @@ object ExternalCoreInvariants {
     // streamSettings：不得出现 sockopt、dialerProxy 之类引入额外拨号路径或改变出口的键
     val XRAY_STREAM = keys(
         "network",
-        optional = setOf("security", "tcpSettings", "wsSettings", "grpcSettings", "httpupgradeSettings", "xhttpSettings", "tlsSettings", "realitySettings"),
+        optional = setOf("security", "rawSettings", "wsSettings", "grpcSettings", "httpupgradeSettings", "xhttpSettings", "tlsSettings", "realitySettings"),
         forbidden = forbid("会引入额外拨号路径或改变出口", "sockopt", "dialerProxy"),
     )
-    val XRAY_NETWORKS = setOf("tcp", "ws", "grpc", "httpupgrade", "xhttp")
+    val XRAY_NETWORKS = setOf("raw", "ws", "grpc", "httpupgrade", "xhttp")
 
-    // network → 它自己的传输设置键与那一级的键集；tcp 的设置只用来写 http 头伪装，可以没有
+    // network → 它自己的传输设置键与那一级的键集；raw（旧名 tcp）的设置只用来写 http 头伪装，可以没有。
+    // 生成器只写新名字，旧名 tcp / tcpSettings 出现即违例
     val XRAY_TRANSPORT_KEYS = mapOf(
-        "tcp" to "tcpSettings", "ws" to "wsSettings", "grpc" to "grpcSettings", "httpupgrade" to "httpupgradeSettings",
+        "raw" to "rawSettings", "ws" to "wsSettings", "grpc" to "grpcSettings", "httpupgrade" to "httpupgradeSettings",
         "xhttp" to "xhttpSettings",
     )
-    val XRAY_TCP = keys("header")
-    val XRAY_TCP_HEADER = keys("type", "request")
-    val XRAY_TCP_REQUEST = keys("path", optional = setOf("headers"))
-    val XRAY_TCP_HEADERS = keys("Host")
+    val XRAY_RAW = keys("header")
+    val XRAY_RAW_HEADER = keys("type", "request")
+    val XRAY_RAW_REQUEST = keys("path", optional = setOf("headers"))
+    val XRAY_RAW_HEADERS = keys("Host")
     // Host 写独立的 host 键；headers 里的 Host 在 Xray 里已弃用，生成器不再写 headers
     val XRAY_WS = keys("path", optional = setOf("host"), forbidden = forbid("Host 写独立的 host 键", "headers"))
     val XRAY_GRPC = keys("serviceName")
@@ -345,12 +346,12 @@ object ExternalCoreInvariants {
             val stream = objectWithKeys(path, value, XRAY_STREAM) ?: return
             val network = stream["network"]
             if (network !in XRAY_NETWORKS) bad("$path.network", "是 $network，只许 $XRAY_NETWORKS")
-            // 传输设置只许与 network 对得上的那一项；ws / grpc / httpupgrade / xhttp 必须有，tcp 只在写 http 头时有
+            // 传输设置只许与 network 对得上的那一项；ws / grpc / httpupgrade / xhttp 必须有，raw 只在写 http 头时有
             for ((net, key) in XRAY_TRANSPORT_KEYS) {
                 if (key in stream && net != network) bad("$path.$key", "network 是 $network，不该有 $key")
-                if (key !in stream && net == network && net != "tcp") bad("$path.$key", "network 是 $net，缺少 $key")
+                if (key !in stream && net == network && net != "raw") bad("$path.$key", "network 是 $net，缺少 $key")
             }
-            stream["tcpSettings"]?.let { tcp("$path.tcpSettings", it) }
+            stream["rawSettings"]?.let { raw("$path.rawSettings", it) }
             stream["wsSettings"]?.let { ws("$path.wsSettings", it) }
             stream["grpcSettings"]?.let { grpc ->
                 objectWithKeys("$path.grpcSettings", grpc, XRAY_GRPC)?.let {
@@ -407,14 +408,14 @@ object ExternalCoreInvariants {
             }
         }
 
-        fun tcp(path: String, value: Any?) {
-            val tcp = objectWithKeys(path, value, XRAY_TCP) ?: return
-            val header = tcp["header"]?.let { objectWithKeys("$path.header", it, XRAY_TCP_HEADER) } ?: return
+        fun raw(path: String, value: Any?) {
+            val raw = objectWithKeys(path, value, XRAY_RAW) ?: return
+            val header = raw["header"]?.let { objectWithKeys("$path.header", it, XRAY_RAW_HEADER) } ?: return
             requireEquals("$path.header.type", header["type"], "http")
-            val request = header["request"]?.let { objectWithKeys("$path.header.request", it, XRAY_TCP_REQUEST) } ?: return
+            val request = header["request"]?.let { objectWithKeys("$path.header.request", it, XRAY_RAW_REQUEST) } ?: return
             request["path"]?.let { stringList("$path.header.request.path", it) }
             request["headers"]?.let { headers ->
-                objectWithKeys("$path.header.request.headers", headers, XRAY_TCP_HEADERS)?.let {
+                objectWithKeys("$path.header.request.headers", headers, XRAY_RAW_HEADERS)?.let {
                     stringList("$path.header.request.headers.Host", it["Host"])
                 }
             }
