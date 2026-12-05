@@ -255,8 +255,8 @@ func (r *httpRequest) SetURL(link string) (err error) {
 
 	r.request.URL, err = url.Parse(link)
 	if err != nil {
-		// url.Parse 的报错带整条原文
-		return redactURLError(err)
+		// url.Parse 的报错带整条原文，内层错误也引用输入片段（端口、转义、主机里的字符），一律换成固定文案
+		return errInvalidURL
 	}
 	if r.request.URL.User != nil {
 		user := r.request.URL.User.Username()

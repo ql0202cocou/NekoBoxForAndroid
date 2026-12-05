@@ -3,10 +3,14 @@ package libcore
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/sagernet/quic-go/http3"
 )
 
 func executeH3(t *testing.T, url string, insecure bool) HTTPResponse {
@@ -137,5 +141,37 @@ func TestDoH3DirectDeadlineAfterPartialFailure(t *testing.T) {
 	_, err := request.Execute()
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "h3:") {
 		t.Fatalf("expected deadline and h3 failure, got %v", err)
+	}
+}
+
+// 面板现生成订阅时，响应头可能在请求之后过一阵才到；H3 这一路不能因 QUIC 空闲超时先断。
+// TCP 那一路连不上（同端口没有 TCP 服务），只有 H3 能赢
+func TestDoH3DirectSlowResponseHeaders(t *testing.T) {
+	tlsServer := httptest.NewUnstartedServer(nil)
+	tlsServer.StartTLS()
+	tlsConfig := tlsServer.TLS.Clone()
+	tlsServer.Close()
+
+	packetConn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h3Server := &http3.Server{
+		TLSConfig: http3.ConfigureTLSConfig(tlsConfig),
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(1500 * time.Millisecond)
+			w.Write([]byte("slow h3"))
+		}),
+	}
+	go h3Server.Serve(packetConn)
+	defer h3Server.Close()
+
+	response := executeH3(t, "https://"+packetConn.LocalAddr().String()+"/sub", true)
+	content, err := response.GetContentString()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content.Value != "slow h3" {
+		t.Fatalf("content = %q", content.Value)
 	}
 }

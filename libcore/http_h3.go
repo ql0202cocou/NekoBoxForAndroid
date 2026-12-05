@@ -12,7 +12,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sagernet/quic-go"
 	"github.com/sagernet/quic-go/http3"
 )
 
@@ -88,11 +87,10 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 		// H3 HTTPS
 		{name: "h3", fn: func(ctx context.Context) (response *http.Response, err error) {
 			request := r.request.Clone(ctx)
+			// 空闲超时用 quic-go 默认值：握手另有 HandshakeIdleTimeout，空闲超时只在握手之后起作用，
+			// 设成 1 秒会让出响应头慢于约 1 秒的面板（现生成订阅）在 H3 上必败；整次请求仍受 httpOverallTimeout 约束
 			h3Transport := &http3.Transport{
 				TLSClientConfig: r.tls.Clone(),
-				QUICConfig: &quic.Config{
-					MaxIdleTimeout: time.Second,
-				},
 			}
 			response, err = newDownloadClient(h3Transport, 0).Do(request)
 			if err != nil {

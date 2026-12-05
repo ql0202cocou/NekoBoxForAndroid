@@ -18,6 +18,9 @@ import (
 // 订阅内容与凭据随之失去传输保护。用户自己填的 http 入口不受影响
 var errHTTPSDowngrade = errors.New("refused a redirect from https to a non-https URL")
 
+// SetURL 解析失败时的固定报错：url.Parse 的报错及其内层错误都会引用输入片段
+var errInvalidURL = errors.New("invalid URL")
+
 // 与 net/http 的缺省上限相同
 const maxHTTPRedirects = 10
 
@@ -61,8 +64,12 @@ func redactedURL(raw string) string {
 	return parsed.Scheme + "://" + parsed.Host
 }
 
-// httpStatusError 只用状态码和标准原因短语：响应正文与服务端自填的原因短语都可能回显请求地址或令牌
+// httpStatusError 只用状态码和标准原因短语：响应正文与服务端自填的原因短语都可能回显请求地址或令牌。
+// 未登记的状态码（520 等）没有标准短语，只给状态码
 func httpStatusError(response *http.Response) error {
 	response.Body.Close()
-	return fmt.Errorf("HTTP %d %s", response.StatusCode, http.StatusText(response.StatusCode))
+	if text := http.StatusText(response.StatusCode); text != "" {
+		return fmt.Errorf("HTTP %d %s", response.StatusCode, text)
+	}
+	return fmt.Errorf("HTTP %d", response.StatusCode)
 }

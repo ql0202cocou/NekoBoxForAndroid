@@ -173,3 +173,33 @@ func TestHTTPStatusErrorOmitsBody(t *testing.T) {
 		t.Fatalf("unexpected racer status error: %v", err)
 	}
 }
+
+// url.Parse 的内层错误会引用输入片段（端口、主机字符），SetURL 一律给固定报错
+func TestSetURLErrorHidesInput(t *testing.T) {
+	client := NewHttpClient()
+	defer client.Close()
+	for _, link := range []string{
+		"https://example.com:" + testSecret + "/sub",
+		"https://exa mple" + testSecret + ".com/sub",
+		"https://example.com/%zz" + testSecret,
+	} {
+		err := client.NewRequest().SetURL(link)
+		if !errors.Is(err, errInvalidURL) {
+			t.Fatalf("%q: unexpected error %v", link, err)
+		}
+		assertNoSecret(t, err)
+	}
+}
+
+// 未登记的状态码没有标准原因短语，只报状态码，不留尾随空格
+func TestHTTPStatusErrorUnregisteredCode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(520)
+	}))
+	defer server.Close()
+	client := NewHttpClient()
+	defer client.Close()
+	if err := executeErr(t, client, server.URL+"/sub", false); err.Error() != "HTTP 520" {
+		t.Fatalf("unexpected status error: %q", err.Error())
+	}
+}
