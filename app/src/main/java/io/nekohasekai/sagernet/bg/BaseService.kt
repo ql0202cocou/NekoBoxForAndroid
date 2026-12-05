@@ -21,6 +21,7 @@ import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.RunGeneration
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.RestoreJournal
+import io.nekohasekai.sagernet.database.ServiceRestoreLock
 import io.nekohasekai.sagernet.fmt.selectorGroupIdOf
 import io.nekohasekai.sagernet.fmt.withRealityHint
 import io.nekohasekai.sagernet.ktx.*
@@ -565,11 +566,11 @@ class BaseService {
                         stopRunner(false, service.serviceFailedMessage(e.readableMessage))
                         return@runOnMainDispatcher
                     }
-                    if (RestoreJournal.default.isPending()) {
-                        // a restore interrupted between its two commits could not be replayed at
-                        // startup: profiles and settings do not match yet
+                    val restoreBlocked = onIoDispatcher { restoreBlockReason(RestoreJournal.default, ServiceRestoreLock.default) }
+                    if (restoreBlocked != null) {
+                        // 恢复日志还在：节点与设置可能只恢复了一半，不能启动
                         data.notification = createNotification("")
-                        stopRunner(false, service.getString(R.string.restore_pending))
+                        stopRunner(false, service.getString(restoreBlocked))
                         return@runOnMainDispatcher
                     }
                     if (loaded == null) { // gracefully shutdown: https://stackoverflow.com/q/47337857/2245107
@@ -631,11 +632,10 @@ class BaseService {
                     }
                 }
                 if (recorded == null) {
-                    // 中断的恢复未完成时库可能处于两库不一致的状态，拒绝启动并说明原因；
-                    // 其余情况（实例已换代、恢复正在进行）静默停止
-                    val reason = if (onIoDispatcher { RestoreJournal.default.isPending() }) {
-                        service.getString(R.string.restore_replay_failed)
-                    } else null
+                    // 期间暂存了恢复日志（多半是备份页的恢复拿走了锁）时说明原因；
+                    // 其余情况（实例已换代、恢复尚未暂存日志）静默停止
+                    val reason = onIoDispatcher { restoreBlockReason(RestoreJournal.default, ServiceRestoreLock.default) }
+                        ?.let { service.getString(it) }
                     if (data.proxy === proxy) stopRunner(false, reason)
                     return
                 }
@@ -662,6 +662,14 @@ class BaseService {
         }
     }
 
+}
+
+// 恢复日志挡住启动时的提示，没有日志返回 null。备份页的恢复正在进行（独占 ServiceRestoreLock）时
+// 等它完成即可；没有恢复在进行的日志是启动重放没能完成的，要到备份页重试
+internal fun restoreBlockReason(journal: RestoreJournal, lock: ServiceRestoreLock): Int? = when {
+    !journal.isPending() -> null
+    lock.restoreRunning() -> R.string.restore_pending
+    else -> R.string.restore_replay_failed
 }
 
 // 启动失败提示的前缀取 service_failed（各语言的值都以冒号结尾，Android 已去掉首尾空白）。

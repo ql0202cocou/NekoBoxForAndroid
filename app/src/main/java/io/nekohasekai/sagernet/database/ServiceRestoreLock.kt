@@ -16,6 +16,10 @@ internal class ServiceRestoreLock(private val file: File) {
     private var channel: FileChannel? = null
     private var services = 0
 
+    // 只探测、不占用：恢复正持有独占锁（本进程或别的进程）时为 true；拿得到就立即释放
+    @Synchronized
+    fun restoreRunning(): Boolean = tryAcquire(forService = true)?.also { it.close() } == null
+
     @Synchronized
     fun tryAcquire(forService: Boolean): Closeable? {
         if (channel == null) {

@@ -49,6 +49,38 @@ class ServiceRestoreLockTest {
             checkNotNull(guard.tryAcquire(forService = !service)).close()
         }
     }
+
+    @Test
+    fun restoreProbeHoldsNothing() {
+        val file = File(temp.root, "lock")
+        val guard = ServiceRestoreLock(file)
+        assertFalse(guard.restoreRunning())
+        // 探测后锁照常可用，服务计数也不受影响
+        checkNotNull(guard.tryAcquire(forService = false)).use { assertTrue(guard.restoreRunning()) }
+        checkNotNull(guard.tryAcquire(forService = true)).use {
+            assertFalse(guard.restoreRunning())
+            assertNull(guard.tryAcquire(forService = false))
+        }
+        checkNotNull(guard.tryAcquire(forService = false)).close()
+
+        // 别的进程在恢复
+        val ready = File(temp.root, "ready-probe")
+        val child = ProcessBuilder(
+            ProcessHandle.current().info().command().orElse("java"),
+            "-cp", System.getProperty("java.class.path"), ServiceRestoreLockChild::class.java.name,
+            file.path, "false", ready.path,
+        ).redirectErrorStream(true).redirectOutput(File(temp.root, "child-probe.log")).start()
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+            while (!ready.exists() && child.isAlive && System.nanoTime() < deadline) Thread.sleep(5)
+            assertTrue(ready.exists())
+            assertTrue(guard.restoreRunning())
+        } finally {
+            child.destroyForcibly()
+            assertTrue(child.waitFor(5, TimeUnit.SECONDS))
+        }
+        assertFalse(guard.restoreRunning())
+    }
 }
 
 object ServiceRestoreLockChild {
