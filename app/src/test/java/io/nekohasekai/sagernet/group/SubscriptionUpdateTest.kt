@@ -163,6 +163,24 @@ class SubscriptionUpdateTest : UiTestBase() {
         assertEquals("", parseWireGuard(iface + peer).single().peerAllowedIps)
     }
 
+    // 原文里有 "proxies:" 却不是 Clash（没有顶层 proxies 列表）：接着按其他格式解析，不整份报错
+    @Test
+    fun `含 proxies 字样的非 Clash 文本按其他格式导入`() = kotlinx.coroutines.runBlocking {
+        val key = "A".repeat(43) + "="
+        val conf = "# proxies: none\n[Interface]\nAddress = 192.0.2.5/32\nPrivateKey = $key\n" +
+            "[Peer]\nPublicKey = $key\nEndpoint = 192.0.2.2:51820\n"
+        assertEquals(1, RawUpdater.parseRaw(conf, "home.conf")!!.size)
+
+        val link = "trojan://pw@t.example.com:443?security=tls#a proxies: 1"
+        assertEquals("t.example.com", RawUpdater.parseRaw(link)!!.single().serverAddress)
+
+        // 真有 proxies 键却没有节点列表、其他格式也认不出：仍报「文件里没有节点」
+        assertThrows(IllegalStateException::class.java) {
+            kotlinx.coroutines.runBlocking { RawUpdater.parseRaw("proxy-groups: []\nproxies:") }
+        }
+        Unit
+    }
+
     @Test
     fun `YAML 和链接订阅的首次导入重复更新及批量改动保持节点与本地状态`() = ui.bg {
         for (format in listOf("yaml", "links")) for (pattern in listOf("unique", "same-name", "duplicates")) {

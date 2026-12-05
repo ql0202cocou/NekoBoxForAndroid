@@ -453,23 +453,33 @@ object RawUpdater : GroupUpdater() {
 
         require(text.length <= MAX_IMPORT_BYTES) { "Import exceeds size limit" }
 
+        // 原文含 "proxies:" 只说明可能是 Clash：YAML 载入成功且有顶层 proxies 列表才按 Clash 处理。
+        // 载入失败或没有 proxies 列表（WireGuard 配置的注释、链接备注、JSON 正文里恰好有这段字）时接着试其他格式
+        var yamlWithoutProxies = false
         if (text.contains("proxies:")) {
             // clash & meta
             try {
+                val yaml = loadClashYaml(text)
                 val result = try {
-                    parseClash(loadClashYaml(text).also(onClashYaml))
+                    parseClash(yaml)
                 } catch (e: ClashNoProxiesException) {
-                    error(app.getString(R.string.no_proxies_found_in_file))
+                    yamlWithoutProxies = true
+                    null
                 }
-                val summary = ClashImportSummary.of(result.nodes)
-                // 所有入口（订阅更新、剪贴板 / 文件 / ZIP、扫码）都经这里写一次日志
-                summary.logText().takeIf { it.isNotEmpty() }?.let { Logs.i(it) }
-                // 一个节点都没导入：抛给调用方（订阅更新的失败提示、ZIP 导入的 ImportBatch）
-                return result.beans.takeIf { it.isNotEmpty() } ?: throw ClashImportException(summary)
+                if (result != null) {
+                    // 确认是 Clash 才交出根节点（订阅更新据此读 dns 段、判断是否清掉订阅写入的节点 DNS）
+                    onClashYaml(yaml)
+                    val summary = ClashImportSummary.of(result.nodes)
+                    // 所有入口（订阅更新、剪贴板 / 文件 / ZIP、扫码）都经这里写一次日志
+                    summary.logText().takeIf { it.isNotEmpty() }?.let { Logs.i(it) }
+                    // 一个节点都没导入：抛给调用方（订阅更新的失败提示、ZIP 导入的 ImportBatch）
+                    return result.beans.takeIf { it.isNotEmpty() } ?: throw ClashImportException(summary)
+                }
             } catch (e: YAMLException) {
                 Logs.w("Subscription parsing failed: ${e.javaClass.simpleName}")
             }
-        } else if (text.contains("[Interface]") && text.lineSequence().any { it.trim() == "[Interface]" }) {
+        }
+        if (text.contains("[Interface]") && text.lineSequence().any { it.trim() == "[Interface]" }) {
             return parseWireGuard(text).also { beans ->
                 if (fileName.isBlank()) return@also
                 // 每个 peer 是一个节点，用序号区分同一个隧道文件的多个 peer。
@@ -519,6 +529,8 @@ object RawUpdater : GroupUpdater() {
         } catch (ignored: Exception) {
         }
 
+        // 其他格式也没认出来：原文是带 proxies 键、却没有节点列表的 YAML，报得具体些
+        if (yamlWithoutProxies) error(app.getString(R.string.no_proxies_found_in_file))
         return null
     }
 
