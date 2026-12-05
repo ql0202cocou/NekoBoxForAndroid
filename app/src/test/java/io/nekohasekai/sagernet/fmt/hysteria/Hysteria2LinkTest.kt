@@ -42,4 +42,29 @@ class Hysteria2LinkTest {
         assertEquals("", parse("insecure=1&pinSHA256=").certificateFingerprint)
         assertEquals("", parse("insecure=1").certificateFingerprint)
     }
+
+    // 官方 parseURI 取 u.User.String()：「user:@」认证是「user:」，「user@」是「user」
+    @Test
+    fun `认证按原始 userinfo 有无冒号区分`() {
+        assertEquals("abc:", parseHysteria2("hysteria2://abc:@h.example.com:443/").authPayload)
+        assertEquals("abc", parseHysteria2("hysteria2://abc@h.example.com:443/").authPayload)
+        assertEquals("a:b", parseHysteria2("hy2://a:b@h.example.com:443/").authPayload)
+        assertEquals("a:b:", parseHysteria2("hysteria2://a:b%3A@h.example.com:443/").authPayload)
+        assertEquals("abc:", parseHysteria2("hysteria2://abc%3A@h.example.com:443/").authPayload)
+        assertEquals("", parseHysteria2("hysteria2://h.example.com:443/").authPayload)
+    }
+
+    @Test
+    fun `认证导出再导入不变`() {
+        for (auth in listOf("abc:", "a:b", "a:b:", ":", ":p", "::", "plain", "p@ss:w/rd#?", "")) {
+            val bean = HysteriaBean().apply {
+                protocolVersion = 2
+                serverAddress = "h.example.com"
+                serverPorts = "443"
+                authPayload = auth
+                initializeDefaultValues()
+            }
+            assertEquals(auth, parseHysteria2(bean.toUri()).authPayload)
+        }
+    }
 }

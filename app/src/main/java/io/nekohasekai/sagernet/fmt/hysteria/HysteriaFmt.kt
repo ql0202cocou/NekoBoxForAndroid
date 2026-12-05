@@ -71,7 +71,11 @@ fun parseHysteria2(url: String): HysteriaBean {
         protocolVersion = 2
         serverAddress = link.host
         serverPorts = link.port.toString()
-        authPayload = if (link.password.isNotBlank()) {
+        // 官方 parseURI 取 u.User.String()：「user:@」的认证是「user:」。OkHttp 对「user@」与「user:@」都给空密码，
+        // 只能看原始 userinfo 里有没有 ':'（密码里的 ':' 已编码成 %3A，不影响）
+        val rawUserInfo = url.substringAfter("://").substringBefore('/').substringBefore('?')
+            .substringBefore('#').substringBeforeLast('@', "")
+        authPayload = if (':' in rawUserInfo) {
             link.username + ":" + link.password
         } else {
             link.username
@@ -126,7 +130,9 @@ fun HysteriaBean.toUri(): String {
     var un = ""
     var pw = ""
     if (protocolVersion == 2) {
-        if (authPayload.contains(":")) {
+        // 与官方分享链接一样按第一个 ':' 拆成用户名和密码；冒号后为空时 OkHttp 会连冒号一起省掉，
+        // 改为整串作用户名（':' 编码成 %3A），官方客户端解码后得到的认证相同
+        if (authPayload.substringAfter(":", "").isNotEmpty()) {
             un = authPayload.substringBefore(":")
             pw = authPayload.substringAfter(":")
         } else {
