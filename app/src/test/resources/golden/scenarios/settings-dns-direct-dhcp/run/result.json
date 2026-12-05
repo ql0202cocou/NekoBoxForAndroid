@@ -2,7 +2,7 @@
   "status": "error",
   "error": {
     "class": "java.lang.Exception",
-    "message": "unsupported DNS server address: dhcp://auto",
+    "message": "unsupported DNS server scheme: dhcp",
     "causes": []
   },
   "dynamic": {

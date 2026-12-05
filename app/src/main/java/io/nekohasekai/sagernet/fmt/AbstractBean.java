@@ -172,9 +172,10 @@ public abstract class AbstractBean extends Serializable {
         }
     }
 
+    // 只给类名：字段里有密码、uuid、私钥等凭证，"$bean" 写进日志或异常就会泄露
     @NotNull
     @Override
     public String toString() {
-        return getClass().getSimpleName() + " " + JavaUtil.gson.toJson(this);
+        return getClass().getSimpleName();
     }
 }

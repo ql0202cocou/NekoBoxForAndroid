@@ -193,12 +193,13 @@ object Util {
     // obfs 是 hysteria1 的混淆密码（hysteria2 的 obfs 是对象，其中 password 已覆盖）。
     // username / user / pass：socks / http 入站与出站的用户名和密码（Xray 的 accounts 用 user / pass）
     // short_id / shortId：REALITY 的 shortId（sing-box 出站 / Xray realitySettings），private_key_passphrase：SSH 私钥口令。
+    // obfs_password：Clash hysteria2 的混淆密码（YAML 里是 obfs-password）。
     // 键名整词匹配，后缀不同的键（private_key_passphrase 之于 private_key）要单列；GoldenLogRedactionTest 按基线对账
     private val SENSITIVE_KEYS = listOf(
         "password", "uuid", "id", "private_key", "pre_shared_key", "auth", "auth_str",
         "token", "secret", "key", "authorization", "cookie", "obfs",
         "username", "user", "pass",
-        "short_id", "shortId", "private_key_passphrase", "extra-headers",
+        "short_id", "shortId", "private_key_passphrase", "extra-headers", "obfs_password",
     )
 
     // 一个 JSON 字符串字面量（结尾的 ["] 就是引号：raw string 不能以 " 结尾）。
@@ -263,8 +264,10 @@ object Util {
     // replacement contains a colon and therefore cannot be re-matched here
     private val URL_USERINFO_BARE = Regex("""(://)[^"\s:@/]+@""")
 
+    // 分享链接里带凭据的参数：hysteria 的 obfs-password / obfsParam、REALITY 的 sid（shortId）、
+    // 自定义请求头 extra-headers / eh
     private val URL_QUERY_SECRET = Regex(
-        """([?&](?:password|token|secret|auth|key|access_token)=)[^&#\s"']*""",
+        """([?&](?:password|token|secret|auth|key|access_token|obfs-password|obfsParam|sid|extra-headers|eh)=)[^&#\s"']*""",
         RegexOption.IGNORE_CASE
     )
 
@@ -577,13 +580,30 @@ object Util {
         return i >= 0 && text[i] == ','
     }
 
-    // scheme://host/path: everything after the host
-    private val URL_PATH = Regex("""(://[^/\s]+)/\S*""")
+    // scheme://authority 及其后的路径、查询串、片段
+    private val DNS_URL = Regex("""([A-Za-z][A-Za-z0-9+.-]*://)([^/?#\s]*)(\S*)""")
+    private val IPV4_HOST = Regex("""^[0-9.]+$""")
 
-    // keep scheme and host only; DoH addresses carry a per-user id in the path
-    // (NextDNS, ControlD, AdGuard private)
-    fun redactUrlPath(text: String): String =
-        URL_PATH.replace(text) { it.groupValues[1] + "/***" }
+    // DNS 地址只留 scheme 与主机：每用户 id / 令牌可能在路径里（NextDNS、ControlD、AdGuard 私有 DoH）、
+    // 用户信息或查询串里，NextDNS 的 DoT / DoQ 则放在最左一级域名（abc123.dns.nextdns.io）。
+    // 三级及以上的域名遮掉最左一级；IP 与两级域名原样保留，排障时仍看得出用的哪家
+    fun redactDnsAddresses(text: String): String = DNS_URL.replace(text) { match ->
+        val (scheme, authority, rest) = match.destructured
+        val hostPort = authority.substringAfterLast('@')
+        val host: String
+        val port: String
+        if (hostPort.startsWith("[")) {
+            host = hostPort.substringBefore("]") + "]"
+            port = hostPort.substringAfter("]", "")
+        } else {
+            host = hostPort.substringBefore(":")
+            port = hostPort.substring(host.length)
+        }
+        val labels = host.split('.')
+        val shownHost = if (host.startsWith("[") || IPV4_HOST.matches(host) || labels.size < 3) host
+        else "***." + labels.drop(1).joinToString(".")
+        scheme + (if ('@' in authority) "***@" else "") + shownHost + port + (if (rest.isEmpty()) "" else "/***")
+    }
 
     // 整份 sing-box 配置写日志前的脱敏
     fun redactConfig(config: String) = redactSecrets(redactDnsServerPaths(config))

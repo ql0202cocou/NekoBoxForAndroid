@@ -118,8 +118,8 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
                     Key.GLOBAL_CUSTOM_CONFIG, Key.CLASH_API_SECRET -> "<redacted>"
                     // the proxied-app list is the user's business
                     Key.INDIVIDUAL -> "<omitted>"
-                    // a DoH path may carry a per-user id (NextDNS, ControlD)
-                    Key.REMOTE_DNS, Key.DIRECT_DNS -> Util.redactUrlPath(pair.toString())
+                    // 路径、用户信息、查询串与最左一级域名都可能带每用户 id（见 redactDnsAddresses）
+                    Key.REMOTE_DNS, Key.DIRECT_DNS -> Util.redactDnsAddresses(pair.toString())
                     else -> Util.redactSecrets(pair.toString())
                 }
             }

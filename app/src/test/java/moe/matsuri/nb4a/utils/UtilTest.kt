@@ -102,11 +102,22 @@ class UtilTest {
     }
 
     @Test
-    fun `redactUrlPath 只保留 scheme 和 host`() {
-        assertEquals(
-            "https://dns.example.com/***",
-            Util.redactUrlPath("https://dns.example.com/per-user-id/query")
-        )
+    fun `redactDnsAddresses 只保留 scheme 与主机`() {
+        assertEquals("https://***.example.com/***", Util.redactDnsAddresses("https://dns.example.com/per-user-id/query"))
+        assertEquals("https://***@dns.google/***", Util.redactDnsAddresses("https://u:p@dns.google?token=x"))
+        assertEquals("tls://***.dns.nextdns.io:853", Util.redactDnsAddresses("tls://abc123.dns.nextdns.io:853"))
+        assertEquals("udp://1.1.1.1:53\nquic://[2001:db8::1]:853\nlocal\n8.8.8.8",
+            Util.redactDnsAddresses("udp://1.1.1.1:53\nquic://[2001:db8::1]:853\nlocal\n8.8.8.8"))
+        assertEquals("https://dns.google/***", Util.redactDnsAddresses("https://dns.google/dns-query"))
+    }
+
+    @Test
+    fun `分享链接里的混淆密码、shortId 与自定义头不进日志`() {
+        val link = "hysteria2://h.example.com:443/?obfs=salamander&obfs-password=op1&sid=ab12&eh=X-K%3Av&extra-headers=e1#n"
+        val redacted = Util.redactSecrets(link)
+        for (secret in listOf("op1", "ab12", "X-K", "e1")) assertFalse(secret, redacted.contains(secret))
+        assertTrue(redacted.contains("obfs=salamander"))
+        assertFalse(Util.redactSecrets("proxies:\n  - {name: a, type: hysteria2, obfs-password: op2}").contains("op2"))
     }
 
     @Test

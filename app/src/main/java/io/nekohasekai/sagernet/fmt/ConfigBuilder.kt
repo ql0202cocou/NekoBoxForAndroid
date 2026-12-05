@@ -91,7 +91,8 @@ private fun makeDnsServer(address: String, tag: String, parseNumeric: (String) -
 
             // 这里特意没有 dhcp：libcore 没注册 dhcp 传输（没有 with_dhcp 标签，
             // 见 box_include.go），映射它只会把清楚的构建错误变成看不出原因的 box 启动失败
-            else -> throw Exception("unsupported DNS server address: $address")
+            // 地址的用户信息、主机、路径都可能带令牌：报错只给 scheme，且只在它是可显示的短值时
+            else -> throw Exception("unsupported DNS server scheme: ${scheme.takeIf { SHOWABLE_VALUE.matches(it) } ?: VALUE_NOT_SHOWN}")
         }
     }
 }

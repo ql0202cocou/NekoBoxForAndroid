@@ -2,7 +2,7 @@
   "status": "error",
   "error": {
     "class": "java.lang.Exception",
-    "message": "unsupported DNS server address: golden://dns.example.net",
+    "message": "unsupported DNS server scheme: golden",
     "causes": []
   },
   "dynamic": {

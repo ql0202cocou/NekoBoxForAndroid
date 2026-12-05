@@ -68,6 +68,10 @@
   按此改写、其余字节不变；httpupgrade 无 TLS 与 Trojan-Go ws 空 Host 没有场景，由 `XrayConfigTest`、`TrojanGoConfigTest`
   覆盖。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box
   1.14.7-neko-4、Xray v26.11.9）。
+- 不支持的 DNS 地址报错只给 scheme（2026-12-06）：报错原来带完整地址，用户信息、主机、路径里可能有令牌，并会进启动
+  错误与日志。改为 `unsupported DNS server scheme: <scheme>`（scheme 不是可显示的短值时为 `(value not shown)`）。
+  只有 `settings-dns-direct-dhcp` 三种模式与 `settings-dns-unknown-scheme` 的运行、导出共 5 份 `result.json` 的
+  `error.message` 变化（测速不建远程 DNS，`settings-dns-unknown-scheme` 的测速照常出配置），按此改写、其余字节不变。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。
