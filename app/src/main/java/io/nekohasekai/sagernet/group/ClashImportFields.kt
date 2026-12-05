@@ -13,7 +13,7 @@ import io.nekohasekai.sagernet.fmt.ClashFieldReason.MTLS_CLIENT_CERT
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.NOT_READ
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.NOT_SUPPORTED
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.OVERRIDDEN
-import io.nekohasekai.sagernet.fmt.ClashFieldReason.RATE_UNIT_DROPPED
+import io.nekohasekai.sagernet.fmt.ClashFieldReason.RATE_ROUNDED
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.REALITY_IMPLIES_TLS
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.ROUNDED
 import io.nekohasekai.sagernet.fmt.ClashFieldReason.SEMANTICS_DIFFER
@@ -902,32 +902,15 @@ private fun ClashFields.anyTLS(bean: AnyTLSBean): Pair<Set<String>, ClashInactiv
     }
 }
 
-// mihomo 的 StringToBps（common/utils/mbps.go）：纯数字按 Mbps，否则按「数字 [KMGT]bps / Bps」，结果是每秒字节数
-private val CLASH_RATE = Regex("^(\\d+)\\s*([KMGT]?)([Bb])ps$")
-
-private fun mihomoBytesPerSecond(text: String): Long? {
-    if (text.isEmpty()) return 0
-    // 纯数字改写成「N Mbps」再解析，负数在那里不匹配，得 0
-    text.toIntOrNull()?.let { return if (it < 0) 0 else it.toLong() * 125_000 }
-    val match = CLASH_RATE.matchEntire(text) ?: return 0
-    val unit = when (match.groupValues[2]) {
-        "K" -> 1_000L
-        "M" -> 1_000_000L
-        "G" -> 1_000_000_000L
-        "T" -> 1_000_000_000_000L
-        else -> 1L
-    }
-    val n = (match.groupValues[1].toLongOrNull() ?: return null) * unit
-    return if (match.groupValues[3] == "b") n / 8 else n
-}
-
 private fun ClashFields.rate(key: String, finalMbps: Int?) {
     val text = text(key) ?: return
-    val mihomo = mihomoBytesPerSecond(text)
+    val parsed = clashRateBytesPerSecond(text)
+    // mihomo 的 StringToBps 对空串和对不上格式的都得 0
+    val mihomo = parsed ?: 0
     when {
-        mihomo != null && finalMbps != null && finalMbps.toLong() * 125_000 == mihomo -> kept(key)
-        // 解析器只取空格前的数字，单位一律当 Mbps
-        text.substringBefore(" ").toIntOrNull() != null -> ignored(RATE_UNIT_DROPPED, key)
+        finalMbps != null && finalMbps.toLong() * 125_000 == mihomo -> kept(key)
+        // 读到了，只是不是整 Mbps
+        parsed != null -> ignored(RATE_ROUNDED, key)
         else -> ignored(INVALID_DROPPED, key)
     }
 }

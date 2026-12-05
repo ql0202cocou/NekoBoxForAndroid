@@ -781,6 +781,32 @@ private fun parseClashAnyTLS(proxy: Map<String, Any?>): AnyTLSBean {
     return bean
 }
 
+// mihomo 的 StringToBps（common/utils/mbps.go）：纯数字按 Mbps，否则按「数字 [KMGT]bps / Bps」，K/M/G/T 按 1000 进位，
+// 小写 b 是位（按整数除以 8），结果是每秒字节数。mihomo 对空串和对不上格式的得 0，这里返回 null，好让调用方与写了 0 区分
+private val CLASH_RATE = Regex("^(\\d+)\\s*([KMGT]?)([Bb])ps$")
+
+internal fun clashRateBytesPerSecond(text: String): Long? {
+    // 纯数字改写成「N Mbps」再解析，负数在那里对不上格式
+    text.toLongOrNull()?.let { return if (it < 0) null else runCatching { Math.multiplyExact(it, 125_000L) }.getOrNull() }
+    val match = CLASH_RATE.matchEntire(text) ?: return null
+    val unit = when (match.groupValues[2]) {
+        "K" -> 1_000L
+        "M" -> 1_000_000L
+        "G" -> 1_000_000_000L
+        "T" -> 1_000_000_000_000L
+        else -> 1L
+    }
+    val n = runCatching { Math.multiplyExact(match.groupValues[1].toLong(), unit) }.getOrNull() ?: return null
+    return if (match.groupValues[3] == "b") n / 8 else n
+}
+
+// 本应用按整 Mbps 存：不是整数的四舍五入，非零的至少 1（hysteria 2 的 0 表示不设带宽，用 BBR）
+internal fun clashRateMbps(bytesPerSecond: Long): Int {
+    if (bytesPerSecond <= 0) return 0
+    val mbps = (bytesPerSecond / 125_000) + if (bytesPerSecond % 125_000 >= 62_500) 1 else 0
+    return mbps.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+}
+
 // hysteria and hysteria2 share most keys; the version-specific ones sit in
 // the nested when. hysteria 1 defaults a missing bandwidth to 100 Mbps where
 // hysteria 2 leaves it at 0.
@@ -812,10 +838,10 @@ private fun parseClashHysteria(proxy: Map<String, Any?>, version: Int): Hysteria
                     opt.value.clashBoolean()
 
                 "up" -> bean.uploadMbps =
-                    opt.value.toString().substringBefore(" ").toIntOrNull() ?: defaultMbps
+                    clashRateBytesPerSecond(opt.value.toString())?.let(::clashRateMbps) ?: defaultMbps
 
                 "down" -> bean.downloadMbps =
-                    opt.value.toString().substringBefore(" ").toIntOrNull() ?: defaultMbps
+                    clashRateBytesPerSecond(opt.value.toString())?.let(::clashRateMbps) ?: defaultMbps
 
                 // clash "ca" is a local file path, only
                 // "ca-str" carries an inline PEM

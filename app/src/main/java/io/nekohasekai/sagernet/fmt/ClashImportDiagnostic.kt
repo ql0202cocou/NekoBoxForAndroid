@@ -55,7 +55,7 @@ enum class ClashFieldReason(val text: String, val lossy: Boolean = true) {
     UNKNOWN_VALUE("unknown value, default used"),
     OVERRIDDEN("overridden by another key"),
     ROUNDED("rounded to whole seconds"),
-    RATE_UNIT_DROPPED("rate unit not converted"),
+    RATE_ROUNDED("rounded to whole Mbps"),
     SEMANTICS_DIFFER("applied differently than mihomo"),
     MTLS_CLIENT_CERT("mTLS client certificate is not supported"),
     NOT_SUPPORTED("not supported"),

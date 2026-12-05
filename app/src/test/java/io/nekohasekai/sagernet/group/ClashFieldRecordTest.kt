@@ -429,9 +429,9 @@ class ClashFieldRecordTest {
         val tuic = fields("{name: t, type: tuic, server: t.example.com, port: 443, uuid: $uuid, heartbeat-interval: 1500}")
         assertField(tuic, "heartbeat-interval", IGNORED, ClashFieldReason.ROUNDED)
 
-        val hysteria = fields("{name: h, type: hysteria, server: h.example.com, port: 443, up: 1 Gbps, down: 100 MBps, auth-str: pw-k}")
-        assertField(hysteria, "up", IGNORED, ClashFieldReason.RATE_UNIT_DROPPED)
-        assertField(hysteria, "down", IGNORED, ClashFieldReason.RATE_UNIT_DROPPED)
+        val hysteria = fields("{name: h, type: hysteria, server: h.example.com, port: 443, up: 1 Gbps, down: 500 Kbps, auth-str: pw-k}")
+        assertField(hysteria, "up", KEPT)
+        assertField(hysteria, "down", IGNORED, ClashFieldReason.RATE_ROUNDED)
 
         val anytls = fields("{name: a, type: anytls, server: a.example.com, port: 443, password: pw-l, certificate: cert-placeholder, private-key: key-placeholder}")
         assertField(anytls, "certificate", IGNORED, ClashFieldReason.MTLS_CLIENT_CERT)
