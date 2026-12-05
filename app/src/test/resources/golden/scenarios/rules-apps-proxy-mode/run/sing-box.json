@@ -17,10 +17,6 @@
         "inbound": [
           "tun-in"
         ],
-        "query_type": [
-          "A",
-          "AAAA"
-        ],
         "server": "dns-fake",
         "strategy": "ipv4_only",
         "user_id": [
@@ -43,10 +39,6 @@
         "disable_cache": true,
         "inbound": [
           "tun-in"
-        ],
-        "query_type": [
-          "A",
-          "AAAA"
         ],
         "server": "dns-fake",
         "strategy": "ipv4_only"

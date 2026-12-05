@@ -182,11 +182,6 @@ class RealityOnSingBox(val profileId: Long, val name: String, val xrayConflicts:
 // errRealityVerificationFailed，由 reality_client.go 返回；libcore 的金丝雀测试钉住）。错误外面还有 Go http.Client 等的包装，按子串匹配
 private const val REALITY_VERIFICATION_FAILED = "reality verification failed"
 
-// 交给 fakeip 的 DNS 查询类型。fakeip 只答 A/AAAA，别的类型（HTTPS、SRV、TXT…）交给它会报错，
-// 而劫持的 DNS 出错时 sing-box 不回任何应答，客户端只能等到超时；限定类型后它们落到后面的规则拿真实应答。
-// 写法同 sing-box 文档的 fakeip 示例（docs/migration.md）
-internal val FAKE_IP_QUERY_TYPES = listOf("A", "AAAA")
-
 // 带了 REALITY 提示的测速错误，cause 是原来的异常
 class RealityHintException(message: String, cause: Exception) : Exception(message, cause)
 
@@ -1044,7 +1039,6 @@ private class ConfigBuild(
                         server = "dns-fake"
                         strategy = "ipv4_only"
                         inbound = listOf("tun-in")
-                        query_type = FAKE_IP_QUERY_TYPES
                     }
                     userDNSRuleList += makeDnsRuleObj().apply {
                         server = "dns-remote"
@@ -1214,7 +1208,6 @@ private class ConfigBuild(
                 })
                 dns.rules.add(DNSRule_DefaultOptions().apply {
                     inbound = listOf("tun-in")
-                    query_type = FAKE_IP_QUERY_TYPES
                     server = "dns-fake"
                     strategy = "ipv4_only"
                     disable_cache = true

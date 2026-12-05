@@ -60,12 +60,6 @@
   开头的映射入站规则之后、两条 DNS 劫持之前，sniff 仍在最前。只有 `settings-resolve-destination`、`-ipv6-prefer`、
   `-ipv6-out-of-range` 三个场景的运行产物与导出第 0 段共 6 份里这条规则后移一位，按此改写、其余字节不变。在全新临时
   Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-3、Xray v26.11.9）。
-- fakeip 只接 A / AAAA（2026-12-05）：交给 `dns-fake` 的两种 DNS 规则（内置的 `tun-in` 规则、「代理」用户规则生成的那条）
-  以前不限查询类型，HTTPS、SRV、TXT 等查询也交给 fakeip，它报错后劫持的 DNS 不回应答，客户端只能等到超时（ECH 的
-  HTTPS 记录查询实测约 5 秒）。改为加上 `query_type: ["A", "AAAA"]`（写法同 sing-box 文档的 fakeip 示例），其余类型
-  落到后面的规则拿真实应答。537 份产物（运行 293、导出 244；测速不开 FakeDNS，不变）里的 553 条 fakeip 规则只按字母序
-  插入这个键，其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线
-  一致（sing-box 1.14.7-neko-3、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。
