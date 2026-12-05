@@ -1,10 +1,17 @@
 {
-  "status": "ok",
-  "exportName": "profiles.txt",
+  "status": "error",
+  "error": {
+    "class": "io.nekohasekai.sagernet.fmt.ProfileBuildException",
+    "message": "golden-ft-hy1: this external core cannot be dialed through another hop; it must be the first hop to dial in a chain",
+    "causes": [
+      {
+        "class": "java.lang.IllegalStateException",
+        "message": "this external core cannot be dialed through another hop; it must be the first hop to dial in a chain"
+      }
+    ]
+  },
   "dynamic": {
-    "ports": [
-      35753
-    ],
+    "ports": [],
     "paths": [],
     "secrets": []
   }

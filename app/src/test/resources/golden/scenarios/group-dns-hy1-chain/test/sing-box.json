@@ -78,7 +78,7 @@
   "inbounds": [
     {
       "listen": "127.0.0.1",
-      "listen_port": 42483,
+      "listen_port": 45143,
       "override_address": "hy1-exit.example.org",
       "override_port": 8443,
       "tag": "c-0-mapping-4",
@@ -86,7 +86,15 @@
     },
     {
       "listen": "127.0.0.1",
-      "listen_port": 36405,
+      "listen_port": 33327,
+      "override_address": "hy1-middle.example.net",
+      "override_port": 8443,
+      "tag": "c-0-mapping-3",
+      "type": "direct"
+    },
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 45083,
       "network": "udp",
       "tag": "plugin-dns-in",
       "type": "direct"
@@ -98,20 +106,19 @@
   "outbounds": [
     {
       "server": "127.0.0.1",
-      "server_port": 42783,
+      "server_port": 39381,
       "tag": "proxy",
       "type": "socks"
     },
     {
-      "detour": "g-2",
       "server": "127.0.0.1",
-      "server_port": 37521,
+      "server_port": 45579,
       "tag": "c-0-3",
       "type": "socks"
     },
     {
       "server": "127.0.0.1",
-      "server_port": 41327,
+      "server_port": 44297,
       "tag": "g-2",
       "type": "socks"
     },
@@ -150,6 +157,12 @@
           "c-0-mapping-4"
         ],
         "outbound": "c-0-3"
+      },
+      {
+        "inbound": [
+          "c-0-mapping-3"
+        ],
+        "outbound": "g-2"
       }
     ]
   }

@@ -1,7 +1,7 @@
 {
   "formatVersion": 3,
   "id": "group-dns-hy1-chain",
-  "description": "分组 DNS + Hysteria 1 插件链：最先拨号的本组节点带 resolver，别组与经映射的出口不带",
+  "description": "分组 DNS + Hysteria 1 插件链：最先拨号的本组节点带 resolver，经映射的别组中间跳与出口不带",
   "mainProfileId": 1,
   "settings": [
     {
@@ -213,7 +213,7 @@
       "core": 0,
       "beanColumn": "hysteriaBean",
       "beanClass": "io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean",
-      "beanKryoBase64": "CAAAAGh5MS1mYWtldGNwLmV4YW1wbGUubmX0OAQAAAEAAAABAAAAZ29sZGVuLXBhc3MtaHmxAQAAAIGBaHlzdGVyaeEKAAAAMgAAAACBAAAAAAAAAAAACgAAADg0NLOBAQAAAGdvbGRlbi1nZG5zaHktZmFrZXRj8IGB"
+      "beanKryoBase64": "CAAAAGh5MS1taWRkbGUuZXhhbXBsZS5uZfQ4BAAAAQAAAAEAAABnb2xkZW4tcGFzcy1oebECAAAAgYFoeXN0ZXJp4QoAAAAyAAAAAIEAAAAAAAAAAAAKAAAAODQ0s4EBAAAAZ29sZGVuLWdkbnNoeS1taWRkbOWBgQ=="
     },
     {
       "id": 4,

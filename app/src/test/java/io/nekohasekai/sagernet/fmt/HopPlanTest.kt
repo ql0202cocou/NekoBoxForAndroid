@@ -274,6 +274,19 @@ class HopPlanTest {
     }
 
     @Test
+    fun `不能映射的外核跳不在最先拨号位置时拒绝，不留 detour 到前一跳`() {
+        // 它自己直连服务器，前一跳接不进来；能映射的同类节点照常经映射
+        val e = assertThrows(IllegalStateException::class.java) { plan(hysteria(HysteriaBean.PROTOCOL_FAKETCP)) }
+        assertEquals(
+            "this external core cannot be dialed through another hop; it must be the first hop to dial in a chain",
+            e.message,
+        )
+        val mapped = plan(hysteria(HysteriaBean.PROTOCOL_WECHAT_VIDEO)).core as HopCore.External
+        assertTrue(mapped.mapping != null)
+        assertTrue(platform.pluginQueries.isEmpty())
+    }
+
+    @Test
     fun `拒绝证书固定不受支持的节点`() {
         val e = assertThrows(IllegalStateException::class.java) { plan(trojanPinned()) }
         assertEquals(PINNED_ON_SING_BOX, e.message)

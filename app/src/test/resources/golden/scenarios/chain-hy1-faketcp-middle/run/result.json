@@ -1,59 +1,17 @@
 {
-  "status": "ok",
-  "build": {
-    "mainEntId": 1,
-    "selectorGroupId": -1,
-    "profileTagMap": {},
-    "trafficMap": {
-      "proxy": [
-        4,
-        3,
-        2,
-        1
-      ]
-    },
-    "boxIndexNames": {
-      "outbound[0]": "golden-ft-vmess",
-      "outbound[1]": "golden-ft-hy1",
-      "outbound[2]": "golden-ft-ss"
-    },
-    "boxTagNames": {
-      "c-0-3": "golden-ft-hy1",
-      "g-2": "golden-ft-ss",
-      "proxy": "golden-ft-vmess"
-    }
+  "status": "error",
+  "error": {
+    "class": "io.nekohasekai.sagernet.fmt.ProfileBuildException",
+    "message": "golden-ft-hy1: this external core cannot be dialed through another hop; it must be the first hop to dial in a chain",
+    "causes": [
+      {
+        "class": "java.lang.IllegalStateException",
+        "message": "this external core cannot be dialed through another hop; it must be the first hop to dial in a chain"
+      }
+    ]
   },
-  "external": [
-    {
-      "file": "ext-0.hysteria-plugin.json",
-      "pluginId": "hysteria-plugin",
-      "controller": null,
-      "tempFiles": [],
-      "hops": [
-        {
-          "index": 0,
-          "chainIndex": 0,
-          "profileId": 3,
-          "port": 37095,
-          "finalAddress": "hy1.example.com",
-          "finalPort": 1080,
-          "inboundTag": null,
-          "outboundTag": null,
-          "localAuth": null,
-          "resolver": {
-            "network": "udp",
-            "address": "127.0.0.1",
-            "port": 39971
-          }
-        }
-      ]
-    }
-  ],
   "dynamic": {
-    "ports": [
-      37095,
-      39971
-    ],
+    "ports": [],
     "paths": [],
     "secrets": []
   }

@@ -245,7 +245,8 @@ internal class HopPlan(
  * 不分配端口、不生成凭据、不定 tag，不写任何构建状态（插件查询与 sing-box 试建的记忆表、ConfigBuilder.probedHops 除外，三者只做记忆、不进输出；试建只解析与构造，不监听、不拨号）；出错时抛出的异常不带节点名，调用方
  * 经 withProfileName 包上。会抛出的检查依次是：选核判定的拒绝、完整配置节点、自定义出站 JSON（以上见
  * [requireBuildableHop]），然后内部核心建出站（[buildInternalOutbound] 的各种拒绝）、内部核心出站的 sing-box 试建
- * （[SingBoxTrials]，抛 [SingBoxTrialException]），或外核最先拨号的 hysteria 装的不是 Matsuri exe 的插件。外核跳不试建。
+ * （[SingBoxTrials]，抛 [SingBoxTrialException]），或外核最先拨号的 hysteria 装的不是 Matsuri exe 的插件，或不经映射的外核跳
+ * 不在最先拨号的位置。外核跳不试建。
  * 内核还是外核由选核判定决定（needExternal），外核用哪个由 bean 的类决定（externalCore）。
  */
 internal fun planHop(
@@ -262,6 +263,11 @@ internal fun planHop(
     val core = if (entity.needExternal(choice.decision)) {
         // 外核的流量要经 sing-box 的映射入站出去，才能用已 protect 的 socket；自带 protect 的插件不用映射
         val mapped = bean.canMapping() && !(firstDialing && hysteriaSkipsMapping(bean, plugins))
+        // 不经映射的外核自己直连服务器，接不到前一跳后面：本机 SOCKS 出站带 detour 时前一跳会去连它自己的 127.0.0.1，
+        // 配置不可用。去掉 detour 又会悄悄改掉路由，所以整跳拒绝
+        if (!mapped && !firstDialing) {
+            error("this external core cannot be dialed through another hop; it must be the first hop to dial in a chain")
+        }
         HopCore.External(externalCore(bean), if (mapped) HopMapping(bean.serverAddress, effectiveServerPort(bean)) else null)
     } else {
         val outbound = buildInternalOutbound(bean, globalAllowInsecure)

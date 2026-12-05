@@ -160,24 +160,24 @@ class ExternalServerResolverTest {
     }
 
     @Test
-    fun `链上：不映射的跳共用一个 DNS 入站，只有本组的域名走分组 DNS，经映射的出口不带`() {
-        // 链 10（分组 1）：2 wechat-video（本组、最先拨号、免映射）→ 3 faketcp（分组 2、不能映射）→ 4 wechat-video
-        // （本组、出口、经映射）
+    fun `链上：只有最先拨号的免映射跳带 resolver，经映射的别组中间跳与出口不带`() {
+        // 链 10（分组 1）：2 wechat-video（本组、最先拨号、免映射）→ 3 wechat-video（分组 2、经映射）→ 4 wechat-video
+        // （本组、出口、经映射）。不能映射的外核（faketcp）只能在最先拨号的位置，规划会拒绝它当中间跳（HopPlanTest）
         val profiles = listOf(
             chain(10, 2, 3, 4),
             hysteria(2, HysteriaBean.PROTOCOL_WECHAT_VIDEO),
-            hysteria(3, HysteriaBean.PROTOCOL_FAKETCP, groupId = 2),
+            hysteria(3, HysteriaBean.PROTOCOL_WECHAT_VIDEO, groupId = 2),
             hysteria(4, HysteriaBean.PROTOCOL_WECHAT_VIDEO),
         )
         val result = build(profiles[0], profiles, nameservers)
         val resolvers = result.resolvers()
+        assertNull(resolvers[3])
         assertNull(resolvers[4])
         val shared = resolvers.getValue(2)!!
-        assertEquals(shared, resolvers[3])
         assertEquals(LOCALHOST, shared.address)
         val targets = result.externalChains.flatMap { it.hops }.associate { it.profileId to it.target }
         assertEquals(ExternalDialTarget.Direct, targets[2])
-        assertEquals(ExternalDialTarget.Direct, targets[3])
+        assertFalse(targets[3] == ExternalDialTarget.Direct)
         assertFalse(targets[4] == ExternalDialTarget.Direct)
 
         val json = result.json()
@@ -187,7 +187,7 @@ class ExternalServerResolverTest {
 
         val configs = result.hysteriaConfigs()
         assertEquals("udp://127.0.0.1:${shared.port}", configs.getValue(2).get("resolver").asString)
-        assertEquals("udp://127.0.0.1:${shared.port}", configs.getValue(3).get("resolver").asString)
+        assertFalse(configs.getValue(3).has("resolver"))
         assertFalse(configs.getValue(4).has("resolver"))
     }
 

@@ -667,7 +667,7 @@ private fun ScenarioTable.chains() {
         node(2, vmess("golden-single-member").ws())
         chain(1, 2)
     }
-    scenario("chain-hy1-faketcp-middle", "faketcp 在链中间（不能映射，改走 detour）") {
+    scenario("chain-hy1-faketcp-middle", "faketcp 在链中间：不能映射、接不到前一跳后面，整条链应报错") {
         node(2, shadowsocks("golden-ft-ss"))
         node(3, hysteria1("golden-ft-hy1", protocol = HysteriaBean.PROTOCOL_FAKETCP))
         node(4, vmess("golden-ft-vmess"))
@@ -1209,12 +1209,12 @@ private fun ScenarioTable.groupNameservers() {
         group(1, nameserver = hy1Nameservers)
         node(1, hysteria1("golden-gdnshy-wechat", protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO))
     }
-    scenario("group-dns-hy1-chain", "分组 DNS + Hysteria 1 插件链：最先拨号的本组节点带 resolver，别组与经映射的出口不带") {
+    scenario("group-dns-hy1-chain", "分组 DNS + Hysteria 1 插件链：最先拨号的本组节点带 resolver，经映射的别组中间跳与出口不带") {
         group(1, nameserver = hy1Nameservers)
         group(2)
         node(2, hysteria1("golden-gdnshy-first", server = "hy1-first.example.com", protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO))
         node(
-            3, hysteria1("golden-gdnshy-faketcp", server = "hy1-faketcp.example.net", protocol = HysteriaBean.PROTOCOL_FAKETCP),
+            3, hysteria1("golden-gdnshy-middle", server = "hy1-middle.example.net", protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO),
             group = 2,
         )
         node(4, hysteria1("golden-gdnshy-exit", server = "hy1-exit.example.org", protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO))

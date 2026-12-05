@@ -43,6 +43,12 @@
   规则之后，sniff / resolve 仍在最前，用户规则仍在劫持之后。257 份产物（运行 146、导出第 0 段 111；测速不加内置规则，
   不变）只有 `route.rules` 里这两条挪位，按此逐份改写、其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上
   重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
+- 不能映射的外核跳只能最先拨号（2026-12-05）：faketcp 的 Hysteria 1、NekoBean 不经映射，自己直连服务器；放在链中间时
+  本机 SOCKS 出站带 `detour` 到前一跳，前一跳会去连它自己的 127.0.0.1，配置不可用。改为规划时整跳拒绝。
+  `chain-hy1-faketcp-middle` 三种模式由出配置改为报错；`group-dns-hy1-chain` 原本靠 faketcp 中间跳覆盖「别组不映射的跳
+  带 resolver」，这一情形已不存在，中间跳改为 wechat-video（改名 `golden-gdnshy-middle`、服务器
+  `hy1-middle.example.net`），改为覆盖「经映射的别组中间跳不带 resolver、不走分组 DNS」。只有这两个场景变化，在全新临时
+  Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

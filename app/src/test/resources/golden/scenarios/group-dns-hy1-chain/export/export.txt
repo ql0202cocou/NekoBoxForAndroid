@@ -20,7 +20,7 @@
       },
       {
         "domain": [
-          "hy1-faketcp.example.net",
+          "hy1-middle.example.net",
           "hy1-first.example.com",
           "hy1-exit.example.org",
           "dns.example.net"
@@ -107,10 +107,18 @@
     },
     {
       "listen": "127.0.0.1",
-      "listen_port": 40833,
+      "listen_port": 43973,
       "override_address": "hy1-exit.example.org",
       "override_port": 8443,
       "tag": "c-0-mapping-4",
+      "type": "direct"
+    },
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 40887,
+      "override_address": "hy1-middle.example.net",
+      "override_port": 8443,
+      "tag": "c-0-mapping-3",
       "type": "direct"
     }
   ],
@@ -120,20 +128,19 @@
   "outbounds": [
     {
       "server": "127.0.0.1",
-      "server_port": 37809,
+      "server_port": 34517,
       "tag": "proxy",
       "type": "socks"
     },
     {
-      "detour": "g-2",
       "server": "127.0.0.1",
-      "server_port": 46653,
+      "server_port": 44633,
       "tag": "c-0-3",
       "type": "socks"
     },
     {
       "server": "127.0.0.1",
-      "server_port": 33647,
+      "server_port": 35575,
       "tag": "g-2",
       "type": "socks"
     },
@@ -159,6 +166,12 @@
           "c-0-mapping-4"
         ],
         "outbound": "c-0-3"
+      },
+      {
+        "inbound": [
+          "c-0-mapping-3"
+        ],
+        "outbound": "g-2"
       },
       {
         "action": "hijack-dns",
@@ -191,12 +204,12 @@
 }
 
 {
-  "server": "127.0.0.1:40833",
+  "server": "127.0.0.1:43973",
   "protocol": "wechat-video",
   "up_mbps": 10,
   "down_mbps": 50,
   "socks5": {
-    "listen": "127.0.0.1:37809"
+    "listen": "127.0.0.1:34517"
   },
   "retry": 5,
   "fast_open": true,
@@ -209,18 +222,19 @@
 }
 
 {
-  "server": "hy1-faketcp.example.net:8443",
-  "protocol": "faketcp",
+  "server": "127.0.0.1:40887",
+  "protocol": "wechat-video",
   "up_mbps": 10,
   "down_mbps": 50,
   "socks5": {
-    "listen": "127.0.0.1:46653"
+    "listen": "127.0.0.1:44633"
   },
   "retry": 5,
   "fast_open": true,
   "lazy_start": true,
   "obfs": "",
   "auth_str": "golden-pass-hy1",
+  "server_name": "hy1-middle.example.net",
   "alpn": "hysteria",
   "hop_interval": 10
 }
@@ -231,7 +245,7 @@
   "up_mbps": 10,
   "down_mbps": 50,
   "socks5": {
-    "listen": "127.0.0.1:33647"
+    "listen": "127.0.0.1:35575"
   },
   "retry": 5,
   "fast_open": true,
