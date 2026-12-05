@@ -197,7 +197,7 @@
         "domain_suffix": [
           "main.example.org"
         ],
-        "outbound": "proxy"
+        "outbound": "golden-selr-vmess"
       },
       {
         "action": "reject",

@@ -100,6 +100,30 @@ class SelectorGroupTest {
     }
 
     @Test
+    fun `指向选中成员的规则用成员自己的 tag，切换选择器后不跟着走`() {
+        val group = ProxyGroup(id = 1, isSelector = true)
+        val selected = socks(1, 1)
+        val other = socks(2, 1)
+        val toSelected = RuleEntity(id = 1, enabled = true, domains = "selected.example.org", outbound = selected.id)
+        val toProxy = RuleEntity(id = 2, enabled = true, domains = "proxy.example.org", outbound = 0)
+        val source = MemoryConfigDataSource(listOf(group), listOf(selected, other), listOf(toSelected, toProxy))
+        val main = ProfileRecord.of(selected)
+        // 测速不加用户规则
+        for (mode in listOf(ConfigBuildMode.RUN, ConfigBuildMode.EXPORT)) {
+            val result = buildConfig(ConfigInput(mode, main, testConfigSettings(),
+                ConfigSnapshot.collect(source, main, mode), emptyMap(), FakeConfigPlatform()))
+            val rules = JsonParser.parseString(result.config).asJsonObject.getAsJsonObject("route")
+                .getAsJsonArray("rules").map { it.asJsonObject }
+            fun outboundFor(domain: String) = rules.single { it.toString().contains(domain) }["outbound"].asString
+            // 只有运行模式建选择器；导出时选中的节点就是 proxy
+            val expected = if (mode == ConfigBuildMode.RUN) "socks-1" else TAG_PROXY
+            assertEquals(mode.name, expected, outboundFor("selected.example.org"))
+            // 规则选「代理」时仍跟着选择器走
+            assertEquals(mode.name, TAG_PROXY, outboundFor("proxy.example.org"))
+        }
+    }
+
+    @Test
     fun `构建结果的 selectorGroupId 与快照采集的成员都跟着同一个判断`() {
         for (isSelector in listOf(true, false)) {
             for (mode in ConfigBuildMode.entries) {

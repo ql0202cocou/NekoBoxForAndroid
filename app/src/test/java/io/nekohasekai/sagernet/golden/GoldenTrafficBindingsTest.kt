@@ -148,9 +148,10 @@ class GoldenTrafficBindingsTest {
             "rules-types-dns-routing-off" to (emptySet<String>() to "同 rules-types"),
             "rules-types-fakedns-off" to (emptySet<String>() to "同 rules-types"),
             "rules-types-proxy-mode" to (emptySet<String>() to "同 rules-types"),
-            "selector-rule-targets" to (setOf("golden-selr-xray", "golden-selr-outside", "golden-selr-outside-mihomo") to
-                "选择器：规则 → 未选中的成员 2（它的选择器出站登记统计）、组外节点 10、11（选择器模式下出站以节点名为 tag）；" +
-                "→ 主节点 1 的规则出站是 proxy，不算"),
+            "selector-rule-targets" to (
+                setOf("golden-selr-xray", "golden-selr-outside", "golden-selr-outside-mihomo", "golden-selr-vmess") to
+                    "选择器：规则 → 未选中的成员 2（它的选择器出站登记统计）、组外节点 10、11（选择器模式下出站以节点名为 tag）；" +
+                    "→ 选中成员 1 的规则出站是它自己的成员出站，不是 proxy，同样要算"),
         )
     }
 }

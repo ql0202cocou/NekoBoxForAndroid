@@ -107,7 +107,9 @@ class TrafficScenarioTest {
             listOf(it.txRateProxy, it.rxRateProxy, it.txRateDirect, it.rxRateDirect, it.txSession, it.rxSession)
         }
 
-        fun ruleTag(id: Long) = if (id == config.mainEntId) TAG_PROXY else config.profileTagMap.getValue(id)
+        // 指向主节点的规则：单条链时是 proxy；选择器模式下是它自己的成员出站
+        fun ruleTag(id: Long) =
+            if (id == config.mainEntId && config.selectorGroupId < 0) TAG_PROXY else config.profileTagMap.getValue(id)
     }
 
     // 同一构建结果，统计关联里出站的先后反过来
@@ -246,22 +248,21 @@ class TrafficScenarioTest {
     fun `选择器下规则直接指向的出站要查、要计，计入代理速度；只多查规则出站`() {
         val config = build("selector-rule-targets")
         val run = Run(config)
-        assertEquals(setOf(run.ruleTag(2), run.ruleTag(10), run.ruleTag(11)), config.traffic.ruleTags)
+        assertEquals(setOf(run.ruleTag(2), run.ruleTag(10), run.ruleTag(11), run.ruleTag(1)), config.traffic.ruleTags)
         run.rounds(
             3,
             run.ruleTag(10) to (7L to 70L), run.ruleTag(11) to (5L to 50L), run.ruleTag(2) to (2L to 20L),
-            // 选中成员 1 自己的出站：没有用户规则路由到这里（指向 1 的规则出站是 proxy），选择器模式只查规则出站，
-            // 所以不查、这里的字节不计（每轮查全部出站的话，1 会是 3030 / 303）
-            config.profileTagMap.getValue(1) to (1L to 10L),
+            // 选中成员 1 自己的出站：指向 1 的规则直接路由到这里（不是 proxy），与经选择器的字节分开计，要查、要计
+            run.ruleTag(1) to (1L to 10L),
         )
         // 旧：10、11、2 都为 0，速度不含规则
         assertEquals(d(210, 21), run.delta(10))
         assertEquals(d(150, 15), run.delta(11))
         assertEquals(d(60, 6), run.delta(2))
-        assertEquals(d(3000, 300), run.delta(1))
-        assertEquals(listOf(114L, 1140, 3, 30, 342, 3420), run.speed())
-        // 2 ×（规则出站数 3 + 2）
-        assertEquals(10, run.queriesLastRound)
+        assertEquals(d(3030, 303), run.delta(1))
+        assertEquals(listOf(115L, 1150, 3, 30, 345, 3450), run.speed())
+        // 2 ×（规则出站数 4 + 2）
+        assertEquals(12, run.queriesLastRound)
     }
 
     @Test

@@ -49,6 +49,12 @@
   带 resolver」，这一情形已不存在，中间跳改为 wechat-video（改名 `golden-gdnshy-middle`、服务器
   `hy1-middle.example.net`），改为覆盖「经映射的别组中间跳不带 resolver、不走分组 DNS」。只有这两个场景变化，在全新临时
   Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
+- 选择器模式下指向选中成员的规则（2026-12-05）：以前编译成 `proxy`，即选择器本身，连接中切换成员后这条规则跟着换节点。
+  改为用这个成员自己的 tag，与指向其他成员的规则一致；选「代理」的规则仍是 `proxy`。测速与导出不建选择器，不变。
+  这个成员出站随之进入规则统计出站（`ruleTags`），选择器模式每轮多查它，字节记给该成员。
+  只有 `selector-rule-targets/run/sing-box.json` 里这条规则的 `outbound` 由 `proxy` 改为 `golden-selr-vmess`，按此改写、
+  其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致
+  （sing-box 1.14.7-neko-2、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

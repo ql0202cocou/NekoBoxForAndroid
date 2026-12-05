@@ -1058,7 +1058,9 @@ private class ConfigBuild(
                 0L -> TAG_PROXY
                 -1L -> TAG_BYPASS
                 -2L -> TAG_BLOCK
-                else -> if (outId == proxy.id) TAG_PROXY else tagMap[outId] ?: ""
+                // 选中的节点只在单条链时就是 proxy；选择器模式下 proxy 是选择器本身，切换后会换成别的成员，
+                // 指向这个节点的规则要用它作为成员的 tag
+                else -> if (outId == proxy.id && !buildSelector) TAG_PROXY else tagMap[outId] ?: ""
             }
 
             _hack_custom_config = rule.config
