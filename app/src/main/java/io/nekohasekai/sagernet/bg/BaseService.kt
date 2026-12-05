@@ -466,7 +466,14 @@ class BaseService {
             // 超时：persistStats 里的事务是阻塞调用，超时取消不了它，直接包在
             // withTimeoutOrNull 里仍要等它跑完才返回
             val write = appScope.async(Dispatchers.IO) { looper.persistStats() }
-            runBlocking { withTimeoutOrNull(3000) { write.await() } }
+            runBlocking {
+                // 写库失败同样只丢这笔统计（增量已退回、进程随即被杀），不能让主线程崩溃
+                try {
+                    withTimeoutOrNull(3000) { write.await() }
+                } catch (e: Exception) {
+                    Logs.w(e)
+                }
+            }
         }
 
         suspend fun preInit() {

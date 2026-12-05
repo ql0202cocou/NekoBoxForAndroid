@@ -26,9 +26,11 @@ class TrafficCheckpointTest : UiTestBase() {
         private val rows = profiles.map { ProfileRecord.of(it).newEntity() }
         private val config = ConfigBuildResult("{}", emptyList(), rows.first().id,
             trafficBindingsOf(mapOf(TAG_PROXY to rows), null), emptyMap(), -1L)
-        val looper = ProxyInstance(profiles.first(), ProxyService(), "checkpoint", RunGeneration(generation, 0L)).also {
+        val service = ProxyService()
+        val instance = ProxyInstance(profiles.first(), service, "checkpoint", RunGeneration(generation, 0L)).also {
             it.config = config
-        }.looper!!
+        }
+        val looper = instance.looper!!
         val accounting = looper.initializeAccounting(config, stats::query, 0L)
         suspend fun tick(ms: Long) = looper.sampleTraffic(accounting, ms)
     }
@@ -135,6 +137,28 @@ class TrafficCheckpointTest : UiTestBase() {
         run.tick(61_000)
         assertEquals(TrafficTotals(0, 0), persisted(row.id))
         run.tick(120_000)
+        assertEquals(TrafficTotals(7, 4), persisted(row.id))
+    }
+
+    @Test
+    fun `关机广播写库失败不抛到主线程，增量留给之后补记`() = ui.bg {
+        val row = UiFixtures.install().profiles[3]
+        DataStore.speedInterval = 0
+        DataStore.profileTrafficStatistics = true
+        val run = Run(row)
+        run.service.data.proxy = run.instance
+        run.stats.route(TAG_PROXY, 4, 7)
+        run.tick(1000)
+        val db = SagerDatabase.instance.openHelper.writableDatabase
+        db.execSQL("CREATE TRIGGER fail_shutdown BEFORE UPDATE OF tx ON proxy_entities BEGIN SELECT RAISE(ABORT, 'test shutdown'); END")
+        try {
+            run.service.persistStats()
+            assertEquals(TrafficTotals(0, 0), persisted(row.id))
+        } finally {
+            db.execSQL("DROP TRIGGER fail_shutdown")
+            run.service.data.proxy = null
+        }
+        run.looper.persistStats()
         assertEquals(TrafficTotals(7, 4), persisted(row.id))
     }
 }
