@@ -71,9 +71,9 @@ func extractAssetNameLocked(spec assetSpec, useOfficialAssets bool) error {
 		// 官方源升级；非官方源的可替换资产不升级
 		b, err := os.ReadFile(dir + spec.version)
 		if err != nil {
-			// versionFileMissing: the extracted file may be stale or partial
+			// 版本文件缺失：现有文件可能是旧的，重新解压。不先删它：extractFile / extractYacd 都是解压完再
+			// 原子换上，解压失败时旧文件仍可用
 			doExtract = true
-			_ = os.RemoveAll(dstName)
 		} else {
 			doExtract = shouldUpdateAsset(string(b), assetVersion)
 		}
