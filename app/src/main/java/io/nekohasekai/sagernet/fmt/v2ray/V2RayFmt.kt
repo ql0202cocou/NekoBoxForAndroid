@@ -616,8 +616,10 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         builder.addQueryParameter("security", security)
         when (security) {
             "tls" -> {
-                if (sni.isNotBlank()) {
-                    builder.addQueryParameter("sni", sni)
+                // 导入时空 sni 回退到 host，所以有 host 时写出核心实际使用的服务器地址（同 toV2rayNJson）
+                val linkSni = if (sni.isBlank() && host.isNotBlank()) serverAddress else sni
+                if (linkSni.isNotBlank()) {
+                    builder.addQueryParameter("sni", linkSni)
                 }
                 if (alpn.isNotBlank()) {
                     builder.addQueryParameter("alpn", alpn.replace("\n", ","))
