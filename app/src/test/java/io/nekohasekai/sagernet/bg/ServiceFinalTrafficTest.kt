@@ -69,16 +69,15 @@ class ServiceFinalTrafficTest : UiTestBase() {
         val querying = CountDownLatch(1)
         val resume = CountDownLatch(1)
         var finalSweep = false
-        if (sampled) {
-            val acc = proxy.looper!!.initializeAccounting(config, { tag, direction ->
-                if (finalSweep && shutdown == Shutdown.OVERLAP) {
-                    querying.countDown()
-                    check(resume.await(10, TimeUnit.SECONDS))
-                }
-                core.queryStats(tag, direction)
-            }, 0)
-            assertEquals(1024L, acc.sweep(1000).txSession)
-        }
+        // ProxyInstance.launch 在 box.start() 之前装统计服务并建账；sampled = false 时停在首轮采样之前
+        val acc = proxy.looper!!.initializeAccounting(config, { tag, direction ->
+            if (finalSweep && shutdown == Shutdown.OVERLAP) {
+                querying.countDown()
+                check(resume.await(10, TimeUnit.SECONDS))
+            }
+            core.queryStats(tag, direction)
+        }, 0)
+        if (sampled) assertEquals(1024L, acc.sweep(1000).txSession)
         stats.route(TAG_PROXY, 256, 20)
         if (restored) ui.offMain { SagerDatabase.instance.runInTransaction { SagerDatabase.bumpDataGeneration() } }
         finalSweep = true

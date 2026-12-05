@@ -30,9 +30,10 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
     private var job: Job? = null
     private var stopped = false
 
-    // 建账与启动前的切换、清零共用这把锁。发布后由记账自己的锁保护计数与 JNI，落库在锁外。
+    // 建账与建账前的清零共用这把锁。发布后由记账自己的锁保护计数与 JNI，落库在锁外。
+    // 建账只在 ProxyInstance.launch 里、box.start() 之前做一次，与装统计服务同时：那时没建账，
+    // 核心里就没有计数（libcore QueryStats 恒为 0），之后不再补建
     private val startupLock = Any()
-    private var earlySelection: Long? = null
     private var pendingClears: MutableMap<Long, Long>? = HashMap()
     private var nextCheckpointAt = 0L
     @Volatile
@@ -54,15 +55,10 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         markStopped()?.cancelAndJoin()
     }
 
-    // 停采样之后、关核心之前，把最后一段字节记给本次运行。快速停止时可能还没跑到首轮建账。
+    // 停采样之后、关核心之前，把最后一段字节记给本次运行。没建账（停在启动前或启动时统计关闭）就没有可结算的计数。
     fun collectFinal() {
         if (!DataStore.profileTrafficStatistics) return
-        val now = SystemClock.elapsedRealtime()
-        val active = accounting ?: run {
-            if (!owner.isInitialized()) return
-            initializeAccounting(owner.config, owner.box::queryStats, now)
-        }
-        active.sweep(now)
+        accounting?.sweep(SystemClock.elapsedRealtime())
     }
 
     suspend fun postFinalTraffic() {
@@ -164,14 +160,11 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
 
     // NativeInterface.selector_OnProxySelected 在串行调度器的协程里按事件顺序调用。切换前先把 proxy 上的字节结算给
     // 旧成员，旧成员所在出站的整个集合的增量就在调用方的协程里落库（一个事务），写完才返回。落库是加增量，前后
-    // 两次切换写到同一节点（共享的前置 / 落地）也各加各的一段，不会互相覆盖
+    // 两次切换写到同一节点（共享的前置 / 落地）也各加各的一段，不会互相覆盖。
+    // 回调只来自 sing-box Selector.SelectOutbound，它在 box.start() 填好出站之前一律返回 false，所以启用统计时
+    // 回调必然晚于建账；没建账即统计未启用，无需结算
     suspend fun selectMain(id: Long) {
-        val accounting = synchronized(startupLock) {
-            accounting ?: run {
-                earlySelection = id
-                return
-            }
-        }
+        val accounting = accounting ?: return
         Logs.d("select traffic count $TAG_PROXY to $id")
         val old = accounting.select(id) ?: return
         if (old.isNotEmpty() && DataStore.profileTrafficStatistics) {
@@ -183,7 +176,7 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         synchronized(startupLock) {
             accounting?.let { return@synchronized it }
             if (Logs.enabled) config.traffic.tags.forEach { (tag, ids) -> Logs.d("traffic count $tag to $ids") }
-            TrafficAccounting.of(config, query, startedAt, earlySelection ?: config.mainEntId).also { active ->
+            TrafficAccounting.of(config, query, startedAt, config.mainEntId).also { active ->
                 pendingClears?.let { if (it.isNotEmpty()) active.clear(it) }
                 pendingClears = null
                 nextCheckpointAt = startedAt + CHECKPOINT_INTERVAL_MS
@@ -192,7 +185,8 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         }
 
     private suspend fun loop() {
-        if (!enabled()) {
+        val accounting = this.accounting
+        if (!enabled() || accounting == null) {
             synchronized(startupLock) { pendingClears = null }
             return
         }
@@ -205,13 +199,8 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
 
         // 单轮统计；每条提前 return 都落到下方 while 里的 delay
         suspend fun loopOnce() {
-            val proxy = data.proxy?.takeIf { it.looper === this@TrafficLooper } ?: return
-
-            val accounting = this@TrafficLooper.accounting ?: run {
-                if (!proxy.isInitialized()) return
-                initializeAccounting(proxy.config, proxy.box::queryStats, SystemClock.elapsedRealtime())
-                return
-            }
+            // 服务还没发布本实例时不采样
+            if (data.proxy?.looper !== this@TrafficLooper) return
 
             // 记账的锁覆盖整轮查询，与 selectMain / clearStats 互斥
             val round = sampleTraffic(accounting, SystemClock.elapsedRealtime())
@@ -258,7 +247,7 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         }
 
         // 启动时已经建账，仍在经过一个采样间隔后才发布第一轮速率。
-        if (accounting != null) delay(loopDelay)
+        delay(loopDelay)
         while (coroutineContext.isActive) {
             try {
                 loopOnce()
