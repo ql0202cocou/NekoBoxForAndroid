@@ -71,9 +71,8 @@ class SagerNet : Application(),
         prepareExternalConfigDirectory(cacheDir, isBgProcess)
     }
 
-    // CrashHandler deliberately replaces the platform handler: it logs the crash and
-    // restarts the process into the log-sharing screen via ProcessPhoenix, which never
-    // returns, so there is no point at which the previous handler could be delegated to
+    // CrashHandler 有意替换系统处理器：记下崩溃，经 ProcessPhoenix 重启到分享日志的页面，
+    // 随后自己结束进程，不再交给原处理器（那会弹系统的崩溃对话框）
     @SuppressLint("DefaultUncaughtExceptionDelegation")
     override fun onCreate() {
         super.onCreate()

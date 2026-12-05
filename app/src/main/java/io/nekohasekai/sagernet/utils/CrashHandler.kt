@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.utils
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import com.jakewharton.processphoenix.ProcessPhoenix
 import io.nekohasekai.sagernet.BuildConfig
@@ -19,6 +20,7 @@ import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.regex.Pattern
+import kotlin.system.exitProcess
 
 object CrashHandler : Thread.UncaughtExceptionHandler {
 
@@ -37,9 +39,17 @@ object CrashHandler : Thread.UncaughtExceptionHandler {
         } catch (e: Exception) {
         }
 
-        ProcessPhoenix.triggerRebirth(app, Intent(app, BlankActivity::class.java).apply {
-            putExtra("sendLog", "NB4A Crash")
-        })
+        try {
+            ProcessPhoenix.triggerRebirth(app, Intent(app, BlankActivity::class.java).apply {
+                putExtra("sendLog", "NB4A Crash")
+            })
+        } catch (e: Throwable) {
+        }
+        // triggerRebirth 只发出 startActivity 就返回，本进程原本由 :phoenix 进程里的 PhoenixActivity 结束。
+        // 后台进程（如 :bg）启动 Activity 会被系统拦下，PhoenixActivity 不出现，处理器返回后本进程
+        // 带着崩溃的线程继续存活（主线程崩溃后 looper 已停，服务停不下来），所以这里自己退出。
+        Process.killProcess(Process.myPid())
+        exitProcess(10)
     }
 
     fun formatThrowable(throwable: Throwable): String {
