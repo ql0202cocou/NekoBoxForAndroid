@@ -6,8 +6,10 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.database.ProfileManager
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import java.io.IOException
 import android.service.quicksettings.TileService as BaseTileService
 
 class TileService : BaseTileService(), SagerConnection.Callback {
@@ -39,7 +41,13 @@ class TileService : BaseTileService(), SagerConnection.Callback {
         // Connected（停止的回调先到了），这次结果作废，不把旧名字或「已连接」盖回去
         val update = ++selectorUpdates
         runOnDefaultDispatcher {
-            val name = ProfileManager.getProfile(id)?.displayName() ?: return@runOnDefaultDispatcher
+            // 库打不开时 getProfile 抛 IOException（guardedRead 契约）：放弃这次刷新、磁贴保持原样，不让 :bg 崩溃
+            val name = try {
+                ProfileManager.getProfile(id)?.displayName()
+            } catch (e: IOException) {
+                Logs.w(e)
+                null
+            } ?: return@runOnDefaultDispatcher
             onMainDispatcher {
                 if (update != selectorUpdates || shownState != BaseService.State.Connected) return@onMainDispatcher
                 updateTile(BaseService.State.Connected, name)
