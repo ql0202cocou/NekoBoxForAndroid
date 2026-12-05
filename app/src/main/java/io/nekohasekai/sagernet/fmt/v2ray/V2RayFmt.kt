@@ -540,8 +540,7 @@ internal fun VMessBean.toV2rayNJson(): String {
         }
 
         scy = bean.encryption
-        // v2rayN 的空 SNI 会回退到 Host；请求主机可以与 TLS 使用的服务器地址不同。
-        sni = if (isTLS() && bean.host.isNotBlank() && bean.sni.isNullOrBlank()) bean.serverAddress else bean.sni
+        sni = if (isTLS()) bean.exportedSni() else bean.sni
         alpn = bean.alpn.replace("\n", ",")
         fp = bean.utlsFingerprint
         verify_cert = !bean.allowInsecure
@@ -552,6 +551,11 @@ internal fun VMessBean.toV2rayNJson(): String {
     })
 }
 
+
+// 导出（分享链接、v2rayN JSON）用的 SNI：导入方遇到空 SNI 会回退到 host，所以有 host 时写出核心实际
+// 使用的服务器地址；请求主机可以与 TLS 使用的服务器地址不同
+private fun StandardV2RayBean.exportedSni(): String =
+    if (sni.isBlank() && host.isNotBlank()) serverAddress else sni
 
 fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
     // VMess
@@ -616,8 +620,7 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
         builder.addQueryParameter("security", security)
         when (security) {
             "tls" -> {
-                // 导入时空 sni 回退到 host，所以有 host 时写出核心实际使用的服务器地址（同 toV2rayNJson）
-                val linkSni = if (sni.isBlank() && host.isNotBlank()) serverAddress else sni
+                val linkSni = exportedSni()
                 if (linkSni.isNotBlank()) {
                     builder.addQueryParameter("sni", linkSni)
                 }
