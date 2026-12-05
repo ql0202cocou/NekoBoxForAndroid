@@ -73,6 +73,20 @@ class TrafficAccountingTest {
         for (id in listOf(11L, 1, 10)) assertEquals(TrafficTotals(2000, 200), delta(acc, id))
     }
 
+    // 账在 box.start 之前建好；核心起来后重算速率起点，第一轮速度不按启动耗时摊薄，字节照记
+    @Test
+    fun `核心启动后重算速率起点`() {
+        val b = bindings(mapOf(TAG_PROXY to listOf(1L)))
+        val s = stats(b)
+        val acc = TrafficAccounting(b, null, 1, s::query, 0)
+        acc.restartRateClock(4000)
+        s.route(TAG_PROXY, 100, 1000)
+        val round = acc.sweep(5000)
+        assertEquals(100L, round.txRateProxy)
+        assertEquals(1000L, round.rxRateProxy)
+        assertEquals(TrafficTotals(1000, 100), delta(acc, 1))
+    }
+
     @Test
     fun `同一节点在多个出站里：各出站的增量都记给它，与出站的遍历顺序无关`() {
         val tags = linkedMapOf(TAG_PROXY to listOf(2L, 3, 1), "c-5-4" to listOf(4L, 3, 5), "g-6" to listOf(6L, 3))

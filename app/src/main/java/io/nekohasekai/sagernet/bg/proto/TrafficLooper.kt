@@ -184,6 +184,9 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
             }
         }
 
+    // 核心已启动：第一轮速率从此刻算起
+    fun boxStarted(now: Long) = synchronized(startupLock) { accounting?.restartRateClock(now) }
+
     private suspend fun loop() {
         val accounting = this.accounting
         if (!enabled() || accounting == null) {

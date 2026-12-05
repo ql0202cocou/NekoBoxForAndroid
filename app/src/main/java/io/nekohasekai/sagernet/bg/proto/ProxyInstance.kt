@@ -80,6 +80,7 @@ class ProxyInstance(profile: ProxyEntity, private val service: BaseService.Inter
         super.launch() // start box
         if (isClosed()) return
         val trafficLooper = looper ?: return
+        trafficLooper.boxStarted(SystemClock.elapsedRealtime())
         trafficLooper.start()
         if (isClosed()) trafficLooper.stop()
     }

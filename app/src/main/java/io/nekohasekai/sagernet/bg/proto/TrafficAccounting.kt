@@ -108,6 +108,10 @@ class TrafficAccounting(
         selector?.get(selectedId)?.let { selectedSet = memberSet(selectedId, it) }
     }
 
+    // 账在 box.start 之前建好（外核就绪等待最长约 5 s）；核心起来之后从这里重算速率间隔，
+    // 第一轮速度不被启动耗时摊薄。只动速率的起点，字节照记
+    fun restartRateClock(now: Long) = synchronized(lock) { lastRound = now }
+
     /** 一轮查询与记账；[now] 是单调时钟的毫秒数。 */
     fun sweep(now: Long): Round = synchronized(lock) {
         for (tag in queryTags) if (tag != TAG_BYPASS) collectProxy(tag)
