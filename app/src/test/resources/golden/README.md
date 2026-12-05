@@ -144,6 +144,22 @@ APK 只按 `app/build/outputs/apk/oss/debug/output-metadata.json`（Gradle 每�
 socks 出站中经上述规则确认的凭据）。`input.json` 与 `address/corpus.json` 顶层的 `formatVersion` 不比较。它用来证明加认证的改动只多出
 了认证：两侧可以一侧带认证（v3）、一侧不带（v2）。
 
+## 内置核心初始化检查
+
+JVM 黄金测试与模拟器采集都只比对产物、逐个试建出站，不会让 sing-box 初始化整份配置，DNS 路由、路由规则这一层的拒绝
+它们都报「一致」（2026-12-05 `9e0cbb21` 给 fakeip 规则加 `query_type`，与其余规则的旧 `strategy` 冲突，开 FakeDNS 时
+服务起不来，两者都没发现）。libcore 的 `TestGoldenConfigsInitialize`（`libcore/golden_config_init_test.go`）补这一层：
+本目录每个场景运行与测速模式的 `sing-box.json` 都用应用的入口 `NewSingBoxInstance` 建一遍再关掉，不启动、不监听、不拨号，
+任何一份被拒即失败。导出给原版 sing-box 的 `export.txt` 不在其中。geo rule-set 要真实数据库：
+
+```bash
+NEKO_TEST_GEOIP_DB=$PWD/app/src/main/assets/sing-box/geoip.db \
+NEKO_TEST_GEOSITE_DB=$PWD/app/src/main/assets/sing-box/geosite.db ./run lib test
+```
+
+没设这两个变量时跳过用到 geo rule-set 的配置；CI 的 Go Test 步骤会设。改了生成器的 DNS、路由等非出站部分，基线更新后
+要跑这一项，它只说明内置核心接受配置，连接是否正常仍要在模拟器上实测。
+
 ## JVM 黄金测试
 
 ```bash
