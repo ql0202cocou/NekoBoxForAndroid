@@ -74,6 +74,8 @@ func rawExchange(ctx context.Context, query func(ctx context.Context, networkHan
 	return responseMessage, nil
 }
 
+var errNoUnderlyingNetwork = E.New("no underlying network")
+
 type platformLocalDNSTransport struct {
 	dns.TransportAdapter
 	iif LocalDNSTransport
@@ -119,7 +121,13 @@ func (p *platformLocalDNSTransport) Exchange(ctx context.Context, message *mDNS.
 			return nil, err
 		}
 		if rawQueryFunc != nil {
-			return rawExchange(ctx, rawQueryFunc, p.iif.NetworkHandle(), messageBytes)
+			// 0 表示没有物理网络（Kotlin 侧 underlyingNetwork 为 null）。按 0 查走的是进程默认网络，
+			// VPN 模式下就是 tun 自身，查询绕回本核心直到超时；与 Android 10 以下一样直接报错
+			handle := p.iif.NetworkHandle()
+			if handle == 0 {
+				return nil, errNoUnderlyingNetwork
+			}
+			return rawExchange(ctx, rawQueryFunc, handle, messageBytes)
 		}
 		// libandroid.so symbols unavailable: the platform side runs the same
 		// raw query through android.net.DnsResolver

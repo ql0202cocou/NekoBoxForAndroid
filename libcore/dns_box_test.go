@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/dns"
+	"github.com/sagernet/sing-box/option"
 
 	mDNS "github.com/miekg/dns"
 )
@@ -322,5 +323,54 @@ func TestECHExchangerUsesDefaultNetwork(t *testing.T) {
 func TestECHExchangerNilWithoutRawQuery(t *testing.T) {
 	if exchanger := newDefaultNetworkExchanger(nil); exchanger != nil {
 		t.Fatalf("exchanger = %#v, want nil", exchanger)
+	}
+}
+
+// 只给 raw 查询用的平台接口：句柄由测试指定，Lookup / Exchange 不该被调用
+type handleOnlyLocalDNS struct{ handle int64 }
+
+func (h handleOnlyLocalDNS) Raw() bool            { return true }
+func (h handleOnlyLocalDNS) NetworkHandle() int64 { return h.handle }
+func (h handleOnlyLocalDNS) Lookup(*ExchangeContext, string, string) error {
+	return errors.New("unexpected Lookup")
+}
+func (h handleOnlyLocalDNS) Exchange(*ExchangeContext, []byte) error {
+	return errors.New("unexpected Exchange")
+}
+
+// 没有物理网络（句柄 0）时本地 DNS 直接报错，不按 0 走进程默认网络：VPN 下那就是 tun 自身，查询会绕回核心
+func TestPlatformLocalDNSRefusesWithoutUnderlyingNetwork(t *testing.T) {
+	saved := rawQueryFunc
+	t.Cleanup(func() { rawQueryFunc = saved })
+	var calls atomic.Int32
+	var gotHandle atomic.Int64
+	rawQueryFunc = func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error) {
+		calls.Add(1)
+		gotHandle.Store(networkHandle)
+		query := new(mDNS.Msg)
+		if err := query.Unpack(request); err != nil {
+			return nil, err
+		}
+		reply := new(mDNS.Msg)
+		reply.SetReply(query)
+		return reply.Pack()
+	}
+	query := new(mDNS.Msg)
+	query.SetQuestion("node.example.com.", mDNS.TypeA)
+
+	transport := newPlatformTransport(handleOnlyLocalDNS{handle: 0}, "local", option.LocalDNSServerOptions{})
+	if _, err := transport.Exchange(context.Background(), query); !errors.Is(err, errNoUnderlyingNetwork) {
+		t.Fatalf("error = %v, want %v", err, errNoUnderlyingNetwork)
+	}
+	if calls.Load() != 0 {
+		t.Fatal("raw query sent without an underlying network")
+	}
+
+	transport = newPlatformTransport(handleOnlyLocalDNS{handle: 101}, "local", option.LocalDNSServerOptions{})
+	if _, err := transport.Exchange(context.Background(), query); err != nil {
+		t.Fatal(err)
+	}
+	if gotHandle.Load() != 101 {
+		t.Fatalf("network handle = %d, want 101", gotHandle.Load())
 	}
 }

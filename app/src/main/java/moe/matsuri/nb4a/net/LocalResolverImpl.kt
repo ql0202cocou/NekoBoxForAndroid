@@ -45,6 +45,7 @@ object LocalResolverImpl : LocalDNSTransport {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun exchange(ctx: ExchangeContext, message: ByteArray) {
+        val network = underlyingNetworkOrFail(ctx) ?: return
         val signal = CancellationSignal()
         ctx.onCancel(signal::cancel)
 
@@ -61,7 +62,7 @@ object LocalResolverImpl : LocalDNSTransport {
         }
 
         resolver().rawQuery(
-            SagerNet.underlyingNetwork,
+            network,
             message,
             DnsResolver.FLAG_NO_RETRY,
             Dispatchers.IO.asExecutor(),
@@ -69,6 +70,14 @@ object LocalResolverImpl : LocalDNSTransport {
             callback
         )
     }
+
+    // 没有物理网络时直接报错，不交给系统默认网络：VPN 激活期间默认网络是 tun 自身，而本接口是 Go 核的
+    // LocalDNSTransport，重入隧道会绕回本核心直到超时（Android 10 以下的分支同样拒绝，Go 侧的 raw 查询也一样）
+    private fun underlyingNetworkOrFail(ctx: ExchangeContext): android.net.Network? =
+        SagerNet.underlyingNetwork ?: run {
+            ctx.errnoCode(ERRNO_UNKNOWN)
+            null
+        }
 
     // DnsResolver 回调报错：底层是 ErrnoException 就原样上报 errno，否则记日志报 ERRNO_UNKNOWN。
     // 参数用 Exception 而非 DnsResolver.DnsException（API 29），免得本函数也要标 @RequiresApi
@@ -84,6 +93,7 @@ object LocalResolverImpl : LocalDNSTransport {
 
     override fun lookup(ctx: ExchangeContext, network: String, domain: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val underlying = underlyingNetworkOrFail(ctx) ?: return
             val signal = CancellationSignal()
             ctx.onCancel(signal::cancel)
 
@@ -108,7 +118,7 @@ object LocalResolverImpl : LocalDNSTransport {
             }
             if (type != null) {
                 resolver().query(
-                    SagerNet.underlyingNetwork,
+                    underlying,
                     domain,
                     type,
                     DnsResolver.FLAG_NO_RETRY,
@@ -118,7 +128,7 @@ object LocalResolverImpl : LocalDNSTransport {
                 )
             } else {
                 resolver().query(
-                    SagerNet.underlyingNetwork,
+                    underlying,
                     domain,
                     DnsResolver.FLAG_NO_RETRY,
                     Dispatchers.IO.asExecutor(),
