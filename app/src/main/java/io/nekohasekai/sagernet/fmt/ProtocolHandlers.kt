@@ -355,7 +355,7 @@ fun buildSingBoxOutbound(bean: AbstractBean, globalAllowInsecure: Boolean): Sing
 }
 
 // HysteriaBean keeps the real port in serverPorts; serverPort is a stale default
-// (shared by ConfigBuilder's mapping inbound and Protocols.Deduplication)
+// (used by ConfigBuilder's mapping inbound)
 fun effectiveServerPort(bean: AbstractBean): Int = when (bean) {
     is HysteriaBean -> getFirstPort(bean.serverPorts)
     else -> bean.serverPort

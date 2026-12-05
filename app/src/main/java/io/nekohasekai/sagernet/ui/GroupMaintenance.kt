@@ -78,7 +78,7 @@ class GroupMaintenance(private val fragment: ConfigurationFragment) {
                 val duplicates = mutableListOf<ProxyEntity>()
                 val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
                 for (pf in profiles) {
-                    val proxy = Protocols.Deduplication(pf.requireBean(), pf.displayType())
+                    val proxy = Protocols.Deduplication(pf.requireBean())
                     if (!uniqueProxies.add(proxy)) {
                         duplicates += pf
                     }

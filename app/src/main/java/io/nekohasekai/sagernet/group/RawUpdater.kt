@@ -203,7 +203,7 @@ object RawUpdater : GroupUpdater() {
             val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
             val droppedCounts = HashMap<Protocols.Deduplication, Int>()
             for (_proxy in proxies) {
-                val proxy = Protocols.Deduplication(_proxy, _proxy.javaClass.toString())
+                val proxy = Protocols.Deduplication(_proxy)
                 if (!uniqueProxies.add(proxy)) {
                     // 只报告真正被删的节点；序号是该节点被删掉的第几份副本
                     val index = (droppedCounts[proxy] ?: 0) + 1

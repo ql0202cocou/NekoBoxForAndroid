@@ -3,42 +3,21 @@ package moe.matsuri.nb4a
 import android.content.Context
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.AbstractBean
-import io.nekohasekai.sagernet.fmt.effectiveServerPort
 import io.nekohasekai.sagernet.fmt.protocolColorAttr
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.getColorAttr
-import moe.matsuri.nb4a.proxy.config.ConfigBean
 
 // Settings for all protocols, built-in or plugin
 object Protocols {
 
-    // Deduplication
+    // 去重：去掉名字后整份配置相同才算重复（同类且序列化相同，见 AbstractBean.comparisonKey）。
+    // 只比服务器、端口与协议时，同一 CDN 入口后 uuid / path / host 不同的节点会被当成重复删掉
+    class Deduplication(val bean: AbstractBean) {
+        private val key = bean.comparisonKey()
 
-    class Deduplication(
-        val bean: AbstractBean, val type: String
-    ) {
+        override fun hashCode(): Int = key.hashCode()
 
-        fun hash(): String {
-            if (bean is ConfigBean) {
-                return bean.config
-            }
-            val port = effectiveServerPort(bean)
-            return bean.serverAddress + ":" + port + ":" + type
-        }
-
-        override fun hashCode(): Int {
-            return hash().toByteArray().contentHashCode()
-        }
-
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (javaClass != other?.javaClass) return false
-
-            other as Deduplication
-
-            return hash() == other.hash()
-        }
-
+        override fun equals(other: Any?): Boolean = other is Deduplication && key == other.key
     }
 
     // Display
