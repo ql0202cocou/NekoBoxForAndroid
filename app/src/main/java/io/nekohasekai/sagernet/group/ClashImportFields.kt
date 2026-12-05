@@ -113,6 +113,24 @@ internal fun Map<*, *>.mihomoEntry(name: String, underscoreAsDash: Boolean = tru
     }
 }
 
+// anytls / hysteria / tuic / wireguard 的解析器逐键读、把 _ 当作 -：同一个键的几种拼法只留 mihomo 会用的那个
+// （与 mihomoEntry 相同：原样的键优先，否则最后一个），按第一次出现的位置排列。只按原样大小写归并，
+// 解析器本来就不认大小写不同的拼法。YAML 复杂键不是字符串（类型参数被擦除，照样会出现），原样保留，
+// 交给 clashKey 报告
+internal fun Map<String, Any?>.mihomoNormalizedEntries(): Collection<Map.Entry<String, Any?>> {
+    val chosen = LinkedHashMap<Any, Map.Entry<String, Any?>>()
+    for (entry in entries) {
+        val key: Any? = entry.key
+        if (key !is String) {
+            chosen[entry] = entry
+            continue
+        }
+        val name = key.replace('_', '-')
+        if (chosen[name]?.key != name) chosen[name] = entry
+    }
+    return chosen.values
+}
+
 // mihomo 的布尔解码（WeaklyTypedInput）：true，或不是 0 的整数。本应用的 YAML 把标量都读成字符串，这里按字面判断；
 // yes / on 沿用 clashBoolean 的宽松读法
 internal fun Any?.mihomoBoolean(): Boolean? = when {
@@ -154,11 +172,12 @@ internal class ClashFields(
     private val opened = HashSet<List<String>>()
 
     private fun rawKey(map: Map<*, *>, name: String): String? {
-        // 同一个键写了几种拼法时，解析器按键序覆盖，最后一个生效
+        // 同一个键写了几种拼法时与解析器一致（mihomoNormalizedEntries）：原样的键优先，否则最后一个
         var found: String? = null
         for (key in map.keys) {
             val text = key?.toString() ?: continue
-            if (text == name || (normalizeKeys && text.replace('_', '-') == name)) found = text
+            if (text == name) return text
+            if (normalizeKeys && text.replace('_', '-') == name) found = text
         }
         return found
     }

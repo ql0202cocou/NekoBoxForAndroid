@@ -737,7 +737,7 @@ private fun StandardV2RayBean.applyClashTransportOpts(key: String, value: Any?):
 
 private fun parseClashAnyTLS(proxy: Map<String, Any?>): AnyTLSBean {
     val bean = AnyTLSBean()
-    for (opt in proxy) {
+    for (opt in proxy.mihomoNormalizedEntries()) {
         if (opt.value == null) continue
         clashKey(opt.key, opt.value) {
             when (opt.key.replace("_", "-")) {
@@ -792,7 +792,7 @@ private fun parseClashHysteria(proxy: Map<String, Any?>, version: Int): Hysteria
     var authStr: String? = null
     var obfsType: String? = null
     var obfsPassword: String? = null
-    for (opt in proxy) {
+    for (opt in proxy.mihomoNormalizedEntries()) {
         if (opt.value == null) continue
         clashKey(opt.key, opt.value) {
             when (val key = opt.key.replace("_", "-")) {
@@ -880,7 +880,7 @@ private fun parseClashHysteria(proxy: Map<String, Any?>, version: Int): Hysteria
 private fun parseClashTuic(proxy: Map<String, Any?>): TuicBean {
     val bean = TuicBean()
     var ip = ""
-    for (opt in proxy) {
+    for (opt in proxy.mihomoNormalizedEntries()) {
         if (opt.value == null) continue
         clashKey(opt.key, opt.value) {
             when (opt.key.replace("_", "-")) {
@@ -971,7 +971,7 @@ private fun parseClashWireGuard(proxy: Map<String, Any?>): WireGuardBean {
     // 不做 applyDefaultValues：serverPort 填了默认值后，缺 port 的节点会
     // 瞒过 requireValidEndpoint；归一化统一由调用处尾部完成
     val bean = WireGuardBean()
-    for (opt in proxy) {
+    for (opt in proxy.mihomoNormalizedEntries()) {
         if (opt.value == null) continue
         clashKey(opt.key, opt.value) {
             when (opt.key.replace("_", "-")) {

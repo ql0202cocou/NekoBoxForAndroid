@@ -57,6 +57,55 @@ class ClashFieldRecordTest {
         assertEquals(emptyList<ClashFieldRecord>(), fields.values.filter { it.lossy })
     }
 
+    // ---------- 同一个键的几种拼法 ----------
+
+    // mihomo 先找原样的键（common/structure 的 Decoder）：skip-cert-verify 写了 false，再写 skip_cert_verify: true
+    // 不能把证书校验关掉，与两者的先后无关；没有原样的键时才取最后一个
+    @Test
+    fun `原样拼写的键优先于下划线拼法，与先后无关`() {
+        val nodes = mapOf(
+            "anytls" to "{name: a, type: anytls, server: a.example.com, port: 443, password: pw-a",
+            "hysteria2" to "{name: h, type: hysteria2, server: h.example.com, port: 443, password: pw-h",
+            "tuic" to "{name: t, type: tuic, server: t.example.com, port: 443, uuid: $uuid, password: pw-t",
+        )
+        for ((type, head) in nodes) {
+            for (tail in listOf(
+                "skip-cert-verify: false, skip_cert_verify: true}",
+                "skip_cert_verify: true, skip-cert-verify: false}",
+            )) {
+                val (bean, fields) = imported("$head, $tail")
+                val insecure = when (bean) {
+                    is AnyTLSBean -> bean.allowInsecure
+                    is HysteriaBean -> bean.allowInsecure
+                    is TuicBean -> bean.allowInsecure
+                    else -> error(type)
+                }
+                assertFalse("$type: $tail", insecure)
+                assertField(fields, "skip-cert-verify", KEPT)
+                assertField(fields, "skip_cert_verify", IGNORED)
+            }
+        }
+        // 没有原样的键：最后一个生效，记录跟着它
+        val (bean, fields) = imported(
+            "{name: t, type: tuic, server: t.example.com, port: 443, uuid: $uuid, password: pw-t, " +
+                "skip_cert_verify: false, skip-cert_verify: true}"
+        )
+        assertTrue((bean as TuicBean).allowInsecure)
+        assertField(fields, "skip-cert_verify", KEPT)
+        assertField(fields, "skip_cert_verify", IGNORED)
+    }
+
+    @Test
+    fun `wireguard 的同名键同样原样拼写优先`() {
+        val (bean, fields) = imported(
+            "{name: w, type: wireguard, server: 192.0.2.30, port: 51820, ip: 10.0.0.2, " +
+                "private-key: eCtXsJZ27+4PbhDkHnB923tkUn2Gj59wZw5wFA75MnU=, " +
+                "public-key: Cr8hWlKvtDt7nrvf+f0brNQQzabAqrjfBvas9pmowjo=, mtu_: 1, mtu: 1280, m_t_u: 1400}"
+        )
+        assertEquals(1280, (bean as WireGuardBean).mtu)
+        assertField(fields, "mtu", KEPT)
+    }
+
     // ---------- 每种类型全部可转换 ----------
 
     @Test
