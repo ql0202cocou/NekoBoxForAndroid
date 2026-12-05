@@ -169,7 +169,9 @@ func (w *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindC
 		if err != nil {
 			return nil, err
 		}
-		uid = procfs.ResolveSocketByProcSearch(network, netip.AddrPortFrom(sourceAddr, uint16(request.SourcePort)), netip.AddrPort{})
+		// 目的地址解析失败时不参与匹配，只按源地址查找
+		destinationAddr, _ := netip.ParseAddr(request.DestinationAddress)
+		uid = procfs.ResolveSocketByProcSearch(network, netip.AddrPortFrom(sourceAddr, uint16(request.SourcePort)), netip.AddrPortFrom(destinationAddr, uint16(request.DestinationPort)))
 		if uid == -1 {
 			return nil, errors.New("procfs: not found")
 		}
