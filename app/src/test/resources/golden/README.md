@@ -30,6 +30,11 @@
   `address/corpus.json` 只有 9 条输入的这两列与 `wrapIPV6Host` 变化（`::ffff:192.0.2.1` 等 4 条变为地址，
   `[::1]:53`、`2001:db8:::1` 等 5 条不再算地址），在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后替换该文件，
   其余 368 个场景三种模式的产物与基线一致（同次采集也覆盖 sing-box 1.14.6-neko-1、Xray v26.11.9）。
+- 默认出口显式设置（2026-12-05）：`route.final` 由「只在出口为 endpoint 时设成 `proxy`」改为总是设成 `proxy`。
+  改动前统计全部基线：没设 `final` 的配置 `proxy` 都是首个出站，sing-box 的默认出口不变。833 份产物
+  （导出第 0 段 243、运行 292、测速 298）只在 `route` 里多出 `"final": "proxy"`，按此逐份插入这一行，其余字节不变；
+  自定义 JSON 自带 `route.final` 的场景（`custom-node-config-json` 的 `direct` 等）照旧。在全新临时 Android 37.2
+  ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

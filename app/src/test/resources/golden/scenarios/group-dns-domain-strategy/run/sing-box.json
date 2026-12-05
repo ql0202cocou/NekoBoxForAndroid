@@ -147,6 +147,7 @@
       "server": "dns-direct",
       "strategy": "ipv4_only"
     },
+    "final": "proxy",
     "rule_set": [],
     "rules": [
       {

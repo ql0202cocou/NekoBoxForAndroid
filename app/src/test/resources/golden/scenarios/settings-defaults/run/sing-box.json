@@ -143,6 +143,7 @@
       "server": "dns-direct",
       "strategy": ""
     },
+    "final": "proxy",
     "rule_set": [
       {
         "format": "binary",

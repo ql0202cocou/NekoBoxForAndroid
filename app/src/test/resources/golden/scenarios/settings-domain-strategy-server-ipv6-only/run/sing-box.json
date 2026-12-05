@@ -144,6 +144,7 @@
       "server": "dns-direct",
       "strategy": "ipv6_only"
     },
+    "final": "proxy",
     "rule_set": [
       {
         "format": "binary",

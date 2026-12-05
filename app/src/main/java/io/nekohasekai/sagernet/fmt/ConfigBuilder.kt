@@ -531,6 +531,9 @@ private class ConfigBuild(
         // 初始化路由对象
         route = RouteOptions().apply {
             auto_detect_interface = true
+            // 默认出口显式指向 proxy，不依赖出站顺序（sing-box 未指定时取首个普通出站，端点不在其中）。
+            // 节点与全局自定义 JSON 在之后合并，自带 route.final 时以它为准
+            final_ = TAG_PROXY
             rules = mutableListOf()
             rule_set = mutableListOf()
             // 给所有没有显式解析器的拨号方（跨分组的链成员、endpoint、自定义 JSON 出站）兜底，
@@ -711,8 +714,6 @@ private class ConfigBuild(
         // sing-box 1.13 起 wireguard 是端点，它的 tag 照样能当出站引用
         if (currentOutbound is SingBoxOptions.Endpoint) {
             endpoints.add(currentOutbound)
-            // 端点不在 outbounds 中。没指定默认出口时核心会选首个普通出站。
-            if (tagOut == TAG_PROXY) route.final_ = TAG_PROXY
         } else {
             outbounds.add(currentOutbound)
         }
