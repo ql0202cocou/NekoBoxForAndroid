@@ -85,6 +85,13 @@ fun parseHysteria2(url: String): HysteriaBean {
         link.queryParameter("obfs-password")?.also {
             obfuscation = it
         }
+        // 官方链接的整证书 SHA-256 固定，规整方式同 apernet/hysteria app/cmd/client.go normalizeCertHash
+        // （转小写，去掉 : 与 -）；自家的 certfp 已读到时以它为准
+        if (certificateFingerprint.isNullOrBlank()) {
+            link.queryParameter("pinSHA256")?.takeIf { it.isNotBlank() }?.also {
+                certificateFingerprint = it.lowercase().replace(":", "").replace("-", "")
+            }
+        }
     }
 }
 
