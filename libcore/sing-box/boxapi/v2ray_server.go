@@ -33,6 +33,10 @@ func (s *SbV2rayServer) StatsService() adapter.ConnectionTracker {
 // NekoRay style API
 
 func (s *SbV2rayServer) QueryStats(name string) int64 {
+	// 统计关闭时 ss 为 nil（见 StatsService），查询得 0，不解引用
+	if s.ss == nil {
+		return 0
+	}
 	value, err := s.ss.GetStats(context.TODO(), name, true)
 	if err == nil {
 		return value

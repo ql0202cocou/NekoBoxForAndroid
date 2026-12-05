@@ -500,7 +500,7 @@ type dnsPendingExchange struct {
 	transport adapter.DNSTransport
 	options   adapter.DNSQueryOptions
 	future    *dnsEvaluatedFuture
-	// neko: on query failure, continue matching the next DNS rule
+	// neko: 查询失败时接着匹配下一条 DNS 规则
 	fallback bool
 }
 
@@ -796,9 +796,8 @@ func (r *Router) resumeExchangeWithRules(ctx context.Context, rules []adapter.DN
 		if suspension != nil {
 			if suspension.pending != nil {
 				result := r.finishPendingExchange(ctx, message, state, suspension.pending)
-				// neko: on query failure, continue matching at the next DNS rule.
-				// Besides transport failures, a non-success rcode (NXDOMAIN & co.)
-				// counts too: a split-horizon server must not be the final word.
+				// neko: 查询失败时接着匹配下一条 DNS 规则。除传输错误外，非 success 的 rcode（NXDOMAIN 等）
+				// 也算失败：分区解析（split-horizon）的服务器不能一锤定音
 				if suspension.pending.fallback && ctx.Err() == nil &&
 					(result.err != nil || (result.response != nil && result.response.Rcode != mDNS.RcodeSuccess)) {
 					r.logger.DebugContext(ctx, "fallback to next DNS rule after failure")

@@ -1,9 +1,7 @@
 package dns
 
-// Regression tests for the neko DNS rule action `fallback` patch (see
-// NEKO.md): when a query routed by a rule with `fallback: true` fails — a
-// transport error or any non-success rcode — matching continues at the next
-// DNS rule instead of returning the failure.
+// neko 的 DNS 规则动作 `fallback` 补丁的回归测试（见 NEKO.md）：带 `fallback: true` 的规则路由的查询失败时
+//（传输错误或任何非 success 的 rcode），接着匹配下一条 DNS 规则，而不是返回失败
 
 import (
 	"context"

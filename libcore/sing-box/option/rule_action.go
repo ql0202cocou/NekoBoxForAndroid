@@ -226,7 +226,7 @@ func (r *RouteOptionsActionOptions) UnmarshalJSON(data []byte) error {
 type DNSRouteActionOptions struct {
 	Server      string `json:"server,omitempty" reference:"dns_server"`
 	Speculative bool   `json:"speculative,omitempty"`
-	// neko: on query failure, continue matching the next DNS rule
+	// neko: 查询失败时接着匹配下一条 DNS 规则
 	Fallback bool `json:"fallback,omitempty"`
 	AbstractDNSRouteActionOptions
 }
