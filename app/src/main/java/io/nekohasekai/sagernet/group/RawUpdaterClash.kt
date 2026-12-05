@@ -479,8 +479,11 @@ private fun parseClashV2Ray(proxy: Map<String, Any?>): StandardV2RayBean {
                 (opt.value as? String)?.lowercase()
 
             // 不走 packetEncodingType：未知值要显式归 0（覆盖上面 vless 默认的 xudp）。
-            // mihomo 把 packet 当作 packetaddr（NewVmess / NewVless 里的 case "packetaddr", "packet"）
-            "packet-encoding" -> if (bean is VMessBean) {
+            // mihomo 把 packet 当作 packetaddr（NewVmess / NewVless 里的 case "packetaddr", "packet"）。
+            // 写了键没写值（YAML null）与不写相同，保留默认：这三个键（packet-encoding、client-fingerprint、smux 的
+            // max-streams）都带 omitempty，mihomo 的结构解码器遇到 nil 什么都不设（common/structure/structure.go 的
+            // Decoder.decode，v1.19.32）
+            "packet-encoding" -> if (bean is VMessBean && opt.value != null) {
                 bean.packetEncoding = when ((opt.value as? String)) {
                     "packetaddr", "packet" -> 1
                     "xudp" -> 2
@@ -499,8 +502,7 @@ private fun parseClashV2Ray(proxy: Map<String, Any?>): StandardV2RayBean {
             "fingerprint" -> bean.certificateFingerprint =
                 parseCertificateFingerprint(opt.value)
 
-            "client-fingerprint" -> bean.utlsFingerprint =
-                opt.value as String
+            "client-fingerprint" -> if (opt.value != null) bean.utlsFingerprint = opt.value as String
 
             "reality-opts" -> (opt.value as? Map<String, Any?>)?.also {
                 for (realityOpt in it) {
@@ -525,7 +527,7 @@ private fun parseClashV2Ray(proxy: Map<String, Any?>): StandardV2RayBean {
                         "enabled" -> bean.enableMux =
                             smuxOpt.value.clashBoolean()
 
-                        "max-streams" -> bean.muxConcurrency =
+                        "max-streams" -> if (smuxOpt.value != null) bean.muxConcurrency =
                             smuxOpt.value.toString().toInt()
 
                         "padding" -> bean.muxPadding =
