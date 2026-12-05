@@ -93,18 +93,7 @@ object BackupIntegrity {
     /** [check] 通过后调用：把指向备份外节点的前置 / 落地改成空值（-1），就地修改 [groups]。返回改动处数。 */
     fun clearStaleGroupProxies(profiles: List<ProxyEntity>, groups: List<ProxyGroup>): Int {
         val profileIds = profiles.mapTo(HashSet()) { it.id }
-        var cleared = 0
-        for (group in groups) {
-            if (group.frontProxy > 0 && group.frontProxy !in profileIds) {
-                group.frontProxy = -1
-                cleared++
-            }
-            if (group.landingProxy > 0 && group.landingProxy !in profileIds) {
-                group.landingProxy = -1
-                cleared++
-            }
-        }
-        return cleared
+        return groups.sumOf { group -> group.dropMissingProxies { it in profileIds } }
     }
 }
 

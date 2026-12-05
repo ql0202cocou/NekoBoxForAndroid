@@ -186,3 +186,17 @@ data class ProxyGroup(
     }
 
 }
+
+// 前置 / 落地指向不存在的节点时改成空值（-1），与删节点时的 SQL 清理（resetDangling*）同一规则。返回改动处数
+internal fun ProxyGroup.dropMissingProxies(exists: (Long) -> Boolean): Int {
+    var cleared = 0
+    if (frontProxy > 0 && !exists(frontProxy)) {
+        frontProxy = -1
+        cleared++
+    }
+    if (landingProxy > 0 && !exists(landingProxy)) {
+        landingProxy = -1
+        cleared++
+    }
+    return cleared
+}

@@ -184,8 +184,7 @@ object GroupManager {
     // 编辑页打开期间，选中的前置 / 落地节点可能已被删除（订阅更新淘汰、别处删节点），删除时的清理
     // 管不到编辑页手里的旧值；写库前在同一事务里核对，原样写回会留下悬空引用，导出的备份因此恢复不了
     private fun dropMissingGroupProxies(group: ProxyGroup) {
-        if (group.frontProxy > 0 && !SagerDatabase.proxyDao.exists(group.frontProxy)) group.frontProxy = -1
-        if (group.landingProxy > 0 && !SagerDatabase.proxyDao.exists(group.landingProxy)) group.landingProxy = -1
+        group.dropMissingProxies(SagerDatabase.proxyDao::exists)
     }
 
     // 随分组一起删掉的节点可能仍是别的分组的前置 / 落地：构建展开链时（resolveChain，ChainPlan.kt）
