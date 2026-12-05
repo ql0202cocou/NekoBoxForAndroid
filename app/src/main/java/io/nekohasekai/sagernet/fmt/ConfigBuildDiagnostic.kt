@@ -30,6 +30,9 @@ sealed class ConfigBuildDiagnostic {
 
     // 按应用分流的规则只在 VPN 模式下生效
     data class RuleNeedsVpn(val ruleId: Long, val ruleName: String) : ConfigBuildDiagnostic()
+
+    // 经映射的 Hysteria 1 跳（不是链上最先拨号的）只经一个映射端口出去，端口跳跃不生效，只用第一个端口
+    data class PortHoppingOff(val profileId: Long, val profileName: String) : ConfigBuildDiagnostic()
 }
 
 // 同一插件可能在映射判断、成员预检和启动组装时被多次解析。
@@ -75,6 +78,10 @@ fun configBuildNotices(
             getString(R.string.route_need_vpn_rules, needVpn.joinToString(", ") { it.ruleName }), false
         )
     }
+    val hoppingOff = diagnostics.filterIsInstance<ConfigBuildDiagnostic.PortHoppingOff>()
+    if (hoppingOff.isNotEmpty()) notices += ConfigBuildNotice(
+        getString(R.string.hysteria_port_hopping_off, hoppingOff.joinToString(", ") { it.profileName }), true
+    )
     val conflicts = diagnostics.filterIsInstance<ConfigBuildDiagnostic.PluginConflict>()
     if (conflicts.isNotEmpty()) notices += ConfigBuildNotice(
         conflicts.joinToString("\n") { "Conflicting plugins for ${it.pluginId}: ${it.packages.joinToString()}" }, true

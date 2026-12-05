@@ -53,12 +53,12 @@ class ChainCommitTest {
             realityShortId = CoreTestNodes.SHORT_ID
         })
 
-    private fun hysteria(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
+    private fun hysteria(id: Long, groupId: Long = 1, ports: String = "8443") = ProxyEntity(id = id, groupId = groupId, userOrder = id)
         .putBean(HysteriaBean().apply {
             name = "hy1-$id"
             protocolVersion = 1
             serverAddress = "hy$id.example.com"
-            serverPorts = "8443"
+            serverPorts = ports
             initializeDefaultValues()
             protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO
         })
@@ -246,6 +246,24 @@ class ChainCommitTest {
                 .filter { it.string("tag") == TAG_PLUGIN_DNS }.map { it["listen_port"].asInt },
         )
         assertEquals(listOf("pluginExternalAuthority(hysteria-plugin)"), platform.pluginQueries)
+    }
+
+    // 经映射的 Hysteria 1 跳只转发到第一个端口：有端口跳跃时记一条诊断（同一节点只记一次）；
+    // 最先拨号、不经映射的跳保留端口跳跃，单端口的跳没有可丢的，都不记
+    @Test
+    fun `经映射的 Hysteria 1 跳端口跳跃不生效时记诊断`() {
+        fun hoppingOff(main: ProxyEntity, vararg profiles: ProxyEntity): List<ConfigBuildDiagnostic> {
+            val diagnostics = ArrayList<ConfigBuildDiagnostic>()
+            build(main, MemoryConfigDataSource(listOf(ProxyGroup(id = 1)), listOf(main, *profiles), emptyList()),
+                FakeConfigPlatform(), diagnostics)
+            return diagnostics.filterIsInstance<ConfigBuildDiagnostic.PortHoppingOff>()
+        }
+        assertEquals(
+            listOf(ConfigBuildDiagnostic.PortHoppingOff(5, "hy1-5")),
+            hoppingOff(chain(1, 3, 5), socks(3), hysteria(5, ports = "20000-20010")),
+        )
+        assertEquals(emptyList<ConfigBuildDiagnostic>(), hoppingOff(chain(1, 3, 5), socks(3), hysteria(5)))
+        assertEquals(emptyList<ConfigBuildDiagnostic>(), hoppingOff(chain(1, 5, 3), socks(3), hysteria(5, ports = "20000-20010")))
     }
 
     @Test

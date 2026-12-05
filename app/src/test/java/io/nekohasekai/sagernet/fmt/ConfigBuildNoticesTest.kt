@@ -15,6 +15,7 @@ class ConfigBuildNoticesTest {
     private fun getString(id: Int, arg: String) = when (id) {
         R.string.route_need_vpn -> "Routing rule $arg relies on the VPN to be in effect, so it is ignored."
         R.string.route_need_vpn_rules -> "These routing rules rely on the VPN to be in effect and were ignored: $arg"
+        R.string.hysteria_port_hopping_off -> "Port hopping is off for $arg"
         else -> error("unexpected string resource $id")
     }
 
@@ -23,6 +24,15 @@ class ConfigBuildNoticesTest {
 
     private val selfFailed = ProfileSkipped(1, "日本", "日本: bad uuid", true)
     private val memberFailed = ProfileSkipped(2, "中转链", "香港: plugin naive-plugin is not installed", false)
+
+    // 经映射的 Hysteria 1 跳端口跳跃不生效：一条长提示列出全部节点
+    @Test
+    fun `端口跳跃不生效合成一条`() {
+        assertEquals(
+            listOf(ConfigBuildNotice("Port hopping is off for hy-a, hy-b", true)),
+            notices(ConfigBuildDiagnostic.PortHoppingOff(5, "hy-a"), ConfigBuildDiagnostic.PortHoppingOff(6, "hy-b")),
+        )
+    }
 
     @Test
     fun `没有诊断时不提示`() {

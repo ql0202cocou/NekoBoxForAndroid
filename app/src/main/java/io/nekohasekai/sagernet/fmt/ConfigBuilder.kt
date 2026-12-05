@@ -6,6 +6,9 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
 import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
+import io.nekohasekai.sagernet.fmt.hysteria.parseHysteriaPorts
+import io.nekohasekai.sagernet.fmt.hysteria.singlePortOrNull
 import io.nekohasekai.sagernet.ktx.isIpAddress
 import io.nekohasekai.sagernet.ktx.splitHostPort
 import io.nekohasekai.sagernet.ktx.usableNameservers
@@ -747,6 +750,12 @@ private class ConfigBuild(
         chain: ChainState, index: Int, proxyEntity: ProxyEntity, bean: AbstractBean, mapped: MappedPort,
     ): String {
         val inboundTag = "${chain.chainTag}-mapping-${proxyEntity.id}"
+        // 映射入站只转发到一个端口：Hysteria 1 的端口跳跃在这一跳不生效，提示用户（同一节点在几条链里只记一次）
+        if (bean is HysteriaBean && parseHysteriaPorts(bean.serverPorts).singlePortOrNull() == null &&
+            diagnostics.none { it is ConfigBuildDiagnostic.PortHoppingOff && it.profileId == proxyEntity.id }
+        ) {
+            diagnostics += ConfigBuildDiagnostic.PortHoppingOff(proxyEntity.id, bean.displayName())
+        }
         inbounds.add(Inbound_DirectOptions().apply {
             type = "direct"
             listen = LOCALHOST
