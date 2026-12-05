@@ -293,6 +293,9 @@ data class ProxyEntity(
         @Query("SELECT * FROM proxy_entities WHERE id = :proxyId")
         fun getById(proxyId: Long): ProxyEntity?
 
+        @Query("SELECT EXISTS(SELECT 1 FROM proxy_entities WHERE id = :proxyId)")
+        fun exists(proxyId: Long): Boolean
+
         // 与 getEntities 相同，按 SQLITE_MAX_VARIABLES 个参数分批；结果顺序不保证，调用方按自己的 id 顺序重建。
         @Transaction
         fun getGroupRefs(proxyIds: List<Long>): List<ProxyGroupRef> =

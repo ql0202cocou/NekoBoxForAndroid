@@ -43,7 +43,7 @@ class BackupIntegrityTest {
     }
 
     @Test
-    fun `分组的前置与落地节点不在备份里就是断链，空值不算`() {
+    fun `前置与落地失效，只在可能是丢掉的记录时才算断链，空值不算`() {
         val profiles = listOf(node(1))
         val groups = listOf(
             group(1, front = 9, landing = 1),
@@ -52,8 +52,23 @@ class BackupIntegrityTest {
             group(3, front = -1, landing = 0),
             group(4, front = -5, landing = -1),
         )
-        val result = counts(BackupIntegrity.check(profiles, groups, null, emptySet()))
-        assertEquals(mapOf(Kind.GROUP_FRONT_PROXY to 1, Kind.GROUP_LANDING_PROXY to 1), result)
+        // 没丢过记录：旧版编辑页写回的已删节点，照常恢复
+        assertTrue(BackupIntegrity.check(profiles, groups, null, emptySet()).isEmpty())
+        // 有记录读不出 id：任何失效都可能是它
+        assertEquals(
+            mapOf(Kind.GROUP_FRONT_PROXY to 1, Kind.GROUP_LANDING_PROXY to 1),
+            counts(BackupIntegrity.check(profiles, groups, null, null)),
+        )
+        // 被跳过的记录 id 已知：只有指向它的才算
+        assertEquals(mapOf(Kind.GROUP_FRONT_PROXY to 1), counts(BackupIntegrity.check(profiles, groups, null, setOf(9L))))
+    }
+
+    @Test
+    fun `放行后失效的前置与落地改成空值，有效引用与空值不动`() {
+        val profiles = listOf(node(1), node(2))
+        val groups = listOf(group(1, front = 9, landing = 1), group(2, front = 2, landing = 8), group(3, front = -1, landing = 0))
+        assertEquals(2, BackupIntegrity.clearStaleGroupProxies(profiles, groups))
+        assertEquals(listOf(-1L to 1L, 2L to -1L, -1L to 0L), groups.map { it.frontProxy to it.landingProxy })
     }
 
     @Test

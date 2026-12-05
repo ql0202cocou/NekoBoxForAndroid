@@ -113,6 +113,15 @@ class BackupXhttpImportTest : UiTestBase() {
     }
 
     @Test
+    fun staleGroupProxiesAreClearedWhenNoRecordWasLost() {
+        // 旧版分组编辑页会写回已删节点的 id；没丢记录时照常恢复，失效的前置 / 落地改成空值
+        val decoded = decode(listOf(profile(1)), ProxyGroup(id = 1, frontProxy = 77, landingProxy = 1))
+        val group = decoded.groups!!.single()
+        assertEquals(-1L, group.frontProxy)
+        assertEquals(1L, group.landingProxy)
+    }
+
+    @Test
     fun skippedProfileOnlyBreaksReferencesToItsOwnIdWhenKnown() {
         val invalid = profile(2) { xhttpMode = "invalid-mode" }
         fun restore(target: Long, unknown: Boolean = false): BackupRestore.Decoded {

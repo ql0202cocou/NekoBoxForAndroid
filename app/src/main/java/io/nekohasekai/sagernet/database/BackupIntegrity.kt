@@ -11,12 +11,14 @@ package io.nekohasekai.sagernet.database
 //   - RuleEntity.outbound → 0 代理、-1 绕过、-2 阻断，其余（> 0）是节点 id
 // 设置里的当前节点 / 当前分组不在此列：它们不属于备份内部的引用，恢复后由 fixDanglingSelections 兜底。
 //
-// 两类引用的失效在正常数据里并不少见，不能一律当作损坏：
-//   - 分组 id、前置 / 落地：应用自己维护。删分组连带删节点，删节点（含订阅更新淘汰节点）时同事务清掉
-//     别处的前置 / 落地引用，正常的备份里不会有失效。
+// 引用的失效在正常数据里并不少见，不能一律当作损坏：
+//   - 分组 id：应用自己维护，删分组连带删节点，正常的备份里不会有失效。
+//   - 前置 / 落地：删节点（含订阅更新淘汰节点）时同事务清掉，但旧版分组编辑页会把编辑期间被删的节点
+//     原样写回，旧数据和已导出的备份里可能留有失效的 id；构建时只告警并忽略（ChainPlan 的 resolveChain）。
 //   - 链成员、规则出站：删节点不清理这两处（构建时按成员 / 目标跳过，见 ConfigBuild 的 planOrSkip），
 //     订阅更新换掉节点后留下失效的 id 是常态。
-// 后两类只拒绝因丢记录而可能产生的断链。能读出被跳过节点的 id 时，排除无关的旧引用。
+// 除分组 id 外只拒绝因丢记录而可能产生的断链；能读出被跳过节点的 id 时，排除无关的旧引用。
+// 放行的失效前置 / 落地由 clearStaleGroupProxies 改成空值再写库，与库里删节点时的清理一致。
 object BackupIntegrity {
 
     enum class Kind {
@@ -67,12 +69,12 @@ object BackupIntegrity {
         for (profile in profiles) {
             if (profile.groupId !in groupIds) miss(Kind.PROFILE_GROUP)
         }
-        for (group in groups) {
-            if (group.frontProxy > 0 && group.frontProxy !in profileIds) miss(Kind.GROUP_FRONT_PROXY)
-            if (group.landingProxy > 0 && group.landingProxy !in profileIds) miss(Kind.GROUP_LANDING_PROXY)
-        }
         if (skippedProfileIds == null || skippedProfileIds.isNotEmpty()) {
             fun possiblyLost(id: Long) = id > 0 && id !in profileIds && (skippedProfileIds == null || id in skippedProfileIds)
+            for (group in groups) {
+                if (possiblyLost(group.frontProxy)) miss(Kind.GROUP_FRONT_PROXY)
+                if (possiblyLost(group.landingProxy)) miss(Kind.GROUP_LANDING_PROXY)
+            }
             for (profile in profiles) {
                 if (profile.type != ProxyEntity.TYPE_CHAIN) continue
                 val members = profile.chainBean?.proxies ?: continue
@@ -86,6 +88,23 @@ object BackupIntegrity {
             }
         }
         return Kind.values().mapNotNull { kind -> counts[kind]?.let { Break(kind, it) } }
+    }
+
+    /** [check] 通过后调用：把指向备份外节点的前置 / 落地改成空值（-1），就地修改 [groups]。返回改动处数。 */
+    fun clearStaleGroupProxies(profiles: List<ProxyEntity>, groups: List<ProxyGroup>): Int {
+        val profileIds = profiles.mapTo(HashSet()) { it.id }
+        var cleared = 0
+        for (group in groups) {
+            if (group.frontProxy > 0 && group.frontProxy !in profileIds) {
+                group.frontProxy = -1
+                cleared++
+            }
+            if (group.landingProxy > 0 && group.landingProxy !in profileIds) {
+                group.landingProxy = -1
+                cleared++
+            }
+        }
+        return cleared
     }
 }
 

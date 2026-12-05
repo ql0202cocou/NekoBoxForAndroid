@@ -112,6 +112,7 @@ object GroupManager {
     suspend fun createGroup(group: ProxyGroup): ProxyGroup {
         SagerDatabase.instance.runInTransaction {
             group.userOrder = SagerDatabase.groupDao.nextOrder() ?: 1
+            dropMissingGroupProxies(group)
             group.id = SagerDatabase.groupDao.createGroup(group.applyDefaultValues())
         }
         iterator { groupAdd(group) }
@@ -145,6 +146,7 @@ object GroupManager {
                     expiryDate = currentSubscription?.expiryDate ?: expiryDate
                 }
             }
+            dropMissingGroupProxies(group)
             SagerDatabase.groupDao.updateGroup(group)
             updated = group
         }
@@ -177,6 +179,13 @@ object GroupManager {
         ProfileManager.clearSelectedProxyIfGone()
         resetSelectedGroupIfGone()
         for (groupId in groupIds) iterator { groupRemoved(groupId) }
+    }
+
+    // 编辑页打开期间，选中的前置 / 落地节点可能已被删除（订阅更新淘汰、别处删节点），删除时的清理
+    // 管不到编辑页手里的旧值；写库前在同一事务里核对，原样写回会留下悬空引用，导出的备份因此恢复不了
+    private fun dropMissingGroupProxies(group: ProxyGroup) {
+        if (group.frontProxy > 0 && !SagerDatabase.proxyDao.exists(group.frontProxy)) group.frontProxy = -1
+        if (group.landingProxy > 0 && !SagerDatabase.proxyDao.exists(group.landingProxy)) group.landingProxy = -1
     }
 
     // 随分组一起删掉的节点可能仍是别的分组的前置 / 落地：构建展开链时（resolveChain，ChainPlan.kt）

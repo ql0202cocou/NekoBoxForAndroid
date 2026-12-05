@@ -136,6 +136,7 @@ object BackupRestore {
         // 被跳过的损坏记录若被别处引用，恢复出来就是断链（节点成了孤儿、链缺成员等）：整体拒绝，不写库
         val breaks = BackupIntegrity.check(profiles, groups, rules, if (unknownProfileSkipped) null else skippedProfileIds)
         if (breaks.isNotEmpty()) throw BackupIntegrityException(breaks)
+        if (profiles != null && groups != null) BackupIntegrity.clearStaleGroupProxies(profiles, groups)
         // profiles 与 settings 都解出来之后才标注：全局「允许不安全」取哪一份要看这次会不会导入设置。
         // 启动时重放中断的恢复也走这里，结果相同
         profiles?.let { upgradeLegacyProfiles(it) { restoredGlobalAllowInsecure(settings) { DataStore.globalAllowInsecure } } }

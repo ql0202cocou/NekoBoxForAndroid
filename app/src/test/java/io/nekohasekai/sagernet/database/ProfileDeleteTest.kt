@@ -83,6 +83,35 @@ class ProfileDeleteTest : UiTestBase() {
         assertEquals(-1L, updated.landingProxy)
     }
 
+    // 分组编辑页拿着打开时的前置 / 落地 id，期间节点被删除，保存时不能原样写回
+    @Test
+    fun `保存分组时丢掉编辑期间被删的前置与落地节点`() = ui.bg {
+        val g = group()
+        val front = node(g)
+        val landing = node(g)
+        val kept = node(g)
+        val editing = GroupRepository.getGroup(g.id)!!.apply { frontProxy = front.id; landingProxy = landing.id }
+        ProfileRepository.deleteProfiles(listOf(front, landing))
+        GroupRepository.updateGroup(editing)
+        assertEquals(-1L, editing.frontProxy)
+        assertEquals(-1L, editing.landingProxy)
+        GroupRepository.getGroup(g.id)!!.let {
+            assertEquals(-1L, it.frontProxy)
+            assertEquals(-1L, it.landingProxy)
+        }
+        // 仍存在的节点照常保存；新建分组同样核对
+        GroupRepository.updateGroup(editing.apply { frontProxy = kept.id; landingProxy = front.id })
+        GroupRepository.getGroup(g.id)!!.let {
+            assertEquals(kept.id, it.frontProxy)
+            assertEquals(-1L, it.landingProxy)
+        }
+        val created = GroupRepository.createGroup(ProxyGroup(name = "New fixture", frontProxy = landing.id, landingProxy = kept.id))
+        GroupRepository.getGroup(created.id)!!.let {
+            assertEquals(-1L, it.frontProxy)
+            assertEquals(kept.id, it.landingProxy)
+        }
+    }
+
     // 后台删除旧节点时前台可能已改选：清除选择只在设置仍是读到的 id 时生效
     @Test
     fun `清除选择不覆盖读取之后的新选择`() = ui.bg {
