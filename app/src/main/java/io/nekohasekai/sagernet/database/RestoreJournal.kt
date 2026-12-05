@@ -34,6 +34,10 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
 
     private val pending get() = File(dir, "pending.json")
 
+    // 自动重放次数耗尽的标记，只是缓存：次数以日志里的 attempts 为准。有它时冷启动不再读取、
+    // 解析整份日志（最大约 32 MiB）才得出 PENDING。暂存新日志前先删它，标记就不会挂到新日志上
+    private val exhausted get() = File(dir, "pending.exhausted")
+
     // 旧版本放弃重放后把日志改名留在这里「供诊断」：含全部节点凭证的明文备份，
     // 没有任何代码再读它。下次暂存时清除旧版本留下的副本。
     private val legacyFailed get() = File(dir, "pending.failed.json")
@@ -56,6 +60,8 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
             val required = readPending()?.selectedSections() ?: sections
             if (!selected.containsAll(required)) throw IncompleteReplacementException()
         }
+        // 先删标记再写日志：中途被杀时最多让旧日志多读一次，不会让新日志被当成已耗尽
+        if (exhausted.exists() && !exhausted.delete()) throw IOException("Cannot reset restore journal state")
         write(payload)
         legacyFailed.delete()
         return wasPending
@@ -84,6 +90,16 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
 
     fun clear() {
         if (pending.exists() && !pending.delete()) throw IOException("Cannot clear restore journal")
+        // 没有日志时标记不起作用（completePending 先查日志），删不掉也无妨，下次暂存前会再删
+        exhausted.delete()
+    }
+
+    private fun markExhausted() {
+        try {
+            exhausted.createNewFile()
+        } catch (e: IOException) {
+            Logs.w("Cannot mark restore journal exhausted: ${e.javaClass.simpleName}")
+        }
     }
 
     // 与安装标记共用的跨进程文件锁：main 和 :bg 都会跑启动检查，
@@ -98,6 +114,7 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
         if (!isPending()) return Result.NONE
         return withLock {
             if (!isPending()) return@withLock Result.NONE
+            if (!retry && exhausted.exists()) return@withLock Result.PENDING
             val selected = readPending()?.let { payload -> payload.selectedSections()?.let { payload to it } }
                 ?: return@withLock if (retry) {
                     clear()
@@ -106,7 +123,11 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
             val (payload, sections) = selected
             // 先计一次尝试再应用：崩溃循环必须能终止。
             val previous = payload.optInt("attempts", 0)
-            if (previous >= MAX_ATTEMPTS && !retry) return@withLock Result.PENDING
+            // 第 MAX_ATTEMPTS 次尝试中途被杀时没来得及写标记，在这里补上
+            if (previous >= MAX_ATTEMPTS && !retry) {
+                markExhausted()
+                return@withLock Result.PENDING
+            }
             val attempts = previous.coerceIn(0, MAX_ATTEMPTS - 1) + 1
             try {
                 if (attempts != previous) {
@@ -122,6 +143,7 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
                 clear()
             } catch (e: Exception) {
                 Logs.w("Restore replay failed (attempt $attempts): ${e.javaClass.simpleName}")
+                if (attempts >= MAX_ATTEMPTS) markExhausted()
                 return@withLock Result.PENDING
             }
             Result.REPLAYED

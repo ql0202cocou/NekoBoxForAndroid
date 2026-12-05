@@ -69,6 +69,44 @@ class RestoreJournalReplayTest : UiTestBase() {
     }
 
     @Test
+    fun exhaustedMarkerSkipsReadingUntilRetryOrNewStage() {
+        val dir = temp.newFolder()
+        val journal = RestoreJournal(dir, File(temp.root, "restore.lock"))
+        val pending = File(dir, "pending.json")
+        val marker = File(dir, "pending.exhausted")
+        val rules = JSONObject().put("version", 1).put("rules", JSONArray())
+        journal.withLock { journal.stage(rules, false, true, false) }
+        repeat(RestoreJournal.MAX_ATTEMPTS) {
+            assertFalse(marker.exists())
+            assertEquals(Result.PENDING, journal.completePending { _, _, _, _ -> error("test") })
+        }
+        // 第 MAX_ATTEMPTS 次失败时写标记
+        assertTrue(marker.exists())
+        // 有标记时不读日志：换成次数为 0 的日志也不会自动重放
+        val fresh = pending.readText()
+        pending.writeText(JSONObject(fresh).put("attempts", 0).toString())
+        assertEquals(Result.PENDING, journal.completePending { _, _, _, _ -> fail("有标记时不该读日志") })
+        // 显式重试忽略标记，成功后连同标记一起清掉
+        assertEquals(Result.REPLAYED, journal.completePending(retry = true) { _, _, rule, _ -> assertTrue(rule) })
+        assertFalse(journal.isPending())
+        assertFalse(marker.exists())
+
+        // 暂存新日志会先删掉旧标记
+        marker.createNewFile()
+        journal.withLock { journal.stage(rules, false, true, false) }
+        assertFalse(marker.exists())
+        assertEquals(Result.REPLAYED, journal.completePending { _, _, rule, _ -> assertTrue(rule) })
+
+        // 第 MAX_ATTEMPTS 次尝试中途被杀、没写标记：下次启动读到次数已满时补上
+        journal.withLock { journal.stage(rules, false, true, false) }
+        pending.writeText(JSONObject(pending.readText()).put("attempts", RestoreJournal.MAX_ATTEMPTS).toString())
+        assertEquals(Result.PENDING, journal.completePending { _, _, _, _ -> fail("自动重试已达上限") })
+        assertTrue(marker.exists())
+        journal.withLock { journal.clear() }
+        assertFalse(marker.exists())
+    }
+
+    @Test
     fun repeatedSettingsFailureKeepsRecoveryAvailableToTheNextProcess() = ui.bg {
         val journal = RestoreJournal.default
         val settings = PublicDatabase.kvPairDao
