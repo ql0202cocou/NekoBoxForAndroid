@@ -160,7 +160,6 @@ func searchSocketTable(path string, network string, source netip.AddrPort, desti
 	}
 	minFields := max(netIndexOfLocal, netIndexOfRemote, netIndexOfUid, netIndexOfInode) + 1
 	var (
-		rank     int
 		bestRank int
 		bestUID  int32 = -1
 	)
@@ -175,6 +174,7 @@ func searchSocketTable(path string, network string, source netip.AddrPort, desti
 			continue
 		}
 		localAddress := fields[netIndexOfLocal]
+		var rank int
 		switch {
 		case strings.EqualFold(localAddress, local) && (remote == "" || strings.EqualFold(fields[netIndexOfRemote], remote)):
 			rank = 3

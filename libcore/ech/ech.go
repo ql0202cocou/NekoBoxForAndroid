@@ -24,17 +24,17 @@ type DNSExchanger interface {
 // instance must not be shared across connections.
 type ECHClientConfig struct {
 	*tls.Config
-	domain            string
-	localDnsTransport DNSExchanger
+	domain       string
+	dnsExchanger DNSExchanger
 }
 
-func NewECHClientConfig(domain string, tlsConfig *tls.Config, localDnsTransport DNSExchanger) *ECHClientConfig {
+func NewECHClientConfig(domain string, tlsConfig *tls.Config, dnsExchanger DNSExchanger) *ECHClientConfig {
 	config := tlsConfig.Clone()
 	config.ServerName = domain
 	return &ECHClientConfig{
-		Config:            config,
-		domain:            domain,
-		localDnsTransport: localDnsTransport,
+		Config:       config,
+		domain:       domain,
+		dnsExchanger: dnsExchanger,
 	}
 }
 
@@ -66,10 +66,10 @@ func (s *ECHClientConfig) fetchEchKeys(ctx context.Context) error {
 			},
 		},
 	}
-	if s.localDnsTransport == nil {
+	if s.dnsExchanger == nil {
 		return os.ErrInvalid
 	}
-	response, err := s.localDnsTransport.Exchange(ctx, message)
+	response, err := s.dnsExchanger.Exchange(ctx, message)
 	if err != nil {
 		return exceptions.Cause(err, "fetch ECH config list")
 	}

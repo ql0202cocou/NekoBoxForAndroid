@@ -58,7 +58,12 @@ func (e defaultNetworkExchanger) Exchange(ctx context.Context, message *mDNS.Msg
 	if err != nil {
 		return nil, err
 	}
-	response, err := e.query(ctx, 0, request)
+	return rawExchange(ctx, e.query, 0, request)
+}
+
+// rawExchange 在指定网络上发一条打包好的 DNS 查询并解出响应
+func rawExchange(ctx context.Context, query func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error), networkHandle int64, request []byte) (*mDNS.Msg, error) {
+	response, err := query(ctx, networkHandle, request)
 	if err != nil {
 		return nil, err
 	}
@@ -114,16 +119,7 @@ func (p *platformLocalDNSTransport) Exchange(ctx context.Context, message *mDNS.
 			return nil, err
 		}
 		if rawQueryFunc != nil {
-			msg, err := rawQueryFunc(ctx, p.iif.NetworkHandle(), messageBytes)
-			if err != nil {
-				return nil, err
-			}
-			responseMessage := new(mDNS.Msg)
-			err = responseMessage.Unpack(msg)
-			if err != nil {
-				return nil, err
-			}
-			return responseMessage, nil
+			return rawExchange(ctx, rawQueryFunc, p.iif.NetworkHandle(), messageBytes)
 		}
 		// libandroid.so symbols unavailable: the platform side runs the same
 		// raw query through android.net.DnsResolver
