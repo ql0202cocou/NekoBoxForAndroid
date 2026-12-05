@@ -30,20 +30,23 @@ fun InputStream.copyToLimited(
     }
 }
 
-// Android's JSONTokener recursively parses containers before parseJSON sees
-// them. Count nesting first, including its single-quote/comment extensions.
+// 字面量（未加引号的值或键）读到这些字符为止，与 Android JSONTokener.readLiteral 一致
+private const val JSON_LITERAL_DELIMITERS = "{}[]/\\:,=;# \t\u000C\r\n"
+
+// Android 的 JSONTokener 在 parseJSON 拿到结果之前就递归解析容器，所以先按它的分词规则数层数：
+// 引号只在值或键的开头起字符串，字面量中间的引号属于字面量；注释、单引号字符串、「=>」与开头的 BOM 同样处理。
 fun String.checkJsonNesting(maxDepth: Int = 64): String {
     var depth = 0
-    var quote: Char? = null
-    var index = 0
+    var index = if (startsWith('\uFEFF')) 1 else 0
     while (index < length) {
         val char = this[index++]
-        if (quote != null) {
-            if (char == '\\') index++ else if (char == quote) quote = null
-            continue
-        }
         when {
-            char == '"' || char == '\'' -> quote = char
+            char == '"' || char == '\'' -> {
+                while (index < length) {
+                    val next = this[index++]
+                    if (next == '\\') index++ else if (next == char) break
+                }
+            }
             char == '#' || (char == '/' && index < length && this[index] == '/') -> {
                 while (index < length && this[index] != '\n' && this[index] != '\r') index++
             }
@@ -59,6 +62,9 @@ fun String.checkJsonNesting(maxDepth: Int = 64): String {
                 depth--
                 require(depth >= 0) { "Unbalanced JSON container" }
             }
+            char == '=' -> if (index < length && this[index] == '>') index++
+            char in JSON_LITERAL_DELIMITERS -> Unit
+            else -> while (index < length && this[index] !in JSON_LITERAL_DELIMITERS) index++
         }
     }
     return this
