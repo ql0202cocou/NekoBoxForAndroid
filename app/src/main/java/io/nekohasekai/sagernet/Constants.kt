@@ -203,7 +203,6 @@ object Action {
     //（那条路径不重建配置，设置的改动不会生效），见 BaseService.reload
     const val EXTRA_FULL_RESTART = "moe.nb4a.FULL_RESTART"
 
-    // const val SWITCH_WAKE_LOCK = "io.nekohasekai.sagernet.SWITCH_WAKELOCK"
     const val RESET_UPSTREAM_CONNECTIONS = "moe.nb4a.RESET_UPSTREAM_CONNECTIONS"
 
     // carries EXTRA_PROFILE_IDS; see TrafficLooper.clearStats
