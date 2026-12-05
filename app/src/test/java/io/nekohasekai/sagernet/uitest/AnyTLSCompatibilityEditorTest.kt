@@ -9,6 +9,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.kryo.KryoSamples
 import io.nekohasekai.sagernet.fmt.TypeMap
 import io.nekohasekai.sagernet.fmt.parseUniversal
+import io.nekohasekai.sagernet.fmt.standardLink
 import io.nekohasekai.sagernet.fmt.toUniversalLink
 import moe.matsuri.nb4a.proxy.anytls.toUri
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
@@ -66,7 +67,7 @@ class AnyTLSCompatibilityEditorTest : UiTestBase() {
         assertEquals("""{"min_idle_session":2}""", bean.customOutboundJson)
         assertEquals(AnyTLSBean.POLICY_PUBLISHED, bean.certificatePolicySource)
         bean.certificatePolicySource = AnyTLSBean.POLICY_LOCAL
-        val link = bean.toUri()
+        val link = standardLink(bean)
         assertEquals(link, bean.toUniversalLink())
         val type = link.removePrefix("sn://").substringBefore('?')
         assertNull(TypeMap[type])
@@ -84,7 +85,7 @@ class AnyTLSCompatibilityEditorTest : UiTestBase() {
             customOutboundJson = """{"network":"tcp"}"""
             localSocksOutboundJson = true
         }
-        val localHop = parseUniversal(scoped.toUri()) { false } as AnyTLSBean
+        val localHop = parseUniversal(standardLink(scoped)) { false } as AnyTLSBean
         assertTrue(localHop.localSocksOutboundJson)
         assertEquals(scoped.customOutboundJson, localHop.customOutboundJson)
     }

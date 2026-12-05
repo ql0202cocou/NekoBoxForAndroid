@@ -439,8 +439,13 @@ fun universalShareLink(bean: AbstractBean): String {
 // (was ProxyEntity.toStdLink)
 fun standardLink(bean: AbstractBean): String {
     bean.requireShareable()
-    // AnyTLS 自己按证书策略选分享格式
-    if (bean !is AnyTLSBean && !hasStandardLink(bean)) return bean.toUniversalLink()
+    // AnyTLS 证书策略未定（旧数据没迁移）时任何格式都会被按某种策略解释，专属链接直接报错；
+    // 通用链接菜单照旧导出原值，导入时按旧规则迁移
+    if (bean is AnyTLSBean) {
+        require(bean.certificatePolicy == AnyTLSBean.CERTIFICATE_POLICY_PIN ||
+            bean.certificatePolicy == AnyTLSBean.CERTIFICATE_POLICY_TRUST) { "unresolved AnyTLS certificate policy" }
+    }
+    if (!hasStandardLink(bean)) return bean.toUniversalLink()
     return when (bean) {
         is SOCKSBean -> bean.toUri()
         is HttpBean -> bean.toUri()
