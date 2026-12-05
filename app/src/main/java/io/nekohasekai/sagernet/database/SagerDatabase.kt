@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.database
 
+import android.database.sqlite.SQLiteException
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
@@ -213,18 +214,25 @@ abstract class SagerDatabase : RoomDatabase() {
 
 // 旧版并发创建或旧备份可能有相同的排序号。按 DAO 的 userOrder、id 顺序消除并列，
 // 否则拖动两个同号项后写回原排序号，重载时会恢复为拖动前的顺序。
+// 重编号写库失败（存储已满、库只读等）时事务回滚，返回第一次读到的行：顺序已按 userOrder、id 稳定，
+// 只是并列仍在，下次读取再修。读取本身不能因为这次修复失败
 internal fun <T> readWithDistinctOrders(
     read: () -> List<T>, order: (T) -> Long, update: (T, Long) -> Unit,
 ): List<T> {
     fun hasTies(rows: List<T>) = (1 until rows.size).any { order(rows[it - 1]) == order(rows[it]) }
     val rows = read()
     if (!hasTies(rows)) return rows
-    return SagerDatabase.instance.runInTransaction(Callable {
-        val current = read()
-        if (hasTies(current)) current.forEachIndexed { index, row ->
-            val newOrder = index + 1L
-            if (order(row) != newOrder) update(row, newOrder)
-        }
-        current
-    })
+    return try {
+        SagerDatabase.instance.runInTransaction(Callable {
+            val current = read()
+            if (hasTies(current)) current.forEachIndexed { index, row ->
+                val newOrder = index + 1L
+                if (order(row) != newOrder) update(row, newOrder)
+            }
+            current
+        })
+    } catch (e: SQLiteException) {
+        Logs.w(e)
+        rows
+    }
 }

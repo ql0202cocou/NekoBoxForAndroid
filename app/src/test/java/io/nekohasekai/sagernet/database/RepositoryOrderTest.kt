@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.database
 
+import android.database.sqlite.SQLiteFullException
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.uitest.UiTestBase
 import kotlinx.coroutines.CompletableDeferred
@@ -72,5 +73,23 @@ class RepositoryOrderTest : UiTestBase() {
         profiles.last().userOrder = 1
         ProfileRepository.updateUserOrders(listOf(profiles.first(), profiles.last()))
         assertEquals(tied.map { it.id }.reversed(), ProfileRepository.getProfilesByGroup(group.id).map { it.id })
+    }
+
+    @Test
+    fun failedRenumberingStillReturnsTheTiedRows() = ui.bg {
+        val group = GroupRepository.createGroup(ProxyGroup(name = "full"))
+        val bean = { name: String -> SOCKSBean().apply { serverAddress = "127.0.0.1"; serverPort = 1080; this.name = name } }
+        val tied = (0..2).map { ProfileRepository.createProfile(group.id, bean("p$it")) }
+        tied.forEach { SagerDatabase.proxyDao.updateOrder(it.id, 7) }
+
+        // 第一行写成功、第二行写失败：整段回滚，读取照常返回按 userOrder、id 排好的行
+        val profiles = readWithDistinctOrders({ SagerDatabase.proxyDao.getByGroup(group.id) }, ProxyEntity::userOrder) { profile, order ->
+            if (order == 2L) throw SQLiteFullException("database or disk is full")
+            SagerDatabase.proxyDao.updateOrder(profile.id, order)
+            profile.userOrder = order
+        }
+        assertEquals(tied.map { it.id }, profiles.map { it.id })
+        assertEquals(listOf(7L, 7L, 7L), profiles.map { it.userOrder })
+        assertEquals(listOf(7L, 7L, 7L), SagerDatabase.proxyDao.getByGroup(group.id).map { it.userOrder })
     }
 }
