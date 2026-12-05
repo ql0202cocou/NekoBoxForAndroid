@@ -271,8 +271,16 @@ object ProfileManager {
 
     // postUpdate: post to listeners, don't change the DB
 
+    // 只发通知，重读失败不该让调用方崩溃：库打不开时 getProfile 抛 IOException（guardedRead 契约），
+    // 记日志后放弃这次通知，与「这一行已不在」同样处理
     suspend fun postUpdate(profileId: Long) {
-        postUpdate(getProfile(profileId) ?: return)
+        val profile = try {
+            getProfile(profileId)
+        } catch (e: IOException) {
+            Logs.w(e)
+            null
+        }
+        postUpdate(profile ?: return)
     }
 
     suspend fun postUpdate(profile: ProxyEntity) {

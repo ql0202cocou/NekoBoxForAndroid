@@ -43,7 +43,6 @@ import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeLi
 import io.nekohasekai.sagernet.databinding.LayoutMainBinding
 import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
-import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.motionDuration
 import io.nekohasekai.sagernet.ktx.motionEasingStandard
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
@@ -54,7 +53,6 @@ import io.nekohasekai.sagernet.widget.systemBarMargins
 import io.nekohasekai.sagernet.bg.ServiceRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 class MainActivity : ThemedActivity(),
     MainContentHostOwner,
@@ -471,13 +469,8 @@ class MainActivity : ThemedActivity(),
     override fun cbSelectorUpdate(previousId: Long, id: Long) {
         // 后台已保存选择；晚到的通知只刷新行，不能覆盖恢复或下一次选择。
         runOnDefaultDispatcher {
-            // 库打不开时重读节点抛 IOException（guardedRead 契约）：放弃这次刷新，不让界面进程崩溃
-            try {
-                if (previousId != id) ProfileRepository.postUpdate(previousId)
-                ProfileRepository.postUpdate(id)
-            } catch (e: IOException) {
-                Logs.w(e)
-            }
+            if (previousId != id) ProfileRepository.postUpdate(previousId)
+            ProfileRepository.postUpdate(id)
         }
     }
 

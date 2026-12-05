@@ -17,7 +17,7 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
 // deleteProfiles）整批在一个 Room 事务里；监听器通知一律在事务提交之后。
 //
 // 通知（写操作是否通知监听器）：
-// - 通知：createProfile(s) 逐个 onAdd，updateProfile、moveProfile 与 postUpdate 发 onUpdated，
+// - 通知：createProfile(s) 逐个 onAdd，updateProfile、moveProfile 与 postUpdate 发 onUpdated（postUpdate(id) 读不到这一行或库打不开时不发），
 //   deleteProfile(s) 逐个 onRemoved。
 // - 不通知：updateUserOrders、updateTestResults、clearGroupTraffic、clearTestResults 只写列，由调用方
 //   自己整组刷新（例如 GroupManager.postReload）。
