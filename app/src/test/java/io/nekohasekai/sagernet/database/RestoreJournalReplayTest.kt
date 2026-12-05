@@ -106,6 +106,25 @@ class RestoreJournalReplayTest : UiTestBase() {
         assertFalse(marker.exists())
     }
 
+    // 两次提交都成功、只是删不掉日志：不记成失败的重放，次数用满时也不标记耗尽
+    @Test
+    fun committedReplayWhoseJournalCannotBeClearedIsNotAFailure() {
+        val dir = temp.newFolder()
+        val journal = RestoreJournal(dir, File(temp.root, "restore.lock"))
+        val pending = File(dir, "pending.json")
+        val marker = File(dir, "pending.exhausted")
+        val rules = JSONObject().put("version", 1).put("rules", JSONArray())
+        journal.withLock { journal.stage(rules, false, true, false) }
+        pending.writeText(JSONObject(pending.readText()).put("attempts", RestoreJournal.MAX_ATTEMPTS - 1).toString())
+        // 提交期间把日志换成非空目录，clear() 删不掉它
+        assertEquals(Result.PENDING, journal.completePending { _, _, _, _ ->
+            assertTrue(pending.delete())
+            assertTrue(File(pending, "keep").mkdirs())
+        })
+        assertTrue(journal.isPending())
+        assertFalse(marker.exists())
+    }
+
     @Test
     fun repeatedSettingsFailureKeepsRecoveryAvailableToTheNextProcess() = ui.bg {
         val journal = RestoreJournal.default

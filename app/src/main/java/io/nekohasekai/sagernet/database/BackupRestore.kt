@@ -133,6 +133,8 @@ object BackupRestore {
             }
         } else null
         require(profiles != null || rules != null || settings != null) { "No backup sections selected" }
+        // 设置表以键为主键、按普通插入写：重复键要到第二次提交才失败（节点库已提交、要补偿），在写库前拒绝
+        require(settings == null || settings.distinctBy { it.key }.size == settings.size) { "settings contains duplicate keys" }
         // 被跳过的损坏记录若被别处引用，恢复出来就是断链（节点成了孤儿、链缺成员等）：整体拒绝，不写库
         val breaks = BackupIntegrity.check(profiles, groups, rules, if (unknownProfileSkipped) null else skippedProfileIds)
         if (breaks.isNotEmpty()) throw BackupIntegrityException(breaks)
@@ -206,16 +208,23 @@ object BackupRestore {
         val rules = decoded.rules
         val settings = decoded.settings
 
-        val oldProfiles = profiles?.let { SagerDatabase.proxyDao.getAll() }
-        val oldGroups = groups?.let { SagerDatabase.groupDao.allGroups() }
-        val oldRules = rules?.let { SagerDatabase.rulesDao.allRules() }
+        // 补偿用的旧数据：在第一次提交的同一事务里、替换之前读，之间不会插进别的提交
+        var oldProfiles: List<ProxyEntity>? = null
+        var oldGroups: List<ProxyGroup>? = null
+        var oldRules: List<RuleEntity>? = null
 
         fun replaceSagerData(
             newProfiles: List<ProxyEntity>?,
             newGroups: List<ProxyGroup>?,
             newRules: List<RuleEntity>?,
+            saveOld: Boolean = false,
         ) {
             SagerDatabase.instance.runInTransaction {
+                if (saveOld) {
+                    oldProfiles = newProfiles?.let { SagerDatabase.proxyDao.getAll() }
+                    oldGroups = newGroups?.let { SagerDatabase.groupDao.allGroups() }
+                    oldRules = newRules?.let { SagerDatabase.rulesDao.allRules() }
+                }
                 if (newProfiles != null && newGroups != null) {
                     // 整表替换会按备份原 id 插回，世代号 +1 让跨过这次替换的订阅更新在提交时整次放弃
                     // （DataGeneration）。恢复（界面导入）、启动重放（RestoreJournal.completePending）、第二次提交
@@ -237,7 +246,7 @@ object BackupRestore {
         var sagerCommitted = false
         try {
             if (profiles != null || rules != null) {
-                replaceSagerData(profiles, groups, rules)
+                replaceSagerData(profiles, groups, rules, saveOld = true)
                 sagerCommitted = true
                 if (crashBetweenCommits) Process.killProcess(Process.myPid())
             }

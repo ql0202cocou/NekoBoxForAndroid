@@ -140,10 +140,17 @@ class RestoreJournal(private val dir: File, private val lockFile: File) {
                     "rules" in sections,
                     "settings" in sections,
                 )
-                clear()
             } catch (e: Exception) {
                 Logs.w("Restore replay failed (attempt $attempts): ${e.javaClass.simpleName}")
                 if (attempts >= MAX_ATTEMPTS) markExhausted()
+                return@withLock Result.PENDING
+            }
+            try {
+                clear()
+            } catch (e: IOException) {
+                // 两次提交都已成功，只是删不掉日志：数据一致，不算失败的重放，也不标记耗尽；
+                // 日志还在就仍挡住启动，下次重放（可重复执行）后再删
+                Logs.w("Restore replay committed, journal not cleared: ${e.javaClass.simpleName}")
                 return@withLock Result.PENDING
             }
             Result.REPLAYED

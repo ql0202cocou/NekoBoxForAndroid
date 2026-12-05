@@ -6,6 +6,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.preference.PublicDatabase
+import io.nekohasekai.sagernet.database.preference.KeyValuePair
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.MainActivity
@@ -84,6 +86,18 @@ class BackupPartialRestoreTest : UiTestBase() {
         assertThrows(IllegalArgumentException::class.java) { BackupRestore.decode(backup, true, false, true) }
         assertThrows(IllegalArgumentException::class.java) { BackupFragment().doBackup(false, false, false) }
         assertEquals(emptyList<RuleEntity>(), BackupRestore.decode(backup, false, true, false).rules)
+    }
+
+    // 设置表以键为主键：重复键在解码时拒绝，不等到节点库已提交后的第二次提交才失败
+    @Test
+    fun duplicateSettingKeysAreRejectedBeforeAnyWrite() = ui.bg {
+        PublicDatabase.kvPairDao.put(KeyValuePair("restore_dup").put("v"))
+        val backup = JSONObject(BackupFragment().doBackup(false, false, true))
+        val settings = backup.getJSONArray("settings")
+        assertTrue(settings.length() > 0)
+        settings.put(settings.get(0))
+        assertThrows(IllegalArgumentException::class.java) { BackupRestore.decode(backup, false, false, true) }
+        Unit
     }
 
     @Test
