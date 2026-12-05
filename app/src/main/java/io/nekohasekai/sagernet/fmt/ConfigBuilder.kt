@@ -1171,8 +1171,10 @@ private class ConfigBuild(
                 action = "hijack-dns"
             })
             // 旧的入站字段在 sing-box 1.13 已移除：
-            // sniff / domain_strategy 迁移成置顶的规则动作
-            if (settings.resolveDestination) route.rules.add(0, Rule_DefaultOptions().apply {
+            // sniff / domain_strategy 迁移成置顶的规则动作。
+            // 「解析目标地址」同样排在映射入站的规则之后：映射入站的目的地是外核跳的服务器，要与内部核心跳一样按
+            // 服务器地址策略（及分组 DNS）解析，不能先按 IPv6 模式查一次——resolve 失败会直接拒绝连接
+            if (settings.resolveDestination) route.rules.add(mappingRules, Rule_DefaultOptions().apply {
                 action = "resolve"
                 // 越界的 IPv6 模式按默认的 prefer_ipv4
                 _hack_config_map["strategy"] = ipv6Strategy ?: "prefer_ipv4"

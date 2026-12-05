@@ -55,6 +55,11 @@
   只有 `selector-rule-targets/run/sing-box.json` 里这条规则的 `outbound` 由 `proxy` 改为 `golden-selr-vmess`，按此改写、
   其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致
   （sing-box 1.14.7-neko-2、Xray v26.11.9）。
+- 「解析目标地址」排在映射入站之后（2026-12-05）：全局 `resolve`（策略取 IPv6 模式）以前紧跟 sniff、排在映射入站规则
+  之前，外核跳的服务器地址先按 IPv6 模式解析，与内部核心跳的服务器地址策略不一致，查询失败还会直接拒绝连接。改为插在
+  开头的映射入站规则之后、两条 DNS 劫持之前，sniff 仍在最前。只有 `settings-resolve-destination`、`-ipv6-prefer`、
+  `-ipv6-out-of-range` 三个场景的运行产物与导出第 0 段共 6 份里这条规则后移一位，按此改写、其余字节不变。在全新临时
+  Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-3、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

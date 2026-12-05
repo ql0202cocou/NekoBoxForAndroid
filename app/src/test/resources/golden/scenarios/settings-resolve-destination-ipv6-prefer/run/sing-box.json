@@ -158,14 +158,14 @@
         "action": "sniff"
       },
       {
-        "action": "resolve",
-        "strategy": "prefer_ipv6"
-      },
-      {
         "inbound": [
           "c-2-mapping-2"
         ],
         "outbound": "direct"
+      },
+      {
+        "action": "resolve",
+        "strategy": "prefer_ipv6"
       },
       {
         "action": "hijack-dns",

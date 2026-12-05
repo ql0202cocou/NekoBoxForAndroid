@@ -155,14 +155,14 @@
         "action": "sniff"
       },
       {
-        "action": "resolve",
-        "strategy": "prefer_ipv4"
-      },
-      {
         "inbound": [
           "c-2-mapping-2"
         ],
         "outbound": "direct"
+      },
+      {
+        "action": "resolve",
+        "strategy": "prefer_ipv4"
       },
       {
         "action": "hijack-dns",

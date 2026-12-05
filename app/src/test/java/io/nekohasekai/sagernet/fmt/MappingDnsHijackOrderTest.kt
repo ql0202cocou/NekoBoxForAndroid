@@ -16,7 +16,8 @@ import org.junit.rules.TemporaryFolder
 import java.util.Random
 
 // 映射入站把目的地改写成外核跳的服务器再路由（sing-box direct 入站的 override），内置的 port 53 / protocol dns 劫持
-// 排在它们前面时，服务端口为 53 的外核跳整条连接被当成 DNS 截走。映射入站的规则必须先于这两条，用户规则仍在其后
+// 排在它们前面时，服务端口为 53 的外核跳整条连接被当成 DNS 截走。映射入站的规则必须先于这两条，用户规则仍在其后。
+// 「解析目标地址」的全局 resolve 同理排在映射入站规则之后：否则外核跳的服务器地址先按 IPv6 模式解析，查询失败即拒绝连接
 class MappingDnsHijackOrderTest {
 
     @get:Rule
@@ -53,11 +54,14 @@ class MappingDnsHijackOrderTest {
             initializeDefaultValues()
         })
 
-    private fun rules(main: ProxyEntity, profiles: List<ProxyEntity>, rules: List<RuleEntity>): List<JsonObject> {
+    private fun rules(
+        main: ProxyEntity, profiles: List<ProxyEntity>, rules: List<RuleEntity>, resolveDestination: Boolean = false,
+    ): List<JsonObject> {
         val source = MemoryConfigDataSource(listOf(ProxyGroup(id = 1)), profiles, rules)
         val record = ProfileRecord.of(main)
         val snapshot = ConfigSnapshot.collect(source, record, ConfigBuildMode.RUN)
-        val input = ConfigInput(ConfigBuildMode.RUN, record, testConfigSettings(), snapshot, emptyMap(),
+        val settings = testConfigSettings().copy(resolveDestination = resolveDestination)
+        val input = ConfigInput(ConfigBuildMode.RUN, record, settings, snapshot, emptyMap(),
             FakeConfigPlatform(tempDir = tmp.newFolder()))
         val random = Random(1)
         val result = buildConfig(input, ArrayList()) { LocalSocksAuth.generate(random) }
@@ -92,5 +96,23 @@ class MappingDnsHijackOrderTest {
         assertTrue("用户规则仍在 DNS 劫持之后：$list", user > dns)
         // sniff 仍是第一条，作用于所有入站
         assertEquals("sniff", list.first().get("action")?.asString)
+    }
+
+    @Test
+    fun `解析目标地址：全局 resolve 排在映射入站规则之后、DNS 劫持之前，sniff 仍在最前`() {
+        val profiles = listOf(trojanGo(1, 443), vless(2, 443), chain(9, 1, 2))
+        val userRule = RuleEntity(id = 1, name = "rule-1", userOrder = 1, enabled = true, domains = "r.example.com", outbound = -1)
+        val list = rules(profiles[2], profiles, listOf(userRule), resolveDestination = true)
+
+        val mapping = list.mappingIndices()
+        assertTrue("两跳各有映射入站的规则：$list", mapping.size >= 2)
+        val resolve = list.indexOfFirst { it.get("action")?.asString == "resolve" && !it.has("inbound") }
+        assertTrue("缺少全局 resolve：$list", resolve >= 0)
+        assertEquals("全局 resolve 紧接在映射入站规则之后：$list", mapping.max() + 1, resolve)
+        assertEquals("sniff", list.first().get("action")?.asString)
+        val port53 = list.indexOfHijack("port", "[53]")
+        assertTrue("全局 resolve 仍在 DNS 劫持之前：$list", resolve < port53)
+        val user = list.indexOfFirst { it.toString().contains("r.example.com") }
+        assertTrue("用户规则在全局 resolve 之后：$list", user > resolve)
     }
 }

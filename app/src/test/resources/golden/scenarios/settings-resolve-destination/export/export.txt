@@ -160,14 +160,14 @@
         "action": "sniff"
       },
       {
-        "action": "resolve",
-        "strategy": "ipv4_only"
-      },
-      {
         "inbound": [
           "c-2-mapping-2"
         ],
         "outbound": "direct"
+      },
+      {
+        "action": "resolve",
+        "strategy": "ipv4_only"
       },
       {
         "action": "hijack-dns",
