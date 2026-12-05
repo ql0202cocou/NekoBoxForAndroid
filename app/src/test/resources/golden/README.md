@@ -38,6 +38,11 @@
   基线覆盖不到的自定义 JSON 行为随之改变，维护者确认保留：用 `"+outbounds"` 插到最前的出站不再顺带成为默认出口，
   要改默认出口须在自定义 JSON 里写 `route.final`；节点自定义 JSON 改掉出站 `tag` 后找不到 `proxy`，测速报错
   （这类配置运行本就不通）。
+- 映射入站先于内置 DNS 劫持（2026-12-05）：映射入站把目的地改写成外核跳的服务器再路由，`port 53` / `protocol dns`
+  两条 `hijack-dns` 排在映射入站规则之前时，服务端口为 53 的外核跳被当成 DNS 截走。改为两条劫持紧接在开头的映射入站
+  规则之后，sniff / resolve 仍在最前，用户规则仍在劫持之后。257 份产物（运行 146、导出第 0 段 111；测速不加内置规则，
+  不变）只有 `route.rules` 里这两条挪位，按此逐份改写、其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上
+  重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

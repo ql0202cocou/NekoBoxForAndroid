@@ -195,6 +195,12 @@
         "action": "sniff"
       },
       {
+        "inbound": [
+          "c-4-mapping-4"
+        ],
+        "outbound": "direct"
+      },
+      {
         "action": "hijack-dns",
         "port": [
           53
@@ -205,12 +211,6 @@
         "protocol": [
           "dns"
         ]
-      },
-      {
-        "inbound": [
-          "c-4-mapping-4"
-        ],
-        "outbound": "direct"
       },
       {
         "domain_suffix": [

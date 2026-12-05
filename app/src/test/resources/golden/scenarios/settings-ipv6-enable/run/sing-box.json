@@ -158,6 +158,12 @@
         "action": "sniff"
       },
       {
+        "inbound": [
+          "c-2-mapping-2"
+        ],
+        "outbound": "direct"
+      },
+      {
         "action": "hijack-dns",
         "port": [
           53
@@ -168,12 +174,6 @@
         "protocol": [
           "dns"
         ]
-      },
-      {
-        "inbound": [
-          "c-2-mapping-2"
-        ],
-        "outbound": "direct"
       },
       {
         "domain_suffix": [

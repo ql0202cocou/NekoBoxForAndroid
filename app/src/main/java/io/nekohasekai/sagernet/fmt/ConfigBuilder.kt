@@ -1153,12 +1153,18 @@ private class ConfigBuild(
         if (forTest) {
             dns.rules = mutableListOf()
         } else {
-            // 内置 DNS 规则
-            route.rules.add(0, Rule_DefaultOptions().apply {
+            // 内置 DNS 规则，排在映射入站的规则之后：映射入站把目的地改写成外核跳的服务器再路由
+            //（direct 入站的 override），服务端口为 53 时会被当成 DNS 截走。
+            // 那些规则由 buildOutbounds 先加，此时正好是列表开头、只按映射入站匹配的一段
+            val mappingRules = route.rules.takeWhile { rule ->
+                val inbound = (rule as? Rule_DefaultOptions)?.inbound
+                !inbound.isNullOrEmpty() && inbound.all { it in trafficMappingInbounds }
+            }.size
+            route.rules.add(mappingRules, Rule_DefaultOptions().apply {
                 protocol = listOf("dns")
                 action = "hijack-dns"
             })
-            route.rules.add(0, Rule_DefaultOptions().apply {
+            route.rules.add(mappingRules, Rule_DefaultOptions().apply {
                 port = listOf(53)
                 action = "hijack-dns"
             })

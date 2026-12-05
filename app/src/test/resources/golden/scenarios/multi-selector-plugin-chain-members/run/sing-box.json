@@ -196,18 +196,6 @@
         "action": "sniff"
       },
       {
-        "action": "hijack-dns",
-        "port": [
-          53
-        ]
-      },
-      {
-        "action": "hijack-dns",
-        "protocol": [
-          "dns"
-        ]
-      },
-      {
         "inbound": [
           "c-6-mapping-6"
         ],
@@ -230,6 +218,18 @@
           "c-9-mapping-4"
         ],
         "outbound": "direct"
+      },
+      {
+        "action": "hijack-dns",
+        "port": [
+          53
+        ]
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": [
+          "dns"
+        ]
       },
       {
         "action": "reject",
