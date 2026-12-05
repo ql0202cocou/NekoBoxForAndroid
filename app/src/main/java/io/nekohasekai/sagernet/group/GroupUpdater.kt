@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.AbstractBean
+import io.nekohasekai.sagernet.fmt.fillHostFromServerAddress
 import io.nekohasekai.sagernet.fmt.fillSniFromServerAddress
 import io.nekohasekai.sagernet.fmt.supportsAddressRewrite
 import io.nekohasekai.sagernet.ktx.*
@@ -87,6 +88,7 @@ abstract class GroupUpdater {
     protected fun rewriteAddress(bean: AbstractBean, addresses: List<InetAddress>) {
         val address = addresses.first().hostAddress
         fillSniFromServerAddress(bean)
+        fillHostFromServerAddress(bean)
         bean.serverAddress = address
     }
 

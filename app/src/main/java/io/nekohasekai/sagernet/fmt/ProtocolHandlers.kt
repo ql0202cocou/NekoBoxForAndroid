@@ -59,6 +59,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.isTLS
 import io.nekohasekai.sagernet.fmt.v2ray.isXhttp
 import io.nekohasekai.sagernet.fmt.v2ray.muxProtocolName
 import io.nekohasekai.sagernet.fmt.v2ray.requireXhttpParams
+import io.nekohasekai.sagernet.fmt.v2ray.v2rayTransportOrNull
 import io.nekohasekai.sagernet.fmt.v2ray.toUriVMessVLESSTrojan
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.fmt.wireguard.buildSingBoxEndpointWireGuardBean
@@ -495,6 +496,22 @@ fun fillSniFromServerAddress(bean: AbstractBean) {
         is AnyTLSBean -> if (bean.sni.isNullOrBlank()) bean.sni = bean.serverAddress
     }
 }
+
+// 强制解析把 serverAddress 改成 IP 之前调用：把空着的传输 Host 补成原来的域名。各核心在 Host 为空时都会退到服务器地址，
+// 改写后就成了 IP（sing-box v1.14.7 transport/v2raywebsocket/client.go 有 TLS 也取服务器地址并带端口，
+// v2rayhttpupgrade/client.go 没有 TLS 时取服务器地址；Xray v26.11.9 的 ws / httpupgrade / xhttp 没有 TLS 时取拨号地址；
+// trojan-go v0.10.6 的 websocket 取 remote_addr），前面有 CDN、按 Host 分流的反代或服务端设了 host 校验时请求会被拒。
+// 只补这几种传输：http（tcp 伪 HTTP 头 / h2）没写 Host 时两个核心都不取服务器地址，补了反而改变行为
+fun fillHostFromServerAddress(bean: AbstractBean) {
+    when (bean) {
+        is StandardV2RayBean -> if (v2rayTransportOrNull(bean.type) in HOST_FROM_SERVER_TRANSPORTS && bean.host.isNullOrBlank()) {
+            bean.host = bean.serverAddress
+        }
+        is TrojanGoBean -> if (bean.type == "ws" && bean.host.isNullOrBlank()) bean.host = bean.serverAddress
+    }
+}
+
+private val HOST_FROM_SERVER_TRANSPORTS = setOf("ws", "httpupgrade", "xhttp")
 
 // bean class -> TLS settings for buildSingBoxOutboundTLS, null when the
 // protocol (or this profile's security setting) has no TLS
