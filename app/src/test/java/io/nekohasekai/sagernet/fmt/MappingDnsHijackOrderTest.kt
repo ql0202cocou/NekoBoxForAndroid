@@ -47,6 +47,8 @@ class MappingDnsHijackOrderTest {
             realityShortId = CoreTestNodes.SHORT_ID
         })
 
+    private val userRule = RuleEntity(id = 1, name = "rule-1", userOrder = 1, enabled = true, domains = "r.example.com", outbound = -1)
+
     private fun chain(id: Long, vararg members: Long) = ProxyEntity(id = id, groupId = 1, userOrder = id)
         .putBean(ChainBean().apply {
             name = "chain-$id"
@@ -81,11 +83,10 @@ class MappingDnsHijackOrderTest {
     fun `端口 53 的外核跳：映射入站规则排在 DNS 劫持之前，用户规则在其后`() {
         // 链 9：最先拨号的 Trojan-Go（53 端口）→ 出口 Xray（53 端口）；两跳都经映射
         val profiles = listOf(trojanGo(1, 53), vless(2, 53), chain(9, 1, 2))
-        val userRule = RuleEntity(id = 1, name = "rule-1", userOrder = 1, enabled = true, domains = "r.example.com", outbound = -1)
         val list = rules(profiles[2], profiles, listOf(userRule))
 
         val mapping = list.mappingIndices()
-        assertEquals("两跳各有映射入站的规则：$list", true, mapping.size >= 2)
+        assertTrue("两跳各有映射入站的规则：$list", mapping.size >= 2)
         val port53 = list.indexOfHijack("port", "[53]")
         val dns = list.indexOfHijack("protocol", "[\"dns\"]")
         assertTrue("缺少内置 DNS 劫持：$list", port53 >= 0 && dns >= 0)
@@ -101,7 +102,6 @@ class MappingDnsHijackOrderTest {
     @Test
     fun `解析目标地址：全局 resolve 排在映射入站规则之后、DNS 劫持之前，sniff 仍在最前`() {
         val profiles = listOf(trojanGo(1, 443), vless(2, 443), chain(9, 1, 2))
-        val userRule = RuleEntity(id = 1, name = "rule-1", userOrder = 1, enabled = true, domains = "r.example.com", outbound = -1)
         val list = rules(profiles[2], profiles, listOf(userRule), resolveDestination = true)
 
         val mapping = list.mappingIndices()

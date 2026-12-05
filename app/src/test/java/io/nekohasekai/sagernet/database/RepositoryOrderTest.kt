@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RepositoryOrderTest : UiTestBase() {
+    private fun socks(name: String) = SOCKSBean().apply { serverAddress = "127.0.0.1"; serverPort = 1080; this.name = name }
+
     @Test
     fun concurrentCreatesAllocateDistinctGroupAndRuleOrders() = ui.bg {
         suspend fun createTogether(create: suspend (Int) -> Long) = coroutineScope {
@@ -53,9 +55,8 @@ class RepositoryOrderTest : UiTestBase() {
     fun historicalProfileTiesAreRenumberedWithinTheGroupOnly() = ui.bg {
         val group = GroupRepository.createGroup(ProxyGroup(name = "tied"))
         val other = GroupRepository.createGroup(ProxyGroup(name = "other"))
-        val bean = { name: String -> SOCKSBean().apply { serverAddress = "127.0.0.1"; serverPort = 1080; this.name = name } }
-        val tied = (0..2).map { ProfileRepository.createProfile(group.id, bean("p$it")) }
-        val untouched = (0..1).map { ProfileRepository.createProfile(other.id, bean("o$it")) }
+        val tied = (0..2).map { ProfileRepository.createProfile(group.id, socks("p$it")) }
+        val untouched = (0..1).map { ProfileRepository.createProfile(other.id, socks("o$it")) }
         tied.forEach { SagerDatabase.proxyDao.updateOrder(it.id, 7) }
         untouched.forEach { SagerDatabase.proxyDao.updateOrder(it.id, 5) }
         SagerDatabase.proxyDao.updateOrder(untouched.last().id, 9)
@@ -78,8 +79,7 @@ class RepositoryOrderTest : UiTestBase() {
     @Test
     fun failedRenumberingStillReturnsTheTiedRows() = ui.bg {
         val group = GroupRepository.createGroup(ProxyGroup(name = "full"))
-        val bean = { name: String -> SOCKSBean().apply { serverAddress = "127.0.0.1"; serverPort = 1080; this.name = name } }
-        val tied = (0..2).map { ProfileRepository.createProfile(group.id, bean("p$it")) }
+        val tied = (0..2).map { ProfileRepository.createProfile(group.id, socks("p$it")) }
         tied.forEach { SagerDatabase.proxyDao.updateOrder(it.id, 7) }
 
         // 第一行写成功、第二行写失败：整段回滚，读取照常返回按 userOrder、id 排好的行

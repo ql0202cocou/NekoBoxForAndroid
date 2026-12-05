@@ -11,7 +11,6 @@ import io.nekohasekai.sagernet.fmt.TypeMap
 import io.nekohasekai.sagernet.fmt.parseUniversal
 import io.nekohasekai.sagernet.fmt.standardLink
 import io.nekohasekai.sagernet.fmt.toUniversalLink
-import moe.matsuri.nb4a.proxy.anytls.toUri
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSSettingsActivity
 import moe.matsuri.nb4a.utils.Util

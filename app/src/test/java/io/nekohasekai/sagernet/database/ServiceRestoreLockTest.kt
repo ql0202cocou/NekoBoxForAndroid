@@ -30,22 +30,7 @@ class ServiceRestoreLockTest {
         val file = File(temp.root, "lock")
         val guard = ServiceRestoreLock(file)
         for (service in listOf(true, false)) {
-            val ready = File(temp.root, "ready-$service")
-            val output = File(temp.root, "child-$service.log")
-            val child = ProcessBuilder(
-                ProcessHandle.current().info().command().orElse("java"),
-                "-cp", System.getProperty("java.class.path"), ServiceRestoreLockChild::class.java.name,
-                file.path, service.toString(), ready.path,
-            ).redirectErrorStream(true).redirectOutput(output).start()
-            try {
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
-                while (!ready.exists() && child.isAlive && System.nanoTime() < deadline) Thread.sleep(5)
-                assertTrue(output.readText(), ready.exists())
-                assertNull(guard.tryAcquire(forService = !service))
-            } finally {
-                child.destroyForcibly()
-                assertTrue(child.waitFor(5, TimeUnit.SECONDS))
-            }
+            withLockHeldByChild(file, service, "$service") { assertNull(guard.tryAcquire(forService = !service)) }
             checkNotNull(guard.tryAcquire(forService = !service)).close()
         }
     }
@@ -64,22 +49,28 @@ class ServiceRestoreLockTest {
         checkNotNull(guard.tryAcquire(forService = false)).close()
 
         // 别的进程在恢复
-        val ready = File(temp.root, "ready-probe")
+        withLockHeldByChild(file, service = false, "probe") { assertTrue(guard.restoreRunning()) }
+        assertFalse(guard.restoreRunning())
+    }
+
+    // 子进程持锁（service 区分服务侧与恢复侧）期间执行 block，结束后杀掉子进程
+    private fun withLockHeldByChild(file: File, service: Boolean, name: String, block: () -> Unit) {
+        val ready = File(temp.root, "ready-$name")
+        val output = File(temp.root, "child-$name.log")
         val child = ProcessBuilder(
             ProcessHandle.current().info().command().orElse("java"),
             "-cp", System.getProperty("java.class.path"), ServiceRestoreLockChild::class.java.name,
-            file.path, "false", ready.path,
-        ).redirectErrorStream(true).redirectOutput(File(temp.root, "child-probe.log")).start()
+            file.path, service.toString(), ready.path,
+        ).redirectErrorStream(true).redirectOutput(output).start()
         try {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
             while (!ready.exists() && child.isAlive && System.nanoTime() < deadline) Thread.sleep(5)
-            assertTrue(ready.exists())
-            assertTrue(guard.restoreRunning())
+            assertTrue(output.readText(), ready.exists())
+            block()
         } finally {
             child.destroyForcibly()
             assertTrue(child.waitFor(5, TimeUnit.SECONDS))
         }
-        assertFalse(guard.restoreRunning())
     }
 }
 
