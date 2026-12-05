@@ -161,4 +161,16 @@ class TrojanGoConfigTest {
         val d = build(bean(encryption = ""))
         assertFalse(d.has("shadowsocks"))
     }
+
+    // trojan-go 的 websocket.host 为空时取 remote_addr（v0.10.6 tunnel/websocket/client.go），经映射是 127.0.0.1，有 TLS 也一样
+    @Test
+    fun `ws 的 host 为空：经映射时补上服务器地址，不映射时留空交给 remote_addr`() {
+        val empty = bean(type = "ws").apply { host = "" }
+        assertEquals("node.example.com", build(empty)["websocket"].asJsonObject["host"].asString)
+        assertEquals("", build(empty, target = Direct)["websocket"].asJsonObject["host"].asString)
+        val v6 = bean(serverAddress = "2001:db8::1", type = "ws").apply { host = "" }
+        assertEquals("[2001:db8::1]", build(v6)["websocket"].asJsonObject["host"].asString)
+        // 用户写了 host 就原样用
+        assertEquals("h.example.com", build(bean(type = "ws"))["websocket"].asJsonObject["host"].asString)
+    }
 }

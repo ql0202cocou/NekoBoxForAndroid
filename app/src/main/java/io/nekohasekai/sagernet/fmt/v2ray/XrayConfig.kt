@@ -195,22 +195,26 @@ private fun requireXrayCarries(type: Int, bean: StandardV2RayBean, globalAllowIn
     }
 }
 
+// ws / httpupgrade / xhttp 的 Host 用户没写时的兜底。Xray 依次取 host、TLS 的 serverName、拨号地址
+// （v26.11.9 transport/internet/websocket/dialer.go、httpupgrade/dialer.go）：有 TLS / REALITY 时 serverName 已由应用
+// 兜底成服务器地址，不用补；没有 TLS 时取拨号地址，经映射就是 127.0.0.1，前面有 CDN、按 Host 分流的反代或服务端设了
+// host 校验时请求会被拒，所以补上服务器地址，与直连时 Xray 自己发的相同（IPv6 带方括号，同 Xray 的地址写法）
+private fun StandardV2RayBean.xrayHostFallback(): String =
+    if (security == "tls") "" else serverAddress?.trim().orEmpty().wrapIPV6Host()
+
 // xhttpSettings 的键集固定为 host（可省）、path、mode、extra（可省），不写别的键：
 //  - path：参数残缺的旧节点（path 为空，见 xhttpParametersLost）直接报错，不猜测；
 //  - mode：requireXhttpMode 规范成小写，Xray 区分大小写，写 Stream-One 会让整份配置起不来（K2 回环 XT-10）；
-//  - host：用户写了就原样用（带端口也行，Xray 原样发出）。没写时，TLS / REALITY 由 Xray 取 serverName（应用已把 sni 兜底成
-//    serverAddress），不用补；没有 TLS 时 Xray 取拨号地址，经映射就是 127.0.0.1，前面有 CDN 或按 Host 分流的反代、
-//    或服务端设了 host 校验时请求会被拒，所以用 serverAddress 补上（K2 回环 XL-08 / XL-09）。IPv6 字面量必须带方括号：
-//    裸写 Xray 会报 invalid port、一个请求都发不出去（XL-03），带方括号发出的 Host 与直连 IPv6 时 Xray 自己发的一致（XL-05）；
+//  - host：用户写了就原样用（带端口也行，Xray 原样发出）。没写时按 xrayHostFallback 兜底（K2 回环 XL-08 / XL-09）。
+//    IPv6 字面量必须带方括号：裸写 Xray 会报 invalid port、一个请求都发不出去（XL-03），带方括号发出的 Host 与直连 IPv6
+//    时 Xray 自己发的一致（XL-05）；
 //  - extra：重新跑一遍白名单重建（requireXhttpParams），直接作为 JSON 对象写入。写成字符串 Xray 会报错（XT-02），
 //    未知键 Xray 会静默忽略（XT-03），所以一切把关都靠这里的白名单；downloadSettings 会让 Xray 另拨一个目标（XT-15），
 //    sockopt / dialerProxy 从不出现。错误信息只带键名，不带值（header 的值可能是凭据）
 private fun buildXhttpSettings(bean: StandardV2RayBean): Map<String, Any?> {
     val xhttp = bean.requireXhttpParams()
     return LinkedHashMap<String, Any?>().apply {
-        val host = bean.host?.trim().orEmpty().ifEmpty {
-            if (bean.security == "tls") "" else bean.serverAddress?.trim().orEmpty().wrapIPV6Host()
-        }
+        val host = bean.host?.trim().orEmpty().ifEmpty { bean.xrayHostFallback() }
         if (host.isNotEmpty()) put("host", host)
         put("path", bean.path)
         put("mode", xhttp.mode)
@@ -251,8 +255,9 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                     }
                     put("path", path)
                     // Host 写独立的 host 键：写在 headers 里会打一条弃用警告，再被迁到 host（infra/conf/transport_method.go
-                    // 的 WebSocketConfig.Build，v26.9.30），两种写法发出的 Host 头相同
-                    if (bean.host.isNotBlank()) put("host", bean.host)
+                    // 的 WebSocketConfig.Build，v26.9.30），两种写法发出的 Host 头相同。没写时的兜底见 xrayHostFallback
+                    val host = bean.host.ifBlank { bean.xrayHostFallback() }
+                    if (host.isNotBlank()) put("host", host)
                 })
             }
 
@@ -287,7 +292,8 @@ private fun buildXrayStreamSettings(bean: StandardV2RayBean): Map<String, Any?> 
                 put("network", "httpupgrade")
                 // 键名大小写不敏感，只有拼错的键才丢；保持全小写只是与上游文档一致
                 put("httpupgradeSettings", LinkedHashMap<String, Any?>().apply {
-                    if (bean.host.isNotBlank()) put("host", bean.host)
+                    val host = bean.host.ifBlank { bean.xrayHostFallback() }
+                    if (host.isNotBlank()) put("host", host)
                     put("path", bean.path.takeIf { it.isNotBlank() } ?: "/")
                 })
             }

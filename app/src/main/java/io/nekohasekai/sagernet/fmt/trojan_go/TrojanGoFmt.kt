@@ -113,9 +113,11 @@ fun TrojanGoBean.buildTrojanGoConfig(port: Int, target: ExternalDialTarget, sett
     when (type) {
         "original" -> {
         }
+        // host 为空时 trojan-go 取 remote_addr（v0.10.6 tunnel/websocket/client.go），经映射就是 127.0.0.1，有 TLS 也一样：
+        // 前面有 CDN、按 Host 分流的反代或服务端设了 host 校验时请求会被拒。补上直连时它会用的服务器地址
         "ws" -> config["websocket"] = linkedMapOf<String, Any>(
             "enabled" to true,
-            "host" to host,
+            "host" to host.ifBlank { if (target is ExternalDialTarget.Mapped) serverAddress.wrapIPV6Host() else "" },
             "path" to path,
         )
     }

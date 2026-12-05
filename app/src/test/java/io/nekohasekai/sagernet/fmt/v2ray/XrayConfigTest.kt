@@ -102,10 +102,36 @@ class XrayConfigTest {
         )
     }
 
+    // Xray 的 ws / httpupgrade 在 host 为空时依次取 TLS 的 serverName、拨号地址（v26.11.9 transport/internet/websocket/dialer.go、
+    // httpupgrade/dialer.go）。经映射拨的是 127.0.0.1：没有 TLS 时要补上服务器地址，与直连时 Xray 发的 Host 相同
     @Test
-    fun `httpupgrade 没有 host 时只写 path`() {
+    fun `httpupgrade 无 TLS 且 host 为空：host 用 serverAddress 补上`() {
         val stream = build(bean(vless = true) { type = "httpupgrade"; path = "/up" }).stream()
-        assertJson("""{"network":"httpupgrade","httpupgradeSettings":{"path":"/up"}}""", stream)
+        assertJson("""{"network":"httpupgrade","httpupgradeSettings":{"host":"server.example.com","path":"/up"}}""", stream)
+    }
+
+    @Test
+    fun `ws 无 TLS 且 host 为空：host 用 serverAddress 补上，IPv6 带方括号`() {
+        val ws = build(bean(vless = true) { type = "ws"; path = "/ws" }).stream().getAsJsonObject("wsSettings")
+        assertEquals("server.example.com", ws.get("host").asString)
+        val v6 = build(bean(vless = true) { type = "ws"; path = "/ws"; serverAddress = "2001:db8::1" })
+            .stream().getAsJsonObject("wsSettings")
+        assertEquals("[2001:db8::1]", v6.get("host").asString)
+        val hu6 = build(bean(vless = true) { type = "httpupgrade"; path = "/up"; serverAddress = "2001:db8::1" })
+            .stream().getAsJsonObject("httpupgradeSettings")
+        assertEquals("[2001:db8::1]", hu6.get("host").asString)
+    }
+
+    @Test
+    fun `ws 与 httpupgrade 加 TLS：host 为空不写，Xray 取 serverName；用户写了 host 就原样用`() {
+        for ((type, key) in listOf("ws" to "wsSettings", "httpupgrade" to "httpupgradeSettings")) {
+            val tls = build(bean(vless = true) { this.type = type; path = "/p"; security = "tls"; sni = "sni.example.com" })
+                .stream().getAsJsonObject(key)
+            assertFalse("$type 加 TLS 不该补 host：$tls", tls.has("host"))
+            val explicit = build(bean(vless = true) { this.type = type; path = "/p"; host = "cdn.example.net" })
+                .stream().getAsJsonObject(key)
+            assertEquals(type, "cdn.example.net", explicit.get("host").asString)
+        }
     }
 
     @Test

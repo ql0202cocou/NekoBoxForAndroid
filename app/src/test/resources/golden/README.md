@@ -60,6 +60,14 @@
   开头的映射入站规则之后、两条 DNS 劫持之前，sniff 仍在最前。只有 `settings-resolve-destination`、`-ipv6-prefer`、
   `-ipv6-out-of-range` 三个场景的运行产物与导出第 0 段共 6 份里这条规则后移一位，按此改写、其余字节不变。在全新临时
   Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-3、Xray v26.11.9）。
+- 外核 ws / httpupgrade 空 Host 补服务器地址（2026-12-05）：Xray（v26.11.9）的 ws / httpupgrade 在 host 为空时依次取
+  TLS 的 serverName、拨号地址，Trojan-Go（v0.10.6）的 websocket 取 `remote_addr`；经映射时拨号地址是 127.0.0.1，发出
+  `Host: 127.0.0.1`。改为 Xray 无 TLS、Trojan-Go 经映射时补上服务器地址（IPv6 带方括号），与直连时核心自己发的相同；
+  Xray 加 TLS 时仍不写，由 serverName 兜底（与 xhttp 原有做法相同）。基线里只有 `xray-vmess-ws` 是无 TLS、空 Host 的
+  ws 节点：运行、测速的 `ext-0.xray-plugin.json` 与导出第 1 段的 `wsSettings` 各多出 `"host": "vmess.example.com"`，
+  按此改写、其余字节不变；httpupgrade 无 TLS 与 Trojan-Go ws 空 Host 没有场景，由 `XrayConfigTest`、`TrojanGoConfigTest`
+  覆盖。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box
+  1.14.7-neko-4、Xray v26.11.9）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。

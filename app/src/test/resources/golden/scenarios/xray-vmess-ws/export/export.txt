@@ -197,7 +197,8 @@
       "streamSettings": {
         "network": "ws",
         "wsSettings": {
-          "path": "/"
+          "path": "/",
+          "host": "vmess.example.com"
         }
       }
     }
