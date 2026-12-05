@@ -126,7 +126,7 @@ fi
 # 核对它仍指向记录的 commit
 BOX_BASE_TAG=v1.14.7
 BOX_BASE_SHA=36c518d82febfc36a2ce65ab5557ab14948e9afa
-BOX_PATCH=libcore/patches/sing-box-v1.14.7-neko-3.diff
+BOX_PATCH=libcore/patches/sing-box-v1.14.7-neko-4.diff
 if [ ! -f "$BOX_PATCH" ]; then
   fail "$BOX_PATCH missing; regenerate it as documented in libcore/sing-box/NEKO.md"
 else

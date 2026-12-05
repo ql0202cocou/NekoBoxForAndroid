@@ -1235,7 +1235,9 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
 	for {
 		dnsCtx := adapter.OverrideContext(ctx)
 		dnsOptions := options
-		transport, rule, ruleIndex = r.matchDNS(ctx, exchangeCtx.rules, true, ruleIndex, isAddressQuery(message), &dnsOptions)
+		// neko: 只有 A / AAAA 查询能交给 fakeip。其余类型（HTTPS、TXT、SRV…）fakeip 只会报错，劫持的 DNS
+		// 出错时不回应答，客户端等到超时；这里跳过 fakeip 规则，让它们落到后面的规则拿真实应答
+		transport, rule, ruleIndex = r.matchDNS(ctx, exchangeCtx.rules, isFakeIPQuery(message), ruleIndex, isAddressQuery(message), &dnsOptions)
 		if rule != nil {
 			switch action := rule.Action().(type) {
 			case *R.RuleActionReject:
@@ -1463,6 +1465,15 @@ response:
 
 func isResolverDiscoveryQuery(question mDNS.Question) bool {
 	return question.Qtype == mDNS.TypeSVCB && len(question.Name) > 5 && strings.EqualFold(question.Name[:5], "_dns.")
+}
+
+// neko: fakeip 能回答的查询（A / AAAA），与 fakeip.Transport.Exchange 的判断一致
+func isFakeIPQuery(message *mDNS.Msg) bool {
+	if len(message.Question) == 0 {
+		return false
+	}
+	qtype := message.Question[0].Qtype
+	return qtype == mDNS.TypeA || qtype == mDNS.TypeAAAA
 }
 
 func isAddressQuery(message *mDNS.Msg) bool {
