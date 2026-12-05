@@ -9,10 +9,15 @@ import (
 	"os"
 
 	mDNS "github.com/miekg/dns"
-	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/dns"
 	"github.com/sagernet/sing/common/exceptions"
 )
+
+// DNSExchanger 只需能发一条 DNS 查询：ECH 配置只查目标域名的 HTTPS 记录。
+// 查询走哪个网络由调用方决定
+type DNSExchanger interface {
+	Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg, error)
+}
 
 // ECHClientConfig is a per-connection TLS config whose ECH keys are resolved
 // on demand: Client rewrites the embedded tls.Config on every call, so an
@@ -20,10 +25,10 @@ import (
 type ECHClientConfig struct {
 	*tls.Config
 	domain            string
-	localDnsTransport adapter.DNSTransport
+	localDnsTransport DNSExchanger
 }
 
-func NewECHClientConfig(domain string, tlsConfig *tls.Config, localDnsTransport adapter.DNSTransport) *ECHClientConfig {
+func NewECHClientConfig(domain string, tlsConfig *tls.Config, localDnsTransport DNSExchanger) *ECHClientConfig {
 	config := tlsConfig.Clone()
 	config.ServerName = domain
 	return &ECHClientConfig{

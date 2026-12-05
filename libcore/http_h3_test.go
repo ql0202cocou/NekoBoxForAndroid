@@ -7,32 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/sagernet/sing-box/option"
 )
-
-// stubLocalDNSTransport satisfies LocalDNSTransport without any platform; Raw
-// is false so the ECH key lookup fails fast on the HTTPS question type and the
-// racer falls back to plain TLS instead of dereferencing a nil transport.
-type stubLocalDNSTransport struct{}
-
-func (stubLocalDNSTransport) Raw() bool            { return false }
-func (stubLocalDNSTransport) NetworkHandle() int64 { return 0 }
-
-func (stubLocalDNSTransport) Lookup(ctx *ExchangeContext, network string, domain string) error {
-	return errors.New("not implemented")
-}
-
-func (stubLocalDNSTransport) Exchange(ctx *ExchangeContext, message []byte) error {
-	return errors.New("not implemented")
-}
-
-func useStubLocalDNSTransport(t *testing.T) {
-	t.Helper()
-	saved := gLocalDNSTransport.Load()
-	gLocalDNSTransport.Store(newPlatformTransport(stubLocalDNSTransport{}, "", option.LocalDNSServerOptions{}))
-	t.Cleanup(func() { gLocalDNSTransport.Store(saved) })
-}
 
 func executeH3(t *testing.T, url string, insecure bool) HTTPResponse {
 	t.Helper()
@@ -78,7 +53,6 @@ func TestDoH3DirectPlainHTTP(t *testing.T) {
 // https races ECH-over-TLS against real H3. The local server speaks TCP/TLS
 // only, so the ECH racer wins and the H3 racer is cancelled mid-handshake.
 func TestDoH3DirectHTTPS(t *testing.T) {
-	useStubLocalDNSTransport(t)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("hello tls"))
 	}))
@@ -148,7 +122,6 @@ func TestDoH3DirectRacerNames(t *testing.T) {
 
 // HTTPS 等待期间，同端口的 UDP 无服务使 H3 先失败；总超时仍应可识别。
 func TestDoH3DirectDeadlineAfterPartialFailure(t *testing.T) {
-	useStubLocalDNSTransport(t)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))

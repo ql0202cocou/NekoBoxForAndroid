@@ -15,7 +15,6 @@ import (
 	"github.com/matsuridayo/libneko/neko_log"
 	"github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/nekoutils"
-	"github.com/sagernet/sing-box/option"
 )
 
 // assetsReady 在 InitCore 的后台初始化完成（加载自定义 CA，:bg 进程解压
@@ -80,7 +79,7 @@ func ForceGc() {
 
 func InitCore(process, cachePath, internalAssets, externalAssets string,
 	maxLogSizeKb int32, logEnable bool,
-	if1 NB4AInterface, if2 BoxPlatformInterface, if3 LocalDNSTransport,
+	if1 NB4AInterface, if2 BoxPlatformInterface,
 ) {
 	defer device.DeferPanicToError("InitCore", nil)
 	isBg := strings.HasSuffix(process, ":bg")
@@ -90,7 +89,6 @@ func InitCore(process, cachePath, internalAssets, externalAssets string,
 	intfNB4A.Store(if1)
 	intfBox.Store(if2)
 	useProcfs.Store(if2.UseProcFS())
-	gLocalDNSTransport.Store(newPlatformTransport(if3, "", option.LocalDNSServerOptions{}))
 
 	// Working dir
 	tmp := filepath.Join(cachePath, "../no_backup")

@@ -39,7 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import libcore.Libcore
 import moe.matsuri.nb4a.NativeInterface
-import moe.matsuri.nb4a.net.LocalResolverImpl
 import moe.matsuri.nb4a.utils.JavaUtil
 import moe.matsuri.nb4a.utils.cleanWebview
 import java.io.File
@@ -121,7 +120,7 @@ class SagerNet : Application(),
                 assetsDir.absolutePath + "/",
                 DataStore.logBufSize,
                 logEnable,
-                nativeInterface, nativeInterface, LocalResolverImpl
+                nativeInterface, nativeInterface
             )
             Logs.enabled = logEnable
 

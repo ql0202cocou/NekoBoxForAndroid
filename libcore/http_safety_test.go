@@ -60,7 +60,6 @@ func assertNoSecret(t *testing.T, err error) {
 // https 被重定向到 http：共享客户端、AllowInsecure 的单请求客户端、TryH3Direct 的竞速客户端都要拒绝，
 // 且 http 服务收不到请求
 func TestHTTPRefusesHTTPSDowngrade(t *testing.T) {
-	useStubLocalDNSTransport(t)
 	target, hits := startPlainTarget(t)
 	tlsServer := startRedirectingTLS(t, target.URL+"/next/"+testSecret)
 	link := tlsServer.URL + "/sub/" + testSecret + "?token=" + testSecret

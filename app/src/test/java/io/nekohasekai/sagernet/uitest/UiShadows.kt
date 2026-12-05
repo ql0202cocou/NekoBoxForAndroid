@@ -42,7 +42,6 @@ class ShadowLibcore {
         fun initCore(
             process: String?, cachePath: String?, internalAssets: String?, externalAssets: String?,
             maxLogSizeKb: Int, logEnable: Boolean, a: libcore.NB4AInterface?, b: libcore.BoxPlatformInterface?,
-            c: libcore.LocalDNSTransport?,
         ) {
         }
 

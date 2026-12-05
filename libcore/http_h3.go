@@ -52,7 +52,7 @@ func (r *httpRequest) echTransport() *http.Transport {
 			if host, _, _ := net.SplitHostPort(addr); host != "" {
 				domain = host
 			}
-			echTls := ech.NewECHClientConfig(domain, r.tls, gLocalDNSTransport.Load())
+			echTls := ech.NewECHClientConfig(domain, r.tls, echDNSExchanger())
 			return echTls.Client(ctx, c)
 		},
 		ResponseHeaderTimeout: httpResponseHeaderTimeout,

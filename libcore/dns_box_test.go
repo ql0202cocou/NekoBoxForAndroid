@@ -288,3 +288,39 @@ func TestExchangeContextOnCancelExitsAfterSettle(t *testing.T) {
 		t.Fatalf("OnCancel callback invoked %d times after settle, want 0", got)
 	}
 }
+
+// ECH 的 HTTPS 记录查询必须发在应用默认网络（句柄 0）上：VPN 下即隧道。
+// 核心本地 DNS 固定的物理网络句柄会让订阅主机名明文出现在物理网络的 DNS 上
+func TestECHExchangerUsesDefaultNetwork(t *testing.T) {
+	var gotHandle atomic.Int64
+	gotHandle.Store(-1)
+	exchanger := newDefaultNetworkExchanger(func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error) {
+		gotHandle.Store(networkHandle)
+		query := new(mDNS.Msg)
+		if err := query.Unpack(request); err != nil {
+			return nil, err
+		}
+		reply := new(mDNS.Msg)
+		reply.SetReply(query)
+		return reply.Pack()
+	})
+	query := new(mDNS.Msg)
+	query.SetQuestion("sub.example.com.", mDNS.TypeHTTPS)
+	response, err := exchanger.Exchange(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gotHandle.Load(); got != 0 {
+		t.Fatalf("network handle = %d, want 0 (app default network)", got)
+	}
+	if response.Id != query.Id || len(response.Question) != 1 || response.Question[0].Name != "sub.example.com." {
+		t.Fatalf("unexpected response: %v", response)
+	}
+}
+
+// 原始查询不可用时不退回走物理网络的平台解析，ECH 直接跳过（接口为真 nil）
+func TestECHExchangerNilWithoutRawQuery(t *testing.T) {
+	if exchanger := newDefaultNetworkExchanger(nil); exchanger != nil {
+		t.Fatalf("exchanger = %#v, want nil", exchanger)
+	}
+}

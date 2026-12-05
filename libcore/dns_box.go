@@ -6,10 +6,10 @@ package libcore
 import (
 	"context"
 	"libcore/device"
+	"libcore/ech"
 	"net/netip"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 
 	"github.com/sagernet/sing-box/adapter"
@@ -34,9 +34,40 @@ type LocalDNSTransport interface {
 	Exchange(ctx *ExchangeContext, message []byte) error
 }
 
-// gLocalDNSTransport 由 InitCore 写入一次，之后被任意 goroutine（如
-// http_h3.go 的 ECH 配置拉取）读取，故用 atomic.Pointer 发布。
-var gLocalDNSTransport atomic.Pointer[platformLocalDNSTransport]
+// echDNSExchanger 供 ECH 的 HTTPS 记录查询使用。句柄 0（NETWORK_UNSPECIFIED）即应用默认网络：
+// VPN 下是隧道，查询交给 sing-box 的 DNS 规则；服务没跑时是物理网络。不能沿用核心本地 DNS
+// 固定的非 VPN 网络句柄，否则 doH3Direct 回退时订阅主机名会明文发到物理网络的 DNS。
+// rawQueryFunc 不可用（拿不到 libandroid 符号、API 29 以下或非 Android）时返回 nil，ECH 跳过
+func echDNSExchanger() ech.DNSExchanger {
+	return newDefaultNetworkExchanger(rawQueryFunc)
+}
+
+func newDefaultNetworkExchanger(query func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error)) ech.DNSExchanger {
+	if query == nil {
+		return nil
+	}
+	return defaultNetworkExchanger{query: query}
+}
+
+type defaultNetworkExchanger struct {
+	query func(ctx context.Context, networkHandle int64, request []byte) ([]byte, error)
+}
+
+func (e defaultNetworkExchanger) Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg, error) {
+	request, err := message.Pack()
+	if err != nil {
+		return nil, err
+	}
+	response, err := e.query(ctx, 0, request)
+	if err != nil {
+		return nil, err
+	}
+	responseMessage := new(mDNS.Msg)
+	if err := responseMessage.Unpack(response); err != nil {
+		return nil, err
+	}
+	return responseMessage, nil
+}
 
 type platformLocalDNSTransport struct {
 	dns.TransportAdapter
