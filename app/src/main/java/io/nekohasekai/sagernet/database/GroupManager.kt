@@ -171,7 +171,7 @@ object GroupManager {
     private suspend fun deleteGroups(groupIds: List<Long>, deleteRows: () -> Unit) {
         SagerDatabase.instance.runInTransaction {
             deleteRows()
-            SagerDatabase.proxyDao.deleteByGroup(groupIds.toLongArray())
+            SagerDatabase.proxyDao.deleteByGroup(groupIds)
             resetDanglingGroupProxies()
         }
         // DataStore 写的是 PublicDatabase，不参与上面的 SagerDatabase 事务；

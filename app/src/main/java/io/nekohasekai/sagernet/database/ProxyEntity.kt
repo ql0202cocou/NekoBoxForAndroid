@@ -310,8 +310,11 @@ data class ProxyEntity(
         @Query("DELETE FROM proxy_entities WHERE id IN (:proxyIds)")
         fun deleteByIdsBatch(proxyIds: List<Long>): Int
 
-        @Query("DELETE FROM proxy_entities WHERE groupId in (:groupId)")
-        fun deleteByGroup(groupId: LongArray)
+        @Transaction
+        fun deleteByGroup(groupIds: List<Long>): Int = groupIds.chunked(SQLITE_MAX_VARIABLES).sumOf(::deleteByGroupBatch)
+
+        @Query("DELETE FROM proxy_entities WHERE groupId IN (:groupIds)")
+        fun deleteByGroupBatch(groupIds: List<Long>): Int
 
 
         @Delete

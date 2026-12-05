@@ -185,7 +185,7 @@ class KeyValuePair() : Parcelable {
         return when (valueType) {
             TYPE_BOOLEAN -> boolean
             TYPE_FLOAT -> float
-            TYPE_LONG -> long
+            @Suppress("DEPRECATION") TYPE_INT, TYPE_LONG -> long
             TYPE_STRING -> string
             TYPE_STRING_SET -> stringSet
             else -> null
