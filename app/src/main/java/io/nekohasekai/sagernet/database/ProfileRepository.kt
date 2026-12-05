@@ -38,8 +38,12 @@ object ProfileRepository {
     // 按 id 读多行，缺失的省略；异常语义见文件头
     fun getProfiles(profileIds: List<Long>): List<ProxyEntity> = ProfileManager.getProfiles(profileIds)
 
+    // 组内有同号的 userOrder 时先在事务里重编号（只写排序列、不通知），同分组与规则，见 readWithDistinctOrders
     fun getProfilesByGroup(groupId: Long): List<ProxyEntity> =
-        SagerDatabase.proxyDao.getByGroup(groupId)
+        readWithDistinctOrders({ SagerDatabase.proxyDao.getByGroup(groupId) }, ProxyEntity::userOrder) { profile, order ->
+            SagerDatabase.proxyDao.updateOrder(profile.id, order)
+            profile.userOrder = order
+        }
 
     fun countProfilesByGroup(groupId: Long): Long = SagerDatabase.proxyDao.countByGroup(groupId)
 
