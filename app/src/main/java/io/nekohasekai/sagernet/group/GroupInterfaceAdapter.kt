@@ -93,7 +93,7 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
         runOnMainDispatcher {
             if (context.isFinishing || context.isDestroyed) return@runOnMainDispatcher
             context.snackbar(
-                context.getString(R.string.group_updated, group.name, changed)
+                context.getString(R.string.group_updated, group.displayName(), changed)
             ).show()
             delay(1000L)
             showDiffDialog(group, status)

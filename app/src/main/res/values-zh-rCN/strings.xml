@@ -25,6 +25,7 @@
     <string name="group_status_proxies_subscription">%d 个配置 | 更新于 %s</string>
     <string name="group_no_difference">%s: 没有变化</string>
     <string name="group_update_superseded">%s：更新期间订阅设置已被修改，本次结果已放弃，请重新更新以使用新设置。</string>
+    <string name="group_missing_subscription">该订阅分组缺少订阅设置，请编辑分组或重新导入订阅。</string>
     <string name="group_updated">%s: 更新了 %d 个节点</string>
     <string name="group_added">新增:
         \n%s</string>

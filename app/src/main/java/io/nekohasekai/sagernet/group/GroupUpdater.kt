@@ -45,14 +45,15 @@ abstract class GroupUpdater {
         profiles: List<AbstractBean>, groupId: Long, groupNameserver: String
     ) {
         val ipv6Mode = DataStore.ipv6Mode
-        val progress = Progress(profiles.size)
-        GroupUpdater.progress[groupId] = progress
-        GroupManager.postProgress(groupId)
 
         // 同一订阅里的节点常共用域名：每个域名只解析一次，结果套用到所有同域名节点
         val byDomain = profiles.filter {
             supportsAddressRewrite(it) && !it.serverAddress.isIpAddress()
         }.groupBy { it.serverAddress }
+        // 进度只数要解析的节点（onDone 按域名下的节点数累加），已是 IP 的不算，进度条才能走满
+        val progress = Progress(byDomain.values.sumOf { it.size })
+        GroupUpdater.progress[groupId] = progress
+        GroupManager.postProgress(groupId)
 
         resolveDomains(
             byDomain = byDomain,
@@ -155,7 +156,7 @@ abstract class GroupUpdater {
                         if (subscription == null) {
                             // a corrupted backup restore can leave a subscription group without one
                             Logs.w("Group ${proxyGroup.id} has no subscription")
-                            userInterface?.onUpdateFailure(group, "group has no subscription")
+                            userInterface?.onUpdateFailure(group, app.getString(R.string.group_missing_subscription))
                             return@coroutineScope false
                         }
 

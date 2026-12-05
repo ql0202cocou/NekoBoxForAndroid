@@ -93,6 +93,16 @@ class SubscriptionIdentityTest {
         assertFalse(isHttpSubscriptionLink(" https://a.example"))
     }
 
+    // Go url.Parse 只允许主机里转义非 ASCII 字节与 %25（IPv6 区域标识），其余每次更新都会失败
+    @Test
+    fun `主机里转义成 ASCII 的链接不放行`() {
+        assertFalse(isHttpSubscriptionLink("http://%41bc.example/sub"))
+        assertFalse(isHttpSubscriptionLink("https://user@a%2Eexample/sub"))
+        assertTrue(isHttpSubscriptionLink("https://%E4%BE%8B.example/sub"))
+        assertTrue(isHttpSubscriptionLink("https://user%41@a.example/sub"))
+        assertTrue(isHttpSubscriptionLink("https://a.example/%41"))
+    }
+
     @Test
     fun `订阅过滤器保留原始查询串且拒绝控制字符`() {
         val link = "https://a.example/sub?include=HK|JP"

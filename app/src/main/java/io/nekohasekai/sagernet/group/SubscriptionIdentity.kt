@@ -67,6 +67,10 @@ internal fun requiresProxyOnlyDownload(subscription: SubscriptionBean, byUser: B
 // 不成对的百分号转义：Go 的 url.Parse 拒绝路径和片段里的这种写法
 private val invalidPercentEscape = Regex("%(?![0-9A-Fa-f]{2})")
 
+// 主机里转义成 ASCII 字节的写法（%25 除外）：Go url.Parse 的 unescape 在 encodeHost 模式下拒绝，
+// 主机里的百分号转义只能用于非 ASCII 字节（RFC 3986），%25 是 IPv6 区域标识（RFC 6874）
+private val asciiHostEscape = Regex("%(?!25)[0-7][0-9A-Fa-f]")
+
 /**
  * 远程订阅原文交给 Go 下载，按 Go url.Parse 的宽严判断：
  * - 原文本身要带 authority（scheme 后紧跟 //），避免 HTTP 解析器宽松补斜杠后看似可用；
@@ -87,7 +91,7 @@ fun isHttpSubscriptionLink(link: String): Boolean {
     } catch (_: URISyntaxException) {
         false
     }
-    if (!valid) return false
+    if (!valid || asciiHostEscape.containsMatchIn(authority.substringAfterLast('@'))) return false
     val rest = afterSlashes.substring(authority.length)
     val path = rest.takeWhile { it != '?' && it != '#' }
     val fragment = rest.substringAfter('#', "")

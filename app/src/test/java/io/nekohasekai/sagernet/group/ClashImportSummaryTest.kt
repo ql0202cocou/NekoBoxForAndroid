@@ -168,6 +168,14 @@ class ClashImportSummaryTest {
         val lines = groupUpdateDialogText(added, emptyMap(), emptyList(), emptyList(), ::getString).lines()
         assertEquals("a${GROUP_DIFF_LINES - 1}", lines[GROUP_DIFF_LINES])
         assertEquals("[more 3]", lines[GROUP_DIFF_LINES + 1])
+        // 单个名字也限长
+        val long = "n".repeat(GROUP_DIFF_NAME_CHARS + 10)
+        val clipped = "n".repeat(GROUP_DIFF_NAME_CHARS) + "…"
+        assertEquals("[added]\n$clipped", groupUpdateDialogText(listOf(long), emptyMap(), emptyList(), emptyList(), ::getString))
+        assertEquals(
+            "[changed]\n$clipped => b",
+            groupUpdateDialogText(emptyList(), mapOf(long to "b"), emptyList(), emptyList(), ::getString),
+        )
     }
 
     @Test

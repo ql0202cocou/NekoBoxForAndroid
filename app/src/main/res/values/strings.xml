@@ -54,6 +54,7 @@
     <string name="group_status_proxies_subscription">%d Proxies | Updated on %s</string>
     <string name="group_no_difference">%s: No difference</string>
     <string name="group_update_superseded">%s: the subscription was changed during the update; this result was discarded. Update again to use the new settings.</string>
+    <string name="group_missing_subscription">This subscription group has no subscription settings. Edit the group or import the subscription again.</string>
     <string name="group_updated">%s: Updated %d proxies</string>
     <string name="group_diff">Diff (%s)</string>
     <string name="group_added">Added: \n%s</string>

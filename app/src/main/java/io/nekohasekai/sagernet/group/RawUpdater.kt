@@ -278,6 +278,8 @@ object RawUpdater : GroupUpdater() {
         val toReorder = ArrayList<ProxyEntity>()
         val added = mutableListOf<String>()
         val updated = mutableMapOf<String, String>()
+        // 节点 id → 它在 updated 里的条目（旧名 to 新名）：事务里跳过的更新要从报告里撤掉
+        val updatedFrom = HashMap<Long, Pair<String, String>>()
         // 事务里会去掉期间已不在本组的节点，报告以那时为准
         var deleted = toDelete.map { it.displayName() }
 
@@ -302,6 +304,7 @@ object RawUpdater : GroupUpdater() {
                         entity.putBean(bean)
                         toUpdate.add(entity)
                         updated[oldName] = name
+                        updatedFrom[entity.id] = oldName to name
 
                         Logs.d("Updated profile #$userOrder")
                     }
@@ -372,7 +375,12 @@ object RawUpdater : GroupUpdater() {
                 if (oldName != null && (current == null || current.displayName() != oldName || current.requireBean() != updatedBean)) {
                     throw SubscriptionSupersededException(proxyGroup.id)
                 }
-                if (current == null) continue
+                if (current == null) {
+                    // 期间已不在本组，没有更新：与删除一样不计入变化，也不出现在报告里
+                    changed--
+                    updatedFrom[entity.id]?.let { (oldName, name) -> if (updated[oldName] == name) updated.remove(oldName) }
+                    continue
+                }
                 val before = ProxyConfigSnapshot(current)
                 // 下载期间用户可能改过覆写与证书策略，合并时再从事务内的新鲜行读取。
                 current.replaceSubscriptionBean(updatedBean)
@@ -383,7 +391,7 @@ object RawUpdater : GroupUpdater() {
             Logs.d("Updated profiles: $updatedCount")
 
             for (entity in toReorder) {
-                if (entity.id in inGroup) SagerDatabase.proxyDao.updateOrder(entity.id, entity.userOrder)
+                if (entity.id in inGroup) SagerDatabase.proxyDao.updateOrder(entity.id, entity.userOrder) else changed--
             }
 
             SagerDatabase.proxyDao.deleteProxy(deletable).also {
