@@ -121,6 +121,10 @@ class V2RayTransportTest {
         assertEquals("http", vless("type=h2").type)
         assertEquals("http", vless("type=raw&headerType=http").type)
         assertEquals("ws", vless("type=ws&path=%2Fws").type)
+        // headerType 只对 tcp 有意义，不能把 ws、grpc 改成 http
+        assertEquals("ws", vless("type=ws&headerType=http&path=%2Fws").type)
+        assertEquals("grpc", vless("type=grpc&headerType=http&serviceName=s").type)
+        assertEquals("http", vless("headerType=http").type)
     }
 
     @Test

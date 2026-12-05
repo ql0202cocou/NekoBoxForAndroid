@@ -192,8 +192,8 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
     }
 
     type = requireV2RayTransport(url.queryParameter("type"))
-    // headerType 是 tcp 的伪 HTTP 头；xhttp 链接就算带了它也不能把传输方式改掉
-    if (url.queryParameter("headerType") == "http" && type != "xhttp") type = "http"
+    // headerType 是 tcp 的伪 HTTP 头，只对 tcp 有意义；ws、grpc、xhttp 等链接就算带了它也不能把传输方式改掉
+    if (url.queryParameter("headerType") == "http" && type == "tcp") type = "http"
 
     // 未知值（xtls、拼写错误等）抛异常拒绝导入，不按无 TLS 处理
     security = requireV2RaySecurity(url.queryParameter("security"))

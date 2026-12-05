@@ -79,4 +79,11 @@ class UtilsTest {
         val raw = "密码 & co/?+"
         assertEquals(raw, raw.urlSafe().unUrlSafe())
     }
+
+    // v2rayN 式 ss:// 的备注没经过 urlSafe，+ 是字面加号，不能变空格
+    @Test
+    fun `unUrlSafe 保留字面加号，坏转义原样返回`() {
+        assertEquals("HK+01 x", "HK+01%20x".unUrlSafe())
+        assertEquals("a%zz", "a%zz".unUrlSafe())
+    }
 }

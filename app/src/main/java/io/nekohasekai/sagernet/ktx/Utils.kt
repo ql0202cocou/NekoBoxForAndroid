@@ -44,10 +44,10 @@ import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.ui.MainActivity
 import io.nekohasekai.sagernet.ui.ThemedActivity
 import kotlinx.coroutines.delay
-import moe.matsuri.nb4a.utils.NGUtil
 import java.io.File
 import java.io.FileNotFoundException
 import java.net.InetAddress
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.Continuation
@@ -115,8 +115,11 @@ fun String.urlSafe(): String {
     return URLEncoder.encode(this, "UTF-8").replace("+", "%20")
 }
 
-fun String.unUrlSafe(): String {
-    return NGUtil.urlDecode(this)
+// urlSafe 的逆：+ 按字面保留（URLDecoder 把它当空格；urlSafe 把空格编成 %20、+ 编成 %2B）
+fun String.unUrlSafe(): String = try {
+    URLDecoder.decode(replace("+", "%2B"), "UTF-8")
+} catch (_: IllegalArgumentException) {
+    this
 }
 
 fun RecyclerView.scrollTo(index: Int, force: Boolean = false) {
