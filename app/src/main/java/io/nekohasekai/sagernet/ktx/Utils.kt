@@ -181,6 +181,10 @@ fun View.crossFadeFrom(other: View) {
     clearAnimation()
     other.clearAnimation()
     if (isVisible && other.isGone) return
+    // ViewPropertyAnimator 每个视图只有一个、跨次复用：先摘掉上次留下的「结束时设为 GONE」监听再取消，
+    // 否则反向再淡一次时，刚淡入的视图会被旧监听隐藏
+    animate().setListener(null).cancel()
+    other.animate().setListener(null).cancel()
     alpha = 0F
     visibility = View.VISIBLE
     animate().alpha(1F).duration = fadeDuration()

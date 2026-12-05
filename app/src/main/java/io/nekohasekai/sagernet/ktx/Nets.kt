@@ -136,7 +136,9 @@ fun String.splitHostPort(): Pair<String, String?>? {
 fun String.isLocalNameserverAddress(
     parse: (String) -> InetAddress? = { it.parseNumericAddress() },
 ): Boolean {
-    var host = substringAfter("://").substringBefore("/").trim()
+    // 去掉路径、查询串、片段与用户信息，只留主机与端口
+    var host = substringAfter("://").substringBefore("/").substringBefore("?").substringBefore("#")
+        .substringAfterLast("@").trim()
     host = when {
         host.startsWith("[") -> host.substringAfter("[").substringBefore("]")
         host.count { it == ':' } == 1 -> host.substringBefore(":")

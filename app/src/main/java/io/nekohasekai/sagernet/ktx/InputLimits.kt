@@ -22,7 +22,9 @@ fun InputStream.copyToLimited(
     var copied = 0L
     while (true) {
         // 最多多读一个字节：恰好 limit 字节的输入不会误判，超出的输入读到这一字节就判定
-        val count = read(buffer, 0, minOf(buffer.size.toLong(), limit - copied + 1).toInt())
+        val remaining = limit - copied
+        // remaining + 1 在 limit 接近 Long.MAX_VALUE 时会溢出，只在不满一个缓冲区时才加
+        val count = read(buffer, 0, if (remaining >= buffer.size) buffer.size else (remaining + 1).toInt())
         if (count < 0) return copied
         if (count > limit - copied) throw IOException(message)
         output.write(buffer, 0, count)

@@ -86,4 +86,16 @@ class UtilsTest {
         assertEquals("HK+01 x", "HK+01%20x".unUrlSafe())
         assertEquals("a%zz", "a%zz".unUrlSafe())
     }
+
+    @Test
+    fun `copyToLimited 的上限接近 Long 最大值也不溢出`() {
+        val data = ByteArray(20_000) { it.toByte() }
+        val out = java.io.ByteArrayOutputStream()
+        assertEquals(data.size.toLong(), data.inputStream().copyToLimited(out, Long.MAX_VALUE))
+        assertEquals(data.toList(), out.toByteArray().toList())
+        assertEquals(10L, ByteArray(10).inputStream().copyToLimited(java.io.ByteArrayOutputStream(), 10))
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            ByteArray(11).inputStream().copyToLimited(java.io.ByteArrayOutputStream(), 10)
+        }
+    }
 }

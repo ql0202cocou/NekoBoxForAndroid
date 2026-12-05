@@ -39,6 +39,13 @@ class NetsTest {
     }
 
     @Test
+    fun `isLocalNameserverAddress 去掉用户信息与查询串再判断`() {
+        assertTrue("https://u:p@127.0.0.1/dns-query".isLocalNameserverAddress(fakeParse))
+        assertTrue("udp://127.0.0.1?x=1".isLocalNameserverAddress(fakeParse))
+        assertTrue("tls://0.0.0.0#h".isLocalNameserverAddress(fakeParse))
+    }
+
+    @Test
     fun `usableNameservers 按注入的解析函数过滤本机地址`() {
         val text = listOf(
             "https://dns.example.com/dns-query#h3",
