@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.uitest
 
+import android.os.Looper
+import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.SagerDatabase
@@ -14,8 +16,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 
 /** 让旧读先从真实 Room 取完快照，再扣住它返回主线程的任务，直到新读完成提交。 */
@@ -23,16 +28,28 @@ import kotlin.coroutines.CoroutineContext
 class ListReloadOrderTest : UiTestBase() {
     private class QueuedMain : CoroutineDispatcher() {
         private val tasks = LinkedBlockingQueue<Runnable>()
+        private val received = AtomicInteger()
+        private val taken = AtomicInteger()
         override fun dispatch(context: CoroutineContext, block: Runnable) {
+            received.incrementAndGet()
             tasks.add(block)
         }
 
-        // 超时时附上全部线程栈：读库卡在哪里（锁、连接、IO 调度器）只能从这里看出
-        fun next(): Runnable = tasks.poll(10, TimeUnit.SECONDS) ?: error(
-            "没有收到主线程任务\n" + Thread.getAllStackTraces().entries.joinToString("\n") { (t, stack) ->
-                "  ${t.name} [${t.state}]\n" + stack.take(30).joinToString("\n") { "    at $it" }
-            }
-        )
+        fun next(): Runnable = tasks.poll(10, TimeUnit.SECONDS)?.also { taken.incrementAndGet() } ?: error(timeoutReport())
+
+        // 超时时区分两种情况：读库结果投到了 Robolectric 主 looper（主 looper 有待处理消息），
+        // 或读库任务根本没被调度（主 looper 空闲）。已收 / 已取对照用例步骤定位卡在第几次取任务；
+        // 线程栈看读库是否卡在锁、连接或 IO 调度器上
+        private fun timeoutReport(): String {
+            val looper = shadowOf(Looper.getMainLooper())
+            val next = looper.nextScheduledTaskTime
+            return "没有收到主线程任务：本调度器已收 ${received.get()} / 已取 ${taken.get()}\n" +
+                "主 looper：isIdle=${looper.isIdle}，下一条消息 " +
+                (if (next == Duration.ZERO) "无" else "在 ${next.toMillis() - SystemClock.uptimeMillis()} ms 后") + "\n" +
+                Thread.getAllStackTraces().entries.joinToString("\n") { (t, stack) ->
+                    "  ${t.name} [${t.state}]\n" + stack.take(30).joinToString("\n") { "    at $it" }
+                }
+        }
         fun runNext() = next().run()
     }
 
