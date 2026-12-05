@@ -532,7 +532,8 @@ private class ConfigBuild(
         route = RouteOptions().apply {
             auto_detect_interface = true
             // 默认出口显式指向 proxy，不依赖出站顺序（sing-box 未指定时取首个普通出站，端点不在其中）。
-            // 节点与全局自定义 JSON 在之后合并，自带 route.final 时以它为准
+            // 节点与全局自定义 JSON 在之后合并，自带 route.final 时以它为准；
+            // 用 "+outbounds" 前插的出站不会因此成为默认出口
             final_ = TAG_PROXY
             rules = mutableListOf()
             rule_set = mutableListOf()

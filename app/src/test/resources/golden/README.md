@@ -35,6 +35,9 @@
   （导出第 0 段 243、运行 292、测速 298）只在 `route` 里多出 `"final": "proxy"`，按此逐份插入这一行，其余字节不变；
   自定义 JSON 自带 `route.final` 的场景（`custom-node-config-json` 的 `direct` 等）照旧。在全新临时 Android 37.2
   ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致（sing-box 1.14.7-neko-2、Xray v26.11.9）。
+  基线覆盖不到的自定义 JSON 行为随之改变，维护者确认保留：用 `"+outbounds"` 插到最前的出站不再顺带成为默认出口，
+  要改默认出口须在自定义 JSON 里写 `route.final`；节点自定义 JSON 改掉出站 `tag` 后找不到 `proxy`，测速报错
+  （这类配置运行本就不通）。
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。
