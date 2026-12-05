@@ -48,6 +48,10 @@
         "inbound": [
           "tun-in"
         ],
+        "query_type": [
+          "A",
+          "AAAA"
+        ],
         "rule_set": [
           "geosite:google"
         ],
@@ -67,6 +71,10 @@
         ],
         "inbound": [
           "tun-in"
+        ],
+        "query_type": [
+          "A",
+          "AAAA"
         ],
         "server": "dns-fake",
         "strategy": "ipv4_only"
@@ -92,6 +100,10 @@
         "inbound": [
           "tun-in"
         ],
+        "query_type": [
+          "A",
+          "AAAA"
+        ],
         "server": "dns-fake",
         "strategy": "ipv4_only"
       },
@@ -106,6 +118,10 @@
         "disable_cache": true,
         "inbound": [
           "tun-in"
+        ],
+        "query_type": [
+          "A",
+          "AAAA"
         ],
         "server": "dns-fake",
         "strategy": "ipv4_only"
