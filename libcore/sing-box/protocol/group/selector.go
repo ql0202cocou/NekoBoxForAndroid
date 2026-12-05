@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"sync"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
@@ -42,6 +43,10 @@ type Selector struct {
 	history                      *urltest.HistoryStorage
 	interruptGroup               *interrupt.Group
 	interruptExternalConnections bool
+	// 串行化 SelectOutbound：从换出站到回调整段持锁，回调的先后与实际切换的先后一致。
+	// 否则两次并发切换可能是 B、C 依次换上，回调却先 C 后 B，应用按 B 记标题与流量，实际走的是 C。
+	// 回调会同步进到 libcore 的 resetAllConnections（取 BoxInstance.access），持这把锁的路径都不取 access，不会成环
+	selectAccess sync.Mutex
 }
 
 func NewSelector(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.SelectorOutboundOptions) (adapter.Outbound, error) {
@@ -143,6 +148,8 @@ func (s *Selector) SelectOutbound(tag string) bool {
 	if !loaded {
 		return false
 	}
+	s.selectAccess.Lock()
+	defer s.selectAccess.Unlock()
 	if s.selected.Swap(detour) == detour {
 		return true
 	}
