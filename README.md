@@ -68,4 +68,8 @@ AnyTLS 支持整证书固定、独立证书信任策略、uTLS 和 ECH。升级�
 
 本项目基于 [MatsuriDayo/NekoBoxForAndroid](https://github.com/MatsuriDayo/NekoBoxForAndroid)，上游长时间不维护后由本人 fork 后独立维护的一个小众分支，未在 GitHub 上建立派生仓库关联。
 
-这是个人使用的项目，主要方便在手机上访问 GitHub、OpenRouter 等开发者服务，无任何推广计划。
+## 写在最后
+* 本项目主要解决一个矛盾：自建用户更加倾向于 xray-core 和 sing-box，但是代理服务商有意规避 xray-core、sing-box 生态，导致很多客户端不能同时兼容 xray-core 和 sing-box，我创建本项目主要是给自己多了一个在手机上的备用网络加速方案。
+* 本项目诞生后主要目的是：这是维护者自己使用的项目，目的是方便在手机上加速访问 GitHub、OpenRouter、Hugging Face 等开发者服务网络访问速度，维护者并不打算推广本项目做成要超过多少多少 star 的项目，维护者也不准备在本应用内加入广告。
+* 当这个工具满足维护者自己的使用需求时，维护者不想在本项目中投入太多精力，这种工具能用就差不多就得了，很多事很多风险维护者并不想卷入其中。
+* 想要 fork 本项目的开发者请注意：建议去上游 `MatsuriDayo/NekoBoxForAndroid` 处 fork。由于本人全程使用了 AI Coding 开发后直接推送，从不审计本仓库代码，整个仓库全凭 Agent 心情，我还是建议从上游仓库中获得源码。
