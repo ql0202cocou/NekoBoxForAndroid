@@ -23,6 +23,20 @@ import kotlinx.coroutines.withContext
 import libcore.Libcore
 import moe.matsuri.nb4a.utils.SendLog
 
+/**
+ * 按 '\n' 切行，对每行回调它在 [text] 里的 [start, end)（不含换行符）。不用 lines()：它把 \r\n 与单独的 \r
+ * 也当作行尾，按「每行长度加 1」推进偏移时，遇到 \r\n 之后各行的着色范围都会错位
+ */
+internal inline fun forEachLogLine(text: CharSequence, action: (start: Int, end: Int) -> Unit) {
+    var start = 0
+    while (start < text.length) {
+        val newline = text.indexOf('\n', start)
+        val end = if (newline < 0) text.length else newline
+        action(start, end)
+        start = end + 1
+    }
+}
+
 class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     Toolbar.OnMenuItemClickListener {
 
@@ -74,13 +88,9 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         )
         val span = withContext(Dispatchers.IO) {
             SpannableString(String(SendLog.getNekoLog(50 * 1024))).also { span ->
-                var offset = 0
-                for (line in span.lines()) {
-                    val color = getColorForLine(line, colors)
-                    span.setSpan(
-                        color, offset, offset + line.length, SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    offset += line.length + 1
+                forEachLogLine(span) { start, end ->
+                    val color = getColorForLine(span.substring(start, end), colors)
+                    span.setSpan(color, start, end, SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
         }
