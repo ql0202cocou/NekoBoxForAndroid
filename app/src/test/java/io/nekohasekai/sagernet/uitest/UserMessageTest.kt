@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.uitest
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.fmt.ClashImportException
+import io.nekohasekai.sagernet.fmt.ProfileBuildException
 import io.nekohasekai.sagernet.fmt.v2ray.InvalidXhttpExtraException
 import io.nekohasekai.sagernet.fmt.v2ray.canonicalXhttpExtra
 import io.nekohasekai.sagernet.group.RawUpdater
@@ -41,5 +42,14 @@ class UserMessageTest : UiTestBase() {
             app.getString(R.string.xhttp_extra_invalid, app.getString(R.string.xhttp_reject_not_json_object)),
             e.userMessage,
         )
+    }
+
+    @Test
+    fun profileBuildFailureKeepsTheNameAndLocalizesTheCause() {
+        val cause = assertThrows(InvalidXhttpExtraException::class.java) { canonicalXhttpExtra("[1]") }
+        assertEquals("xh: ${cause.userMessage}", ProfileBuildException("xh", cause).userMessage)
+        // 其余原因与原来的消息一字不差
+        val plain = IllegalStateException("plain reason")
+        assertEquals(ProfileBuildException("xh", plain).message, ProfileBuildException("xh", plain).userMessage)
     }
 }

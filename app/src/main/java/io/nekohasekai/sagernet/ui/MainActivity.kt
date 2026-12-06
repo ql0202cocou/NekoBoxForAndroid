@@ -45,6 +45,7 @@ import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.ktx.motionDuration
 import io.nekohasekai.sagernet.ktx.motionEasingStandard
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.widget.MainContentHost
 import io.nekohasekai.sagernet.widget.MainContentHostOwner
@@ -495,14 +496,28 @@ class MainActivity : ThemedActivity(),
         lifecycleScope.launch(Dispatchers.Main.immediate) { action() }
     }
 
+    // 页面停下时选中的节点。快捷方式（QuickToggleShortcut 跑在 :bg 进程）改选中节点时，本进程的列表收不到行通知，
+    // 选中标记会停在旧行；回到前台时与库里的值比一次，变了就刷新新旧两行
+    private var selectedWhenStopped: Long? = null
+
     override fun onStart() {
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         super.onStart()
+        val before = selectedWhenStopped ?: return
+        selectedWhenStopped = null
+        // 读库与重读两行都在 IO 线程
+        lifecycleScope.launch {
+            onIoDispatcher {
+                val now = DataStore.selectedProxy
+                if (now != before) ProfileRepository.postSelectionChanged(before, now)
+            }
+        }
     }
 
     override fun onStop() {
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND)
         super.onStop()
+        lifecycleScope.launch { selectedWhenStopped = onIoDispatcher { DataStore.selectedProxy } }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

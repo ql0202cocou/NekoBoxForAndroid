@@ -29,8 +29,6 @@ import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.stateOrStopped
 import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.database.ProfileRepository
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.ServiceShortcutActivity
 
 @Suppress("DEPRECATION")
@@ -70,10 +68,9 @@ class QuickToggleShortcut : ServiceShortcutActivity() {
 
     override fun onServiceConnected(service: ISagerNetService) {
         val state = service.stateOrStopped
-        val previous = DataStore.selectedProxy
         when {
             state.canStop -> {
-                if (profileId == previous || profileId == -1L) {
+                if (profileId == DataStore.selectedProxy || profileId == -1L) {
                     SagerNet.stopService()
                 } else {
                     DataStore.selectedProxy = profileId
@@ -84,10 +81,6 @@ class QuickToggleShortcut : ServiceShortcutActivity() {
                 if (profileId >= 0L) DataStore.selectedProxy = profileId
                 SagerNet.startService()
             }
-        }
-        // 与列表里点选同样刷新新旧两行：主界面还在后台时，选中标记不能停在旧节点。进程级，finish() 之后照常完成
-        if (profileId >= 0L && profileId != previous) {
-            runOnDefaultDispatcher { ProfileRepository.postSelectionChanged(previous, profileId) }
         }
         finish()
     }

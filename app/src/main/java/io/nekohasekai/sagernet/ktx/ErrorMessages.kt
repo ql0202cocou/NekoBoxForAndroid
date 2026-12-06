@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.ktx
 import androidx.annotation.StringRes
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.ClashImportException
+import io.nekohasekai.sagernet.fmt.ProfileBuildException
 import io.nekohasekai.sagernet.fmt.v2ray.InvalidXhttpExtraException
 import io.nekohasekai.sagernet.fmt.v2ray.XhttpRejection
 import io.nekohasekai.sagernet.fmt.v2ray.canonicalXhttpParams
@@ -22,6 +23,9 @@ val Throwable.userMessage: String
                 if (path.isEmpty()) reason else app.getString(R.string.xhttp_reject_at, shownPath, reason),
             )
         }
+
+        // 构建失败包着节点名（导出配置、测速都经它）：消息里的原因换成原因自己的本地化文案，格式不变
+        is ProfileBuildException -> "$profileName: ${cause?.userMessage ?: readableMessage}"
 
         else -> readableMessage
     }
