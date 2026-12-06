@@ -382,7 +382,8 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
             R.id.action_move -> {
                 val activity = requireActivity() as ProfileSettingsActivity<*>
 
-                fun showMoveDialog() {
+                // saveFirst：用户在未保存提示里选了保存。选定分组后先保存，保存成功才移动
+                fun showMoveDialog(saveFirst: Boolean) {
                     lifecycleScope.launch(Dispatchers.Default) {
                         // 编辑期间节点可能被订阅更新删掉；与 saveAndExit 的判空同理。节点在后台载入，还没载完时等它
                         val ent = activity.awaitProxyEntity()
@@ -395,6 +396,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                         val groups = GroupRepository.getAllGroups()
                             .filter { it.type == GroupType.BASIC && it.id != ent.groupId }
                         onMainDispatcher {
+                            var dialog: AlertDialog? = null
                             val view = LinearLayout(context).apply {
                                 orientation = LinearLayout.VERTICAL
 
@@ -409,8 +411,12 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                                         subscriptionUpdateProgress.isGone = true
                                         groupStatusRow.isGone = true
                                         root.setOnClickListener {
+                                            // 先关掉对话框：保存校验不过时只留下提示，不再停在分组列表上
+                                            dialog?.dismiss()
                                             // 进程级：移动节点落库，页面随即关闭也要移完；关闭页面走 onLiveActivity
                                             runOnDefaultDispatcher {
+                                                // 保存没完成（校验不过、会话失效）就不移动，修改仍留在编辑器里
+                                                if (saveFirst && !activity.saveAndExit()) return@runOnDefaultDispatcher
                                                 val oldGroupId = ent.groupId
                                                 val newGroupId = group.id
                                                 val moved = ProfileRepository.moveProfile(ent.id, newGroupId)
@@ -431,27 +437,25 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
                             val scrollView = ScrollView(context).apply {
                                 addView(view)
                             }
-                            MaterialAlertDialogBuilder(activity).setTitle(R.string.move)
+                            dialog = MaterialAlertDialogBuilder(activity).setTitle(R.string.move)
                                 .setView(scrollView).show()
                         }
                     }
                 }
 
                 if (EditorCache.dirty) {
-                    // Moving finishes the editor without applying the edits;
-                    // confirm like the back guard instead of silently dropping them.
+                    // 移动会关闭编辑器：像返回键一样先问是否保存修改，不能悄悄丢掉
                     MaterialAlertDialogBuilder(activity).setTitle(R.string.unsaved_changes_prompt)
                         .setPositiveButton(R.string.yes) { _, _ ->
-                            // 进程级：移动前先保存，要写完；成功后通知当前页面收尾
-                            runOnDefaultDispatcher { activity.saveAndExit() }
+                            showMoveDialog(saveFirst = true) // 选定分组后先保存再移动
                         }
                         .setNegativeButton(R.string.no) { _, _ ->
-                            showMoveDialog() // discard the edits and move
+                            showMoveDialog(saveFirst = false) // 放弃修改，直接移动
                         }
                         .setNeutralButton(android.R.string.cancel, null)
                         .show()
                 } else {
-                    showMoveDialog()
+                    showMoveDialog(saveFirst = false)
                 }
                 true
             }

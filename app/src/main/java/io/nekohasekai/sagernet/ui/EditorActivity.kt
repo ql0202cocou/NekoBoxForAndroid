@@ -196,19 +196,21 @@ abstract class EditorActivity : ThemedActivity, OnPreferenceDataStoreChangeListe
      * 保存入口：会话不属于本编辑器时不保存、提示并关闭，否则交给 [save]。
      * 保存留在调用方的作用域里跑（不绑页面），页面在保存途中关闭也要写完；
      * 成功后通过 ViewModel 通知当前页面关闭；其它提示与对话框经 [onLiveActivity]，旧页面已销毁时丢弃。
+     * 返回编辑内容此时是否已经保存：校验不过、会话失效、另一次保存还在进行时返回 false。
      */
-    suspend fun saveAndExit() {
-        if (!editor.saveMutex.tryLock()) return
+    suspend fun saveAndExit(): Boolean {
+        if (!editor.saveMutex.tryLock()) return false
         try {
-            if (editor.saveCompleted.value) return
+            if (editor.saveCompleted.value) return true
             if (!holdsEditorSession(forSave = true)) {
                 onLiveActivity {
                     Toast.makeText(this@EditorActivity, R.string.editor_session_lost, Toast.LENGTH_LONG).show()
                     finish()
                 }
-                return
+                return false
             }
             save()
+            return editor.saveCompleted.value
         } finally {
             editor.saveMutex.unlock()
         }
