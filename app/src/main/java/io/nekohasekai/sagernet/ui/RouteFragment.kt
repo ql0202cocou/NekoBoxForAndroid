@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.lifecycleScope
 
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -23,8 +22,6 @@ import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.widget.hostMainScrollable
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import io.nekohasekai.sagernet.widget.syncDifferConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 
 class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItemClickListener {
@@ -92,6 +89,8 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val index = viewHolder.bindingAdapterPosition
+                // 滑出动画期间这一行可能已被别处的刷新移除，此时没有位置可删
+                if (index == RecyclerView.NO_POSITION) return
                 ruleAdapter.remove(index)
                 undoManager.remove(index to (viewHolder as RuleAdapter.RuleHolder).rule)
             }
@@ -257,10 +256,13 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
             // to `updated` there while the write below iterates it
             val updated = HashSet(updated)
             this.updated.clear()
-            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Default) {
-                if (updated.isNotEmpty()) {
-                    RuleRepository.updateRuleOrders(updated)
-                    onMainDispatcher { needReload() }
+            if (updated.isEmpty()) return
+            // 进程级：规则排序的落库，松手后立刻离开页面也要写完，否则界面与运行中的路由顺序不一致；
+            // 提示只在页面还在时弹
+            runOnDefaultDispatcher {
+                RuleRepository.updateRuleOrders(updated)
+                onMainDispatcher {
+                    if (isAdded) needReload()
                 }
             }
         }
