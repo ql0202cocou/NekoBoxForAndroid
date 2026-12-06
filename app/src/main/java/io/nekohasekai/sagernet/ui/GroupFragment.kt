@@ -144,6 +144,8 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val index = viewHolder.bindingAdapterPosition
+                // 滑出动画期间这一行可能已被别处的刷新移除，此时没有位置可删
+                if (index == RecyclerView.NO_POSITION) return
                 // 先取项再移除：移除后这个 holder 已不在任何位置
                 val group = (viewHolder as GroupHolder).proxyGroup
                 groupAdapter.remove(index)
@@ -539,9 +541,9 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                             getString(R.string.group_status_empty_subscription)
                         } else {
                             val subscription = group.subscription
-                            if (subscription == null) {
-                                // corrupted state: a subscription group without
-                                // the bean (GroupUpdater guards the same case)
+                            // 订阅缺失是损坏状态（GroupUpdater 也防着这种情况）；lastUpdated 为 0
+                            // 表示还没更新过，例如改了订阅链接之后：两种都不显示更新日期，免得显示成 1970 年
+                            if (subscription == null || subscription.lastUpdated <= 0L) {
                                 getString(R.string.group_status_proxies, size)
                             } else {
                                 val date = Date(subscription.lastUpdated * 1000L)
