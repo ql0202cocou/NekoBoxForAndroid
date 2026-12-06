@@ -93,12 +93,7 @@ class ConfigEditActivity : ThemedActivity() {
 
         setContentView(binding.root)
 
-        setSupportActionBar(binding.appbar.toolbar)
-        supportActionBar?.apply {
-            setTitle(R.string.config_settings)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(binding.appbar.toolbar, R.string.config_settings)
 
         guardUnsavedChanges({ dirty }) { UnsavedChangesDialogFragment().apply { key() } }
 

@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt.shadowsocks
 
 import io.nekohasekai.sagernet.fmt.SING_BOX_SHADOWSOCKS_METHODS
 import io.nekohasekai.sagernet.fmt.SING_BOX_SHADOWSOCKS_PLUGINS
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.fmt.requireSingBoxValue
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.SingBoxOptions
@@ -21,7 +22,7 @@ fun ShadowsocksBean.fixPluginName() {
 private fun ShadowsocksBean.applySsQuery(link: HttpUrl) {
     plugin = link.queryParameter("plugin") ?: ""
     link.queryParameter("uot")?.let {
-        if (it == "1" || it == "true") sUoT = true
+        if (it.isLinkFlagTrue()) sUoT = true
     }
     fixPluginName()
 }

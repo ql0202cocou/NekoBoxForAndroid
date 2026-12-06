@@ -19,7 +19,7 @@ class ProtocolsDeduplicationTest {
         this.path = path
     }
 
-    private fun key(bean: io.nekohasekai.sagernet.fmt.AbstractBean) = Protocols.Deduplication(bean)
+    private fun key(bean: io.nekohasekai.sagernet.fmt.AbstractBean) = bean.comparisonKey()
 
     @Test
     fun `同一入口、配置不同的节点不算重复`() {

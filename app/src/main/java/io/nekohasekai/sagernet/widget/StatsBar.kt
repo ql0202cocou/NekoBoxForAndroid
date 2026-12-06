@@ -2,7 +2,6 @@ package io.nekohasekai.sagernet.widget
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.text.format.Formatter
 import android.util.AttributeSet
 import android.view.View
 import android.widget.TextView
@@ -223,16 +222,8 @@ class StatsBar @JvmOverloads constructor(
 
     @SuppressLint("SetTextI18n")
     fun updateSpeed(txRate: Long, rxRate: Long) {
-        txText.text = "▲  ${
-            context.getString(
-                R.string.speed, Formatter.formatFileSize(context, txRate)
-            )
-        }"
-        rxText.text = "▼  ${
-            context.getString(
-                R.string.speed, Formatter.formatFileSize(context, rxRate)
-            )
-        }"
+        txText.text = "▲  ${context.formatSpeed(txRate)}"
+        rxText.text = "▼  ${context.formatSpeed(rxRate)}"
     }
 
     // 连通性测试只在状态卡片上显示结果（成功 / 失败文案与失败提示），是页面内的读取加显示：

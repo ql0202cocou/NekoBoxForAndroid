@@ -32,10 +32,8 @@ import io.nekohasekai.sagernet.widget.QRCodeDialog
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import io.nekohasekai.sagernet.widget.insertClamped
 import io.nekohasekai.sagernet.widget.syncDifferConfig
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.toBytesString
 import java.util.*
@@ -404,7 +402,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
                     // 页面内的操作：IO 线程生成链接，回主线程复制并提示；页面离开就不再弹
                     val groupId = proxyGroup.id
                     viewScope.launch {
-                        val (links, note) = withContext(Dispatchers.IO) { stdLinksOfGroup(groupId) }
+                        val (links, note) = onIoDispatcher { stdLinksOfGroup(groupId) }
                             ?: return@launch
                         // 大分组的链接可能超过 binder 事务上限，按实际结果提示；
                         // 一条链接都没有时不复制空串，与导出到文件一致
@@ -526,7 +524,7 @@ class GroupFragment : ToolbarFragment(R.layout.layout_group),
             groupUser.text = subscription?.username ?: ""
 
             countJob = viewScope.launch {
-                val size = withContext(Dispatchers.IO) { ProfileRepository.countProfilesByGroup(group.id) }
+                val size = onIoDispatcher { ProfileRepository.countProfilesByGroup(group.id) }
                 when (group.type) {
                     GroupType.BASIC -> {
                         if (size == 0L) {

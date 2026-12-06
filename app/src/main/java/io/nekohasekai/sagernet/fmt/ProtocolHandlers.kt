@@ -395,10 +395,6 @@ fun List<AbstractBean>.filterValidEndpoint(): List<AbstractBean> = filter { bean
         .isSuccess
 }
 
-// 节点列表里协议名的颜色属性（原 Protocols.getProtocolColor 按类型取）。
-// 协议名不再用主色（避免与选中 / 可用的语义混淆），所有类型统一为次要文字角色
-fun protocolColorAttr(): Int = com.google.android.material.R.attr.colorOnSurfaceVariant
-
 // VMess 的 v2rayN 链接把地址存在 JSON 里；其余专属链接的 URL 主机无法表示接口标识。
 private fun AbstractBean.needsScopedAddressLink() =
     serverAddress?.isScopedIpv6Address() == true && !(this is VMessBean && !isVLESS)

@@ -28,12 +28,7 @@ class StunActivity : ThemedActivity() {
         setContentView(binding.root)
         // 颜色状态列表不能写成布局里的 android:background：API 29 以下加载时崩溃。
         binding.root.setBackgroundColor(getColor(R.color.profile_list_background))
-        setSupportActionBar(binding.appbar.toolbar)
-        supportActionBar?.apply {
-            setTitle(R.string.stun_test)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(binding.appbar.toolbar, R.string.stun_test)
         binding.stunTest.setOnClickListener {
             doTest()
         }

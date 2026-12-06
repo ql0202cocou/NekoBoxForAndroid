@@ -6,9 +6,8 @@ import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.RuleRepository
 import io.nekohasekai.sagernet.widget.insertClamped
-import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // removedIds 里「删除落库尚未确认」的标记：大于任何重读序号，永不被清掉
 private const val UNCONFIRMED = Long.MAX_VALUE
@@ -77,7 +76,7 @@ class RouteViewModel : ListViewModel<RouteViewModel.Host>() {
     fun reload() {
         viewModelScope.launch {
             val gen = ++reloadGen
-            val (rules, names) = withContext(Dispatchers.IO) {
+            val (rules, names) = onIoDispatcher {
                 val rules = RuleRepository.getRules()
                 rules to RuleRepository.outboundProfileNames(rules)
             }

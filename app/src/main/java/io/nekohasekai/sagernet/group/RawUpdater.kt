@@ -12,7 +12,6 @@ import io.nekohasekai.sagernet.fmt.putBean
 import io.nekohasekai.sagernet.fmt.v2ray.UnsupportedTransportException
 import io.nekohasekai.sagernet.ktx.*
 import libcore.Libcore
-import moe.matsuri.nb4a.Protocols
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.utils.Util
 import java.util.concurrent.Callable
@@ -200,18 +199,21 @@ object RawUpdater : GroupUpdater() {
         val duplicate = ArrayList<String>()
         if (subscription.deduplication) {
             Logs.d("Before deduplication: ${proxies.size}")
-            val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
-            val droppedCounts = HashMap<Protocols.Deduplication, Int>()
-            for (_proxy in proxies) {
-                val proxy = Protocols.Deduplication(_proxy)
-                if (!uniqueProxies.add(proxy)) {
-                    // 只报告真正被删的节点；序号是该节点被删掉的第几份副本
-                    val index = (droppedCounts[proxy] ?: 0) + 1
-                    droppedCounts[proxy] = index
-                    duplicate.add(_proxy.displayName() + " ($index)")
+            // 去掉名字后整份配置相同才算重复（AbstractBean.comparisonKey）：只比服务器、端口与协议时，
+            // 同一 CDN 入口后 uuid / path / host 不同的节点会被当成重复删掉。保留每组的第一个
+            val seen = HashSet<Any>()
+            val droppedCounts = HashMap<Any, Int>()
+            proxies = proxies.filter { proxy ->
+                val key = proxy.comparisonKey()
+                seen.add(key).also { kept ->
+                    if (!kept) {
+                        // 只报告真正被删的节点；序号是该节点被删掉的第几份副本
+                        val index = (droppedCounts[key] ?: 0) + 1
+                        droppedCounts[key] = index
+                        duplicate.add(proxy.displayName() + " ($index)")
+                    }
                 }
             }
-            proxies = uniqueProxies.toList().map { it.bean }
         }
 
         // 解析在去重/改名之后、nameMap 构建之前执行：解析到同一 IP 的节点

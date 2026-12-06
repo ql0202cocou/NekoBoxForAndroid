@@ -20,6 +20,7 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import io.nekohasekai.sagernet.plugin.PluginManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -29,7 +30,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.ui.ConnectionTestNotification
 import moe.matsuri.nb4a.utils.Util
 import java.net.InetAddress
@@ -145,7 +145,7 @@ class GroupTestRunner(private val fragment: ConfigurationFragment) {
             var started = false
             try {
                 val group = try {
-                    withContext(Dispatchers.IO) { GroupRepository.currentGroup() }
+                    onIoDispatcher { GroupRepository.currentGroup() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

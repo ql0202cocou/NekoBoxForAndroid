@@ -16,6 +16,7 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.text.format.Formatter
 import android.system.Os
 import android.system.OsConstants
 import android.util.TypedValue
@@ -221,6 +222,13 @@ suspend fun Activity.onLiveActivity(block: () -> Unit) = onMainDispatcher {
     if (!isFinishing && !isDestroyed) block()
 }
 
+// 速率（每秒字节数）与上下行流量的显示文本，通知、统计栏和节点列表共用
+fun Context.formatSpeed(bytesPerSecond: Long): String =
+    getString(R.string.speed, Formatter.formatFileSize(this, bytesPerSecond))
+
+fun Context.formatTraffic(tx: Long, rx: Long): String =
+    getString(R.string.traffic, Formatter.formatFileSize(this, tx), Formatter.formatFileSize(this, rx))
+
 // 复制到剪贴板，返回给 snackbar 用的导出结果提示
 @StringRes
 fun exportToClipboard(text: String) =
@@ -239,14 +247,7 @@ fun ThemedActivity.startFilesForResult(
 
 fun Fragment.startFilesForResult(
     launcher: ActivityResultLauncher<String>, input: String
-) {
-    try {
-        return launcher.launch(input)
-    } catch (_: ActivityNotFoundException) {
-    } catch (_: SecurityException) {
-    }
-    (requireActivity() as ThemedActivity).snackbar(getString(R.string.file_manager_missing)).show()
-}
+) = (requireActivity() as ThemedActivity).startFilesForResult(launcher, input)
 
 // Write an export to the document the user picked. Blank content means the state it
 // was built from died with the process: refuse instead of truncating the picked file

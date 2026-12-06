@@ -12,9 +12,8 @@ import io.nekohasekai.sagernet.database.ProfileRepository
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -157,7 +156,7 @@ class ConfigurationViewModel(private val handle: SavedStateHandle) : HostedViewM
             val preferred = selectedGroupId.takeIf { it > 0L } ?: argGroupId
             var handedOver = false
             try {
-                val loaded = withContext(Dispatchers.IO) {
+                val loaded = onIoDispatcher {
                     var newGroupList = ArrayList(GroupRepository.getAllGroups())
                     if (newGroupList.isEmpty()) {
                         // 走 GroupManager 的锁内双检创建：直接写 DAO 时，并发 reload 或与

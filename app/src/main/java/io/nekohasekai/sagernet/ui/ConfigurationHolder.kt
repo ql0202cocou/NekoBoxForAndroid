@@ -1,7 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
 import android.graphics.Color
-import android.text.format.Formatter
 import android.view.MenuItem
 import android.view.View
 import android.widget.ImageView
@@ -32,19 +31,19 @@ import io.nekohasekai.sagernet.ktx.showAllowingStateLoss
 import io.nekohasekai.sagernet.ktx.snackbar
 import io.nekohasekai.sagernet.ktx.startFilesForResult
 import io.nekohasekai.sagernet.ktx.tryToShow
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import io.nekohasekai.sagernet.ui.ConfigurationFragment.SelectCallback
 import io.nekohasekai.sagernet.ui.StatusColors.latencyColor
 import io.nekohasekai.sagernet.ui.StatusColors.statusErrorColor
 import io.nekohasekai.sagernet.ui.profile.settingIntent
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.Protocols.getProtocolColor
 import io.nekohasekai.sagernet.bg.ServiceRegistry
+import io.nekohasekai.sagernet.ktx.formatTraffic
 
 class ConfigurationHolder(
     private val groupFragment: ProfileListFragment, val view: View
@@ -182,7 +181,7 @@ class ConfigurationHolder(
         // bindJob 被下一次 bind / 回收 / 视图销毁取消，所以回填时 holder 一定还绑着这个节点
         val selectedItemId = groupFragment.selectedItem?.id
         bindJob = viewScope.launch {
-            val (selected, started) = withContext(Dispatchers.IO) {
+            val (selected, started) = onIoDispatcher {
                 val selected = (selectedItemId ?: DataStore.selectedProxy) == proxyEntity.id
                 val started =
                     selected && ServiceRegistry.state.started && DataStore.currentProfile == proxyEntity.id
@@ -247,11 +246,7 @@ class ConfigurationHolder(
         val showTraffic = rx + tx != 0L
         trafficText.isVisible = showTraffic
         if (showTraffic) {
-            trafficText.text = view.context.getString(
-                R.string.traffic,
-                Formatter.formatFileSize(view.context, tx),
-                Formatter.formatFileSize(view.context, rx)
-            )
+            trafficText.text = view.context.formatTraffic(tx, rx)
         }
 
         var address = proxyEntity.displayAddress()
@@ -311,7 +306,7 @@ class ConfigurationHolder(
     }
 
     fun export(link: String) {
-        (groupFragment.activity as MainActivity).snackbar(exportToClipboard(link)).show()
+        groupFragment.snackbar(exportToClipboard(link)).show()
     }
 
     // 导出配置走构建流程，要读节点库（buildConfig），不能在主线程做：IO 线程生成，回主线程复制或选文件。
@@ -320,12 +315,12 @@ class ConfigurationHolder(
         val entity = entity
         viewScope.launch {
             val cfg = try {
-                withContext(Dispatchers.IO) { entity.exportConfig() }
+                onIoDispatcher { entity.exportConfig() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Logs.w(e)
-                (groupFragment.activity as MainActivity).snackbar(e.readableMessage).show()
+                groupFragment.snackbar(e.readableMessage).show()
                 return@launch
             }
             if (toFile) {
@@ -352,7 +347,7 @@ class ConfigurationHolder(
             }
         } catch (e: Exception) {
             Logs.w(e)
-            (groupFragment.activity as MainActivity).snackbar(e.readableMessage).show()
+            groupFragment.snackbar(e.readableMessage).show()
             return true
         }
         return true

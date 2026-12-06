@@ -30,7 +30,6 @@ import libcore.Libcore
 import moe.matsuri.nb4a.plugin.Plugins
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val REPO_URL = "https://github.com/ql0202cocou/NekoBoxForAndroid"
 
@@ -57,7 +56,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Default) {
             val license = view.context.assets.open("LICENSE").bufferedReader().use { it.readText() }
-            withContext(Dispatchers.Main.immediate) {
+            onMainDispatcher {
                 binding.license.text = license
                 Linkify.addLinks(binding.license, Linkify.EMAIL_ADDRESSES or Linkify.WEB_URLS)
             }

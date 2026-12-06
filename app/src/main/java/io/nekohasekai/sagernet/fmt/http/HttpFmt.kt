@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.fmt.http
 
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.fmt.v2ray.isTLS
 import io.nekohasekai.sagernet.fmt.v2ray.setTLS
 import io.nekohasekai.sagernet.ktx.urlSafe
@@ -21,7 +22,7 @@ fun parseHttp(link: String): HttpBean {
         setTLS(httpUrl.scheme == "https")
         if (isTLS()) {
             httpUrl.queryParameter("allowInsecure")?.let {
-                if (it == "1" || it == "true") allowInsecure = true
+                if (it.isLinkFlagTrue()) allowInsecure = true
             }
             httpUrl.queryParameter("cert")?.let {
                 certificates = it

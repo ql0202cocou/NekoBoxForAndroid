@@ -10,13 +10,13 @@ import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.bg.ServiceRegistry
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import libcore.HTTPClient
 import libcore.Libcore
@@ -175,7 +175,7 @@ private suspend fun lookupViaNameserver(nameserver: String?, domain: String, ipv
     }
     val task = Libcore.startLookupHosts(servers.joinToString("\n"), domain, network)
     return try {
-        withContext(Dispatchers.IO) {
+        onIoDispatcher {
             val guard = launch { try { awaitCancellation() } finally { task.cancel() } }
             try {
                 task.await()

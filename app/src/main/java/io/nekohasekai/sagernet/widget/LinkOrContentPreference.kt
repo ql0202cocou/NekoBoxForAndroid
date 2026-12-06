@@ -32,7 +32,7 @@ constructor(
             fun validate() {
                 val link = it.text.toString()
                 // 能保存的值里只剩 http 需要警告；HttpUrl 的 scheme 恒为小写
-                val error = blockingError(link)
+                val error = subscriptionLinkError(link)
                     ?: if (link.toHttpUrlOrNull()?.scheme == "http") app.getString(R.string.cleartext_http_warning)
                     else null
                 linkLayout.error = error
@@ -47,15 +47,12 @@ constructor(
 
     // 输入框里的提示不拦保存，这里把真正用不了的值挡在保存前；http 只是警告，照常保存
     override fun callChangeListener(newValue: Any?): Boolean {
-        val error = blockingError(newValue as? String ?: "")
+        val error = subscriptionLinkError(newValue as? String ?: "")
         if (error != null) {
             Toast.makeText(context, error, Toast.LENGTH_LONG).show()
             return false
         }
         return super.callChangeListener(newValue)
     }
-
-    // 规则与保存前的检查共用，见 subscriptionLinkError。null 表示可以保存
-    private fun blockingError(link: String): String? = subscriptionLinkError(link)
 
 }

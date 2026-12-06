@@ -8,6 +8,7 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.snackbar.Snackbar
@@ -63,6 +64,16 @@ abstract class ThemedActivity : AppCompatActivity {
     }
 
     internal open fun snackbarInternal(text: CharSequence): Snackbar = throw NotImplementedError()
+
+    // 二级页面的工具栏：左上角是关闭（X），点它走返回路径（见 onSupportNavigateUp）
+    protected fun setupCloseToolbar(toolbar: Toolbar, @StringRes titleRes: Int? = null) {
+        setSupportActionBar(toolbar)
+        supportActionBar?.apply {
+            titleRes?.let { setTitle(it) }
+            setDisplayHomeAsUpEnabled(true)
+            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
+        }
+    }
 
     override fun onSupportNavigateUp(): Boolean {
         // the toolbar X takes the back path, so guardUnsavedChanges covers it too;

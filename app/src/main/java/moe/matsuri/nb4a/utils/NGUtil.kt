@@ -3,7 +3,6 @@ package moe.matsuri.nb4a.utils
 import android.content.Context
 import android.util.Base64
 import io.nekohasekai.sagernet.ktx.Logs
-import java.net.URLDecoder
 
 // Copy form v2rayNG to parse their stupid format
 
@@ -59,18 +58,10 @@ object NGUtil {
         }
     }
 
-    fun isIpv4Address(value: String): Boolean {
-        val regV4 = Regex("^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])$")
-        return regV4.matches(value)
-    }
+    // 配置生成与测速每个节点都会走到这里，正则只编译一次
+    private val regV4 = Regex("^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])$")
 
-    fun urlDecode(url: String): String {
-        return try {
-            URLDecoder.decode(url, "UTF-8")
-        } catch (e: Exception) {
-            url
-        }
-    }
+    fun isIpv4Address(value: String): Boolean = regV4.matches(value)
 
     /**
      * readTextFromAssets

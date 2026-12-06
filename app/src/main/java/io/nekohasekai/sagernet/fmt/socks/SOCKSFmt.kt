@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.fmt.socks
 
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.ktx.decodeBase64UrlSafe
 import io.nekohasekai.sagernet.ktx.toLink
 import io.nekohasekai.sagernet.ktx.unUrlSafe
@@ -40,7 +41,7 @@ fun parseSOCKS(link: String): SOCKSBean {
             }
         }
         url.queryParameter("uot")?.let {
-            if (it == "1" || it == "true") sUoT = true
+            if (it.isLinkFlagTrue()) sUoT = true
         }
     }
 }

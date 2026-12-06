@@ -5,15 +5,12 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.GroupRepository
 import io.nekohasekai.sagernet.database.ProfileRepository
-import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.displayType
 import io.nekohasekai.sagernet.ktx.confirm
 import io.nekohasekai.sagernet.ktx.displayName
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
-import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import moe.matsuri.nb4a.Protocols
 
 /**
  * 配置页菜单里对当前分组的维护操作：清除流量、清除测试结果、删除不可用、去重
@@ -46,17 +43,17 @@ class GroupMaintenance(private val fragment: ConfigurationFragment) {
     fun clearTestResults() {
         // 进程级：清除测试结果落库，页面离开也要写完，不碰界面
         runOnDefaultDispatcher {
-            val toClear = ProfileRepository.getProfilesByGroup(GroupRepository.currentGroupId())
-                .filter { it.status != 0 }
+            val groupId = GroupRepository.currentGroupId()
+            val toClear = ProfileRepository.getProfilesByGroup(groupId).filter { it.status != 0 }
             ProfileRepository.clearTestResults(toClear)
-            // 单列写库不会发通知，这里手动刷新列表
-            for (profile in toClear) ProfileRepository.postUpdate(profile)
+            // 单列写库不会发通知；与分组测试一样整组重读一次，不逐行刷新
+            if (toClear.isNotEmpty()) GroupRepository.postReload(groupId)
         }
     }
 
     fun deleteUnavailable() {
         fragment.viewLifecycleOwner.lifecycleScope.launch {
-            val toClear = withContext(Dispatchers.IO) {
+            val toClear = onIoDispatcher {
                 ProfileRepository.getProfilesByGroup(GroupRepository.currentGroupId())
                     .filter { it.status != 0 && it.status != 1 }
             }
@@ -73,17 +70,11 @@ class GroupMaintenance(private val fragment: ConfigurationFragment) {
 
     fun removeDuplicates() {
         fragment.viewLifecycleOwner.lifecycleScope.launch {
-            val toClear = withContext(Dispatchers.IO) {
+            val toClear = onIoDispatcher {
                 val profiles = ProfileRepository.getProfilesByGroup(GroupRepository.currentGroupId())
-                val duplicates = mutableListOf<ProxyEntity>()
-                val uniqueProxies = LinkedHashSet<Protocols.Deduplication>()
-                for (pf in profiles) {
-                    val proxy = Protocols.Deduplication(pf.requireBean())
-                    if (!uniqueProxies.add(proxy)) {
-                        duplicates += pf
-                    }
-                }
-                duplicates
+                // 与订阅去重同一判定（AbstractBean.comparisonKey），保留每组的第一个
+                val seen = HashSet<Any>()
+                profiles.filterNot { seen.add(it.requireBean().comparisonKey()) }
             }
             if (toClear.isNotEmpty()) {
                 // 最多列出 20 个，再多的用省略号代替

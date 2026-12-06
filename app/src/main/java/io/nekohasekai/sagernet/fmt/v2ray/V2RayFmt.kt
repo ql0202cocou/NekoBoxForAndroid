@@ -7,6 +7,7 @@ import com.google.gson.annotations.SerializedName
 import io.nekohasekai.sagernet.fmt.SING_BOX_VMESS_SECURITIES
 import io.nekohasekai.sagernet.fmt.buildSingBoxOutboundTLS
 import io.nekohasekai.sagernet.fmt.http.HttpBean
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.fmt.requireSingBoxValue
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.ktx.*
@@ -205,7 +206,7 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
         "tls", "reality" -> {
             security = "tls"
             url.queryParameter("allowInsecure")?.let {
-                allowInsecure = it == "1" || it == "true"
+                allowInsecure = it.isLinkFlagTrue()
             }
             url.queryParameter("sni")?.let {
                 sni = it
@@ -336,7 +337,7 @@ private fun tryResolveVmess4Kitsunebi(server: String): VMessBean {
         url.queryParameter("path")?.apply { path = this }
         url.queryParameter("tls")?.apply { security = "tls" }
         url.queryParameter("allowInsecure")
-            ?.apply { if (this == "1" || this == "true") allowInsecure = true }
+            ?.apply { if (isLinkFlagTrue()) allowInsecure = true }
         url.queryParameter("obfs")?.apply {
             // Kitsunebi 链接带不了 XHTTP 的参数
             type = requireV2RayTransportWithoutXhttp(this)
@@ -363,10 +364,13 @@ fun parseV2RayN(link: String): VMessBean {
     return parseV2RayNJson(result)
 }
 
+// v2rayN JSON 的解析与生成共用一个默认配置的 Gson，不在每条 vmess 链接上重建
+private val v2rayNGson = Gson()
+
 // 解码后的 v2rayN JSON 分享内容（拆出来便于 JVM 单测，base64 解码走 JNI）
 internal fun parseV2RayNJson(result: String): VMessBean {
     val bean = VMessBean()
-    val vmessQRCode = Gson().fromJson(result, VmessQRCode::class.java)
+    val vmessQRCode = v2rayNGson.fromJson(result, VmessQRCode::class.java)
 
     // Although VmessQRCode fields are non null, looks like Gson may still create null fields
     if (vmessQRCode.add.isNullOrEmpty()
@@ -479,7 +483,7 @@ fun VMessBean.toV2rayN(): String = "vmess://" + NGUtil.encode(toV2rayNJson())
 // v2rayN 分享内容的 JSON（拆出来便于 JVM 单测，base64 编码走 android.util.Base64）
 internal fun VMessBean.toV2rayNJson(): String {
     val bean = this
-    return Gson().toJson(VmessQRCode().apply {
+    return v2rayNGson.toJson(VmessQRCode().apply {
         v = "2"
         ps = bean.name
         add = bean.serverAddress
@@ -772,9 +776,9 @@ fun muxProtocolName(type: Int): String = when (type) {
 }
 
 fun muxProtocolType(name: String?): Int = when (name) {
-    "smux" -> 1
-    "yamux" -> 2
-    else -> 0
+    "smux" -> MUX_SMUX
+    "yamux" -> MUX_YAMUX
+    else -> MUX_H2MUX
 }
 
 // StandardV2RayBean.packetEncoding <-> 分享链接 / sing-box 的 packet encoding 名；

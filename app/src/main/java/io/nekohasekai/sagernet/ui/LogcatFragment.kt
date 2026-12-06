@@ -19,7 +19,6 @@ import io.nekohasekai.sagernet.widget.hostMainScrollable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import libcore.Libcore
 import moe.matsuri.nb4a.utils.SendLog
 
@@ -86,7 +85,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
             context.getColorAttr(androidx.appcompat.R.attr.colorError),
             context.getColorAttr(com.google.android.material.R.attr.colorOutline),
         )
-        val span = withContext(Dispatchers.IO) {
+        val span = onIoDispatcher {
             SpannableString(String(SendLog.getNekoLog(50 * 1024))).also { span ->
                 forEachLogLine(span) { start, end ->
                     val color = getColorForLine(span.substring(start, end), colors)
@@ -123,12 +122,12 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
                             process.destroy()
                         }
                     } catch (e: Exception) {
-                        withContext(Dispatchers.Main.immediate) {
+                        onMainDispatcher {
                             snackbar(e.readableMessage).show()
                         }
                         return@launch
                     }
-                    withContext(Dispatchers.Main.immediate) {
+                    onMainDispatcher {
                         binding.textview.text = ""
                         binding.logEmpty.setPlaceholderVisible(true)
                     }
@@ -142,7 +141,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
                     // 同上：失败只提示，协程里漏出的异常会让整个应用崩溃
                     try {
                         val logFile = SendLog.prepareLog("NB4A")
-                        withContext(Dispatchers.Main.immediate) {
+                        onMainDispatcher {
                             SendLog.shareLog(context, logFile)
                         }
                     } catch (e: CancellationException) {
@@ -150,7 +149,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
                         throw e
                     } catch (e: Exception) {
                         Logs.w(e)
-                        withContext(Dispatchers.Main.immediate) {
+                        onMainDispatcher {
                             snackbar(e.readableMessage).show()
                         }
                     }

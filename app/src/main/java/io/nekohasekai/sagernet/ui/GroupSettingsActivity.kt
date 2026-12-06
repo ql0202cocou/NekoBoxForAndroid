@@ -226,12 +226,7 @@ class GroupSettingsActivity(
         beginEditorSession(savedInstanceState)
         super.onCreate(savedInstanceState)
         if (finishIfEditorSessionLost()) return
-        setSupportActionBar(findViewById(R.id.toolbar))
-        supportActionBar?.apply {
-            setTitle(R.string.group_settings)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(findViewById(R.id.toolbar), R.string.group_settings)
 
         guardUnsavedChanges(::needSave) { UnsavedChangesDialogFragment().apply { key() } }
 

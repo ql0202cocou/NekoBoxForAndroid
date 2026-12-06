@@ -42,14 +42,13 @@ import io.nekohasekai.sagernet.ktx.fadeDuration
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.exportToClipboard
 import io.nekohasekai.sagernet.ktx.setPlaceholderVisible
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.padForSystemBars
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
 // AppListActivity（路由规则的应用列表）与 AppManagerActivity（分应用代理）共用的
@@ -274,9 +273,9 @@ abstract class AppSelectActivity : ThemedActivity() {
             // 包列表读取失败（如权限被拒）时不能让异常冲出协程闪退：记日志，
             // 保持现有列表，走下面的空列表占位
             try {
-                withContext(Dispatchers.IO) { PackageCache.awaitLoadSync() }
+                onIoDispatcher { PackageCache.awaitLoadSync() }
                 initProxiedUids()
-                withContext(Dispatchers.IO) { appsAdapter.reload() }
+                onIoDispatcher { appsAdapter.reload() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -315,12 +314,7 @@ abstract class AppSelectActivity : ThemedActivity() {
             startActivity(intent)
         }
 
-        setSupportActionBar(views.toolbar)
-        supportActionBar?.apply {
-            setTitle(titleRes)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(views.toolbar, titleRes)
 
         views.list.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
         views.list.itemAnimator = DefaultItemAnimator()

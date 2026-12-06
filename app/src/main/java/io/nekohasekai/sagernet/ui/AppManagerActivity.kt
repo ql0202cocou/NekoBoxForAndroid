@@ -11,9 +11,8 @@ import io.nekohasekai.sagernet.databinding.LayoutAppsBinding
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.confirm
-import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import moe.matsuri.nb4a.utils.NGUtil
 
 // 设置里的分应用代理，勾选结果写回 DataStore.individual
@@ -64,7 +63,7 @@ class AppManagerActivity : AppSelectActivity() {
             if (!appsLoaded) return@confirm
             // 内置包名清单在 APK assets 里，放到 IO 上读；proxiedUids 只在主线程改
             lifecycleScope.launch {
-                val needProxyAppsList = withContext(Dispatchers.IO) { getAutoProxyApps("") }
+                val needProxyAppsList = onIoDispatcher { getAutoProxyApps("") }
                 if (needProxyAppsList == null) {
                     // 清单读不出来时不动现有勾选，否则代理模式只剩 uid 1000，绕过模式全选
                     Snackbar.make(binding.root, R.string.auto_select_proxy_apps_failed, Snackbar.LENGTH_LONG).show()

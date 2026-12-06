@@ -59,11 +59,7 @@ class ScannerActivity : ThemedActivity(),
 
         if (Build.VERSION.SDK_INT >= 25) getSystemService<ShortcutManager>()!!.reportShortcutUsed("scan")
         setContentView(binding.root)
-        setSupportActionBar(binding.appbar.toolbar)
-        supportActionBar?.apply {
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(binding.appbar.toolbar)
 
         // 二维码库
         initCameraScan()

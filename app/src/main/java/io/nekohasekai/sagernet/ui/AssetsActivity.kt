@@ -64,12 +64,7 @@ class AssetsActivity : ThemedActivity() {
         val binding = layout
         setContentView(binding.root)
 
-        setSupportActionBar(binding.appbar.toolbar)
-        supportActionBar?.apply {
-            setTitle(R.string.route_assets)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(binding.appbar.toolbar, R.string.route_assets)
 
         binding.recyclerView.layoutManager = FixedLinearLayoutManager(binding.recyclerView)
         binding.recyclerView.padForSystemBars()
@@ -333,11 +328,7 @@ class AssetsActivity : ThemedActivity() {
                     runCatching {
                         updateAsset(targetFile, localVersion)
                     }.onFailure {
-                        onMainDispatcher {
-                            if (!isFinishing && !isDestroyed) {
-                                alert(it.readableMessage).tryToShow()
-                            }
-                        }
+                        onLiveActivity { alert(it.readableMessage).tryToShow() }
                     }
 
                     onMainDispatcher {

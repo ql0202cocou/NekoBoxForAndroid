@@ -14,13 +14,12 @@ import io.nekohasekai.sagernet.fmt.TAG_PROXY
 import io.nekohasekai.sagernet.fmt.TrafficTotals
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 
 class TrafficLooper(private val data: BaseService.Data, private val owner: ProxyInstance) {
@@ -70,15 +69,15 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
     }
 
     // ACTION_SHUTDOWN 不走正常关停，只在有限时间内保存已采样的增量。
-    suspend fun persistStats(): Unit = withContext(Dispatchers.IO) {
-        val active = accounting ?: return@withContext
+    suspend fun persistStats(): Unit = onIoDispatcher {
+        val active = accounting ?: return@onIoDispatcher
         if (DataStore.profileTrafficStatistics) persistIncrements(active)
     }
 
     // 销毁期间 data.proxy 可能已清空或换代，节点绑定与恢复世代始终取自这次运行。
-    private suspend fun flushStats(): List<TrafficData> = withContext(Dispatchers.IO) {
-        val accounting = accounting ?: return@withContext emptyList()
-        if (!DataStore.profileTrafficStatistics) return@withContext emptyList()
+    private suspend fun flushStats(): List<TrafficData> = onIoDispatcher {
+        val accounting = accounting ?: return@onIoDispatcher emptyList()
+        if (!DataStore.profileTrafficStatistics) return@onIoDispatcher emptyList()
         persistIncrements(accounting)
         TrafficAccounting.rowsToPersist(owner.config.traffic.tags, accounting.snapshot()).toTrafficData()
     }
@@ -102,7 +101,7 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         if (now >= nextCheckpointAt) {
             nextCheckpointAt = now + CHECKPOINT_INTERVAL_MS
             try {
-                withContext(Dispatchers.IO) {
+                onIoDispatcher {
                     if (DataStore.profileTrafficStatistics) persistIncrements(accounting)
                 }
             } catch (e: CancellationException) {

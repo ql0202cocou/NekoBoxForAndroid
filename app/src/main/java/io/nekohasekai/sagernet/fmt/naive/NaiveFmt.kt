@@ -5,6 +5,7 @@ import io.nekohasekai.sagernet.fmt.ExternalDialTarget
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.fmt.dialAddress
 import io.nekohasekai.sagernet.fmt.dialPort
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.utils.JavaUtil.gson
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -28,7 +29,7 @@ fun parseNaive(link: String): NaiveBean {
         extraHeaders = url.queryParameter("extra-headers")?.replace("\r\n", "\n")
         insecureConcurrency = url.queryParameter("insecure-concurrency")?.toIntOrNull()
         url.queryParameter("uot")?.let {
-            if (it == "1" || it == "true") sUoT = true
+            if (it.isLinkFlagTrue()) sUoT = true
         }
         name = url.fragment
         initializeDefaultValues()

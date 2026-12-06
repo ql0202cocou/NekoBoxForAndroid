@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.fmt.ExternalServerResolver
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.fmt.buildSingBoxOutboundTLS
 import io.nekohasekai.sagernet.fmt.effectiveAllowInsecure
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.fmt.shownSingBoxValue
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.SingBoxOptions
@@ -105,7 +106,7 @@ private fun HysteriaBean.applyCommonQuery(link: HttpUrl) {
         serverPorts = it
     }
     link.queryParameter("insecure")?.also {
-        allowInsecure = it == "1" || it == "true"
+        allowInsecure = it.isLinkFlagTrue()
     }
     // 自定义 CA，自家参数（与 tuic 的 "ca" 同名）
     link.queryParameter("ca")?.also {
@@ -415,8 +416,7 @@ fun HysteriaBean.buildHysteria1Config(
 fun isMultiPort(hyAddr: String): Boolean {
     if (!hyAddr.contains(":")) return false
     val p = hyAddr.substringAfterLast(":")
-    if (p.contains("-") || p.contains(",")) return true
-    return false
+    return p.contains("-") || p.contains(",")
 }
 
 // Same parser as everywhere else; a value the editor would have rejected keeps
@@ -424,10 +424,7 @@ fun isMultiPort(hyAddr: String): Boolean {
 fun getFirstPort(portStr: String): Int =
     runCatching { parseHysteriaPorts(portStr).first().first }.getOrDefault(443)
 
-fun HysteriaBean.canUseSingBox(): Boolean {
-    if (protocol != HysteriaBean.PROTOCOL_UDP) return false
-    return true
-}
+fun HysteriaBean.canUseSingBox(): Boolean = protocol == HysteriaBean.PROTOCOL_UDP
 
 fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean, globalAllowInsecure: Boolean): SingBoxOptions.SingBoxOption {
     val ports = parseHysteriaPorts(bean.serverPorts)

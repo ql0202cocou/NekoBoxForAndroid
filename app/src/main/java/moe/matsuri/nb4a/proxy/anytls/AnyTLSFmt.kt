@@ -5,6 +5,7 @@ import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.fmt.SING_BOX_UTLS_FINGERPRINTS
 import io.nekohasekai.sagernet.fmt.buildAnyTLSCompatibilityTLS
 import io.nekohasekai.sagernet.fmt.buildSingBoxOutboundTLS
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.ktx.linkBuilder
 import io.nekohasekai.sagernet.ktx.toLink
 import io.nekohasekai.sagernet.ktx.urlSafe
@@ -124,7 +125,7 @@ fun parseAnytls(url: String): AnyTLSBean {
         password = link.username
         sni = link.queryParameter("sni") ?: ""
         link.queryParameter("insecure")?.also {
-            allowInsecure = it == "1" || it == "true"
+            allowInsecure = it.isLinkFlagTrue()
         }
         link.queryParameter("fp")?.let {
             utlsFingerprint = it

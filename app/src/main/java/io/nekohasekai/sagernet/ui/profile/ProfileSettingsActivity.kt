@@ -112,12 +112,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
             return
         }
         editor.loadProxyEntity(EditorCache.editingId)
-        setSupportActionBar(findViewById(R.id.toolbar))
-        supportActionBar?.apply {
-            setTitle(R.string.profile_config)
-            setDisplayHomeAsUpEnabled(true)
-            setHomeAsUpIndicator(R.drawable.ic_navigation_close)
-        }
+        setupCloseToolbar(findViewById(R.id.toolbar), R.string.profile_config)
 
         guardUnsavedChanges({ EditorCache.dirty }) { UnsavedChangesDialogFragment().apply { key() } }
 
@@ -219,9 +214,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         val decision = decideEditorCore(probe, profileCore)
         if (decision is CoreDecision.Rejected) {
             onLiveActivity {
-                MaterialAlertDialogBuilder(this@ProfileSettingsActivity).setTitle(R.string.error_title)
-                    .setMessage(coreRejectionMessage(decision, probe))
-                    .setPositiveButton(android.R.string.ok, null).show()
+                alert(coreRejectionMessage(decision, probe)).show()
             }
             return
         }

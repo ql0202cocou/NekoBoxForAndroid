@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.fmt.dialAddress
 import io.nekohasekai.sagernet.fmt.dialPort
 import io.nekohasekai.sagernet.fmt.effectiveAllowInsecure
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.Protocols
 import moe.matsuri.nb4a.utils.JavaUtil
@@ -26,7 +27,7 @@ fun parseTrojanGo(server: String): TrojanGoBean {
             sni = it
         }
         link.queryParameter("allowInsecure")?.let {
-            if (it == "1" || it == "true") allowInsecure = true
+            if (it.isLinkFlagTrue()) allowInsecure = true
         }
         link.queryParameter("type")?.let { lType ->
             type = lType

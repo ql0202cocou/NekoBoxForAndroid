@@ -12,6 +12,9 @@ import io.nekohasekai.sagernet.fmt.v2ray.requireXhttpComplete
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
 import moe.matsuri.nb4a.utils.Util
 
+// 分享链接里的布尔参数（allowInsecure、uot 等）：只认 "1" 与 "true"
+fun String.isLinkFlagTrue() = this == "1" || this == "true"
+
 // 旧客户端必须在选择解码器前拒绝带独立策略的节点。
 private const val ANYTLS_SHARE_TYPE = "anytls-v2"
 

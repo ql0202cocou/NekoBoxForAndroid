@@ -10,10 +10,9 @@ import io.nekohasekai.sagernet.database.ProfileRepository
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
-import kotlinx.coroutines.Dispatchers
+import io.nekohasekai.sagernet.ktx.onIoDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * 分组页的页面级状态，旋转时留存、页面真正关闭时随 [onCleared] 清掉：
@@ -92,7 +91,7 @@ class GroupViewModel(private val handle: SavedStateHandle) : ListViewModel<Group
     fun reload() {
         viewModelScope.launch {
             val gen = ++reloadGen
-            val groups = withContext(Dispatchers.IO) {
+            val groups = onIoDispatcher {
                 val groups = GroupRepository.getAllGroups().toMutableList()
                 val ungrouped = groups.find { it.ungrouped }
                 if (ungrouped != null && groups.size > 1 && ProfileRepository.countProfilesByGroup(ungrouped.id) == 0L) groups.removeAll { it.ungrouped }

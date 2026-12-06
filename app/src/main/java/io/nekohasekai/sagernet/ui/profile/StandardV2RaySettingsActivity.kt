@@ -7,7 +7,6 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.EditorCache
@@ -31,6 +30,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.isRealityShortId
 import io.nekohasekai.sagernet.fmt.v2ray.normalizedXhttpPath
 import io.nekohasekai.sagernet.fmt.v2ray.v2rayTransportOrNull
 import io.nekohasekai.sagernet.fmt.v2ray.xhttpParametersLost
+import io.nekohasekai.sagernet.ktx.alert
 import io.nekohasekai.sagernet.ktx.toStringPretty
 import io.nekohasekai.sagernet.ktx.userMessage
 import io.nekohasekai.sagernet.ktx.xhttpSettingsError
@@ -308,9 +308,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         val canonical = try {
             canonicalXhttpExtra(edited)
         } catch (e: InvalidXhttpExtraException) {
-            MaterialAlertDialogBuilder(this@StandardV2RaySettingsActivity).setTitle(R.string.error_title)
-                .setMessage(e.userMessage)
-                .setPositiveButton(android.R.string.ok, null).show()
+            alert(e.userMessage).show()
             return@launchInSession
         }
         if (canonical != xhttpExtra.readStringFromCache()) {

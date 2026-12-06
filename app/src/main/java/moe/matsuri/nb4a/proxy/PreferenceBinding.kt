@@ -19,7 +19,7 @@ class PreferenceBinding(
     var pf: PreferenceFragmentCompat? = null
 ) {
 
-    var cacheName = fieldName
+    val cacheName = fieldName
     var disable = false
 
     fun readStringFromCache(): String {
@@ -30,20 +30,20 @@ class PreferenceBinding(
         return EditorCache.profileCacheStore.getBoolean(cacheName, false)
     }
 
-    fun readStringToIntFromCache(): Int {
-        val value = EditorCache.profileCacheStore.getString(cacheName)?.toIntOrNull() ?: 0
-//        Logs.d("readStringToIntFromCache $value $cacheName -> $fieldName")
-        return value
+    fun readStringToIntFromCache(): Int =
+        EditorCache.profileCacheStore.getString(cacheName)?.toIntOrNull() ?: 0
+
+    // bean 上没有这个字段时返回 null，读写都跳过
+    private fun field() = try {
+        bean!!.javaClass.getField(fieldName)
+    } catch (e: Exception) {
+        Logs.d("binding no field: ${e.readableMessage}")
+        null
     }
 
     fun fromCache() {
         if (disable) return
-        val f = try {
-            bean!!.javaClass.getField(fieldName)
-        } catch (e: Exception) {
-            Logs.d("binding no field: ${e.readableMessage}")
-            return
-        }
+        val f = field() ?: return
         when (type) {
             Type.Text -> f.set(bean, readStringFromCache())
             Type.TextToInt -> f.set(bean, readStringToIntFromCache())
@@ -53,23 +53,16 @@ class PreferenceBinding(
 
     fun writeToCache() {
         if (disable) return
-        val f = try {
-            bean!!.javaClass.getField(fieldName)
-        } catch (e: Exception) {
-            Logs.d("binding no field: ${e.readableMessage}")
-            return
-        }
+        val f = field() ?: return
         val value = f.get(bean)
         when (type) {
             Type.Text -> {
                 if (value is String) {
-//                    Logs.d("writeToCache TEXT $value $cacheName -> $fieldName")
                     EditorCache.profileCacheStore.putString(cacheName, value)
                 }
             }
             Type.TextToInt -> {
                 if (value is Int) {
-//                    Logs.d("writeToCache TEXT2INT $value $cacheName -> $fieldName")
                     EditorCache.profileCacheStore.putString(cacheName, value.toString())
                 }
             }

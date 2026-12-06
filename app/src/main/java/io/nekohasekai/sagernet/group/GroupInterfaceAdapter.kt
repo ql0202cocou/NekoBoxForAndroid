@@ -7,7 +7,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.ktx.Logs
-import io.nekohasekai.sagernet.ktx.onMainDispatcher
+import io.nekohasekai.sagernet.ktx.onLiveActivity
 import io.nekohasekai.sagernet.ktx.runOnMainDispatcher
 import io.nekohasekai.sagernet.ktx.tryResume
 import io.nekohasekai.sagernet.ui.ThemedActivity
@@ -74,12 +74,10 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
         byUser: Boolean,
     ) {
         if (changed == 0 && duplicate.isEmpty()) {
-            if (byUser) onMainDispatcher {
-                if (!context.isFinishing && !context.isDestroyed) {
-                    context.snackbar(
-                        context.getString(R.string.group_no_difference, group.displayName())
-                    ).show()
-                }
+            if (byUser) context.onLiveActivity {
+                context.snackbar(
+                    context.getString(R.string.group_no_difference, group.displayName())
+                ).show()
             }
             return
         }
@@ -112,18 +110,12 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
     }
 
     override suspend fun onUpdateFailure(group: ProxyGroup, message: String) {
-        onMainDispatcher {
-            if (!context.isFinishing && !context.isDestroyed) {
-                context.snackbar(message).show()
-            }
-        }
+        context.onLiveActivity { context.snackbar(message).show() }
     }
 
     override suspend fun onUpdateSuperseded(group: ProxyGroup) {
-        onMainDispatcher {
-            if (!context.isFinishing && !context.isDestroyed) {
-                context.snackbar(context.getString(R.string.group_update_superseded, group.displayName())).show()
-            }
+        context.onLiveActivity {
+            context.snackbar(context.getString(R.string.group_update_superseded, group.displayName())).show()
         }
     }
 
