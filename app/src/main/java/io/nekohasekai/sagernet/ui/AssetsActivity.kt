@@ -102,6 +102,8 @@ class AssetsActivity : ThemedActivity() {
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val index = viewHolder.bindingAdapterPosition
+                // 滑出动画期间列表可能已重新列目录，这一行已不在列表里
+                if (index == RecyclerView.NO_POSITION) return
                 adapter.remove(index)
                 undoManager.remove(index to (viewHolder as AssetHolder).file)
             }
@@ -181,8 +183,11 @@ class AssetsActivity : ThemedActivity() {
                     }
                     publishAsset(tmpFile, outFile, "Custom")
 
-                    adapter.reloadAssets()
-                    if (isCertificate) onLiveActivity { needRestart() }
+                    // reloadAssets 只能在主线程调用（它读写 reloadJob）；页面已销毁时不必刷新
+                    onLiveActivity {
+                        adapter.reloadAssets()
+                        if (isCertificate) needRestart()
+                    }
                 } catch (e: Exception) {
                     Logs.w(e)
                     // tryToShow, not show: this runs on appScope and the
