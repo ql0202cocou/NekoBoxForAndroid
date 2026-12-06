@@ -88,13 +88,14 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
 
     val alwaysShowAddress by lazy { DataStore.alwaysShowAddress }
 
+    /**
+     * 正在显示的分组页；视图还没建好或这一页的 Fragment 还没创建时为 null。
+     * 按 groupPager.currentItem 取：选择模式下 DataStore.selectedGroup 不更新，按它找页会找到别的分组
+     */
     fun getCurrentGroupFragment(): ProfileListFragment? {
-        return try {
-            childFragmentManager.findFragmentByTag("f" + DataStore.selectedGroup) as ProfileListFragment?
-        } catch (e: Exception) {
-            Logs.e(e)
-            null
-        }
+        if (!::groupPager.isInitialized || !::adapter.isInitialized) return null
+        val id = adapter.groupList.getOrNull(groupPager.currentItem)?.id ?: return null
+        return childFragmentManager.findFragmentByTag("f$id") as? ProfileListFragment
     }
 
     /**
@@ -102,15 +103,8 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
      * 主界面没有 CoordinatorLayout（嵌套滚动要一路传到外层给 Dock 与状态卡片），
      * AppBarLayout 的抬升不会自己触发，由这个控制器驱动；各页的列表经 hostMainScrollable(lift = appBarLift)
      * （选择模式没有 Dock，直接 follow）订阅滚动。
-     * 按 groupPager.currentItem 取当前页：选择模式下 DataStore.selectedGroup 不更新，
-     * getCurrentGroupFragment 不适用
      */
-    val appBarLift = AppBarLiftController {
-        if (!::groupPager.isInitialized || !::adapter.isInitialized) return@AppBarLiftController null
-        val id = adapter.groupList.getOrNull(groupPager.currentItem)?.id
-        val page = id?.let { childFragmentManager.findFragmentByTag("f$it") as? ProfileListFragment }
-        page?.listViewOrNull
-    }
+    val appBarLift = AppBarLiftController { getCurrentGroupFragment()?.listViewOrNull }
 
     /** 列表数据、选中页变了之后重新判断一次 */
     fun updateAppBarLift() = appBarLift.update()

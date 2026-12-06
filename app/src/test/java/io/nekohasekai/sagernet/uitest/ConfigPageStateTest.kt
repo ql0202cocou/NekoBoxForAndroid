@@ -349,4 +349,19 @@ class ConfigPageStateTest : UiBehaviorBase() {
         assertEquals("进程重建后仍在第二个分组", 1, restored.config().groupPager.currentItem)
         assertEquals(second, restored.config().model.selectedGroupId)
     }
+
+    @Test
+    fun selectModeCurrentPageFollowsThePagerNotTheMainSelection() {
+        UiFixtures.install()
+        val select = ui.launch<ProfileSelectActivity>()
+        val config = select.config()
+        val first = config.adapter.groupList[0].id
+        val second = config.adapter.groupList[1].id
+        // 主界面选中的是第一个分组；选择模式不改它
+        io.nekohasekai.sagernet.database.DataStore.selectedGroup = first
+        config.groupPager.setCurrentItem(1, false)
+        UiSettle.settle()
+        assertEquals("前置条件：主界面的选中分组没变", first, io.nekohasekai.sagernet.database.DataStore.selectedGroup)
+        assertSame("当前页取翻到的分组，而不是主界面的选中分组", config.page(second), config.getCurrentGroupFragment())
+    }
 }
