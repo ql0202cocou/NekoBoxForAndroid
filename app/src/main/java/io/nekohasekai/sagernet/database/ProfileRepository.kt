@@ -77,6 +77,13 @@ object ProfileRepository {
     // 重读这一行再发 onUpdated；行已不存在时什么都不发
     suspend fun postUpdate(profileId: Long) = ProfileManager.postUpdate(profileId)
 
+    // 选中的节点（DataStore.selectedProxy）换了之后刷新新旧两行：列表的选中标记在行绑定时读 selectedProxy，
+    // 不发通知就停在旧行。写入由调用方同步完成（随后往往要立即重载服务），这里只发通知，放到后台调用
+    suspend fun postSelectionChanged(previousId: Long, profileId: Long) {
+        if (previousId != profileId) postUpdate(previousId)
+        postUpdate(profileId)
+    }
+
     // 实时流量推送：记进 liveTraffic 再发 onUpdated(TrafficData)，不读库
     suspend fun postUpdate(data: TrafficData) = ProfileManager.postUpdate(data)
 

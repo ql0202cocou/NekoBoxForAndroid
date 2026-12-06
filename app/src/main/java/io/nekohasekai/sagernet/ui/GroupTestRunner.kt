@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.ui
 
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.IPv6Mode
 import io.nekohasekai.sagernet.R
@@ -35,6 +37,7 @@ import moe.matsuri.nb4a.utils.Util
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -87,22 +90,19 @@ class GroupTestRunner(private val fragment: ConfigurationFragment) {
                 }
             } catch (e: Exception) {
                 if (!isActive) return@runGroupTest false
-                val message = e.readableMessage
+                // 按异常类型与 errno 归类，不匹配报错文字：超时是 SocketTimeoutException；连接被拒、网络不可达时
+                // Android 的 IoBridge 抛 ConnectException，cause 是带 errno 的 ErrnoException
+                val errno = generateSequence<Throwable>(e) { it.cause }
+                    .firstNotNullOfOrNull { (it as? ErrnoException)?.errno }
                 profile.status = 2
-                when {
-                    !message.contains("failed:") -> profile.error =
-                        app.getString(R.string.connection_test_timeout)
-
-                    message.contains("ECONNREFUSED") -> profile.error =
-                        app.getString(R.string.connection_test_refused)
-
-                    message.contains("ENETUNREACH") -> profile.error =
-                        app.getString(R.string.connection_test_unreachable)
-
+                profile.error = when {
+                    e is SocketTimeoutException -> app.getString(R.string.connection_test_timeout)
+                    errno == OsConstants.ECONNREFUSED -> app.getString(R.string.connection_test_refused)
+                    errno == OsConstants.ENETUNREACH -> app.getString(R.string.connection_test_unreachable)
                     // 报错原文会存库并显示在卡片上，按键名脱敏后再存
                     else -> {
                         profile.status = 3
-                        profile.error = Util.redactSecrets(message)
+                        Util.redactSecrets(e.readableMessage)
                     }
                 }
             }

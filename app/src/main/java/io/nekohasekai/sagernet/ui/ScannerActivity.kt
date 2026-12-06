@@ -141,7 +141,7 @@ class ScannerActivity : ThemedActivity(),
                 outcome.subscriptions.add(e.link)
             } catch (e: Exception) {
                 Logs.w(e)
-                outcome.errors.add(e.readableMessage)
+                outcome.errors.add(e.userMessage)
             }
         }
         return outcome

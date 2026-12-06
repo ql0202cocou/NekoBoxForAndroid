@@ -25,7 +25,6 @@ import io.nekohasekai.sagernet.ktx.getColorAttr
 import io.nekohasekai.sagernet.ktx.getColour
 import io.nekohasekai.sagernet.ktx.motionDuration
 import io.nekohasekai.sagernet.ktx.onLiveView
-import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.showAllowingStateLoss
 import io.nekohasekai.sagernet.ktx.snackbar
@@ -44,6 +43,7 @@ import kotlinx.coroutines.sync.withLock
 import moe.matsuri.nb4a.Protocols.getProtocolColor
 import io.nekohasekai.sagernet.bg.ServiceRegistry
 import io.nekohasekai.sagernet.ktx.formatTraffic
+import io.nekohasekai.sagernet.ktx.userMessage
 
 class ConfigurationHolder(
     private val groupFragment: ProfileListFragment, val view: View
@@ -121,7 +121,7 @@ class ConfigurationHolder(
                     }
 
                     if (update) {
-                        ProfileRepository.postUpdate(lastSelected)
+                        ProfileRepository.postSelectionChanged(lastSelected, proxyEntity.id)
                         if (ServiceRegistry.state.canStop && groupFragment.reloadAccess.tryLock()) {
                             // reloadService 抛异常时也要还锁，否则锁永远挂着，
                             // 之后点选节点都不再触发 reload
@@ -320,7 +320,7 @@ class ConfigurationHolder(
                 throw e
             } catch (e: Exception) {
                 Logs.w(e)
-                groupFragment.snackbar(e.readableMessage).show()
+                groupFragment.snackbar(e.userMessage).show()
                 return@launch
             }
             if (toFile) {
@@ -347,7 +347,7 @@ class ConfigurationHolder(
             }
         } catch (e: Exception) {
             Logs.w(e)
-            groupFragment.snackbar(e.readableMessage).show()
+            groupFragment.snackbar(e.userMessage).show()
             return true
         }
         return true

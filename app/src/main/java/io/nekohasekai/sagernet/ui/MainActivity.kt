@@ -71,6 +71,9 @@ class MainActivity : ThemedActivity(),
     // 挂在窗口上的 Snackbar（含入场 / 退场动画期间）：状态卡片滑入 / 滑出时，它要跟着换锚点（followSnackbarAnchor）
     private var shownSnackbar: Snackbar? = null
 
+    // 本实例登记的订阅更新回调。销毁时只清自己登记的那个：重建或另一个实例先登记了，不能把它的清掉
+    private var groupInterface: GroupInterfaceAdapter? = null
+
     // 设置一级页的滚动状态等页面外状态。第一次取要在 super.onCreate() 之后（SavedStateHandle）
     private val mainModel: MainViewModel by viewModels()
 
@@ -155,7 +158,7 @@ class MainActivity : ThemedActivity(),
         changeState(BaseService.State.Idle)
         connection.connect(this, this)
         DataStore.configurationStore.registerChangeListener(this)
-        GroupRepository.userInterface = GroupInterfaceAdapter(this)
+        groupInterface = GroupInterfaceAdapter(this).also { GroupRepository.userInterface = it }
 
         if (savedInstanceState == null && intent?.action == Intent.ACTION_VIEW) {
             onNewIntent(intent)
@@ -468,10 +471,7 @@ class MainActivity : ThemedActivity(),
 
     override fun cbSelectorUpdate(previousId: Long, id: Long) {
         // 后台已保存选择；晚到的通知只刷新行，不能覆盖恢复或下一次选择。
-        runOnDefaultDispatcher {
-            if (previousId != id) ProfileRepository.postUpdate(previousId)
-            ProfileRepository.postUpdate(id)
-        }
+        runOnDefaultDispatcher { ProfileRepository.postSelectionChanged(previousId, id) }
     }
 
     // 监听器在写入线程里同步回调（DataStore 可能由 binder 线程或后台协程写入），下面的 snackbar 与重连都要在主线程做：
@@ -523,7 +523,7 @@ class MainActivity : ThemedActivity(),
     override fun onDestroy() {
         binding.root.removeCallbacks(continueNavigation)
         super.onDestroy()
-        GroupRepository.userInterface = null
+        if (GroupRepository.userInterface === groupInterface) GroupRepository.userInterface = null
         DataStore.configurationStore.unregisterChangeListener(this)
         connection.disconnect(this)
     }
