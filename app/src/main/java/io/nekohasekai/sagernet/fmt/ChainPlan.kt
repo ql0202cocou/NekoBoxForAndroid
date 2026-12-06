@@ -2,7 +2,6 @@ package io.nekohasekai.sagernet.fmt
 
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.ktx.isScopedIpv6Address
 import moe.matsuri.nb4a.SingBoxOptions.CustomSingBoxOption
@@ -190,11 +189,11 @@ internal class PluginQueries(
     }
 }
 
-// 链上最先拨号的一跳是否免映射：只有 hysteria 走 Matsuri exe 免映射（没装外部插件 app 时用内置的也算）；
-// 装的是别的外部插件 app 时报不受支持。其余协议为否，不查插件
-internal fun hysteriaSkipsMapping(bean: AbstractBean, plugins: PluginQueries): Boolean {
-    if (bean !is HysteriaBean) return false
-    val pluginId = externalCore(bean)!!.pluginId
+// 链上最先拨号的一跳是否免映射：外核声明了 protectsWhenFirst 且由 Matsuri exe 提供（没装外部插件 app 时用内置的
+// 也算）；装的是别的外部插件 app 时报不受支持。没有这项声明的为否，不查插件
+internal fun skipsMappingWhenFirst(bean: AbstractBean, plugins: PluginQueries): Boolean {
+    val core = externalCore(bean)?.takeIf { it.protectsWhenFirst } ?: return false
+    val pluginId = core.pluginId
     val authority = plugins.externalAuthority(pluginId)
     if (authority == null || authority.startsWith(Plugins.AUTHORITIES_PREFIX_NEKO_EXE)) return true
     throw Exception("You are using an unsupported $pluginId, please download the correct plugin.")
@@ -262,7 +261,7 @@ internal fun planHop(
     requireBuildableHop(entity, bean, choice.decision)
     val core = if (entity.needExternal(choice.decision)) {
         // 外核的流量要经 sing-box 的映射入站出去，才能用已 protect 的 socket；自带 protect 的插件不用映射
-        val mapped = bean.canMapping() && !(firstDialing && hysteriaSkipsMapping(bean, plugins))
+        val mapped = bean.canMapping() && !(firstDialing && skipsMappingWhenFirst(bean, plugins))
         // 不经映射的外核自己直连服务器，接不到前一跳后面：本机 SOCKS 出站带 detour 时前一跳会去连它自己的 127.0.0.1，
         // 配置不可用。去掉 detour 又会悄悄改掉路由，所以整跳拒绝
         if (!mapped && !firstDialing) {

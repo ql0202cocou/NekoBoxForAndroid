@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.fmt.v2ray
 
 import io.nekohasekai.sagernet.fmt.shownSingBoxValue
+import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import java.util.Locale
 
 // StandardV2RayBean.type 认哪些值、别名怎么映射，只在这个文件里定义。
@@ -95,10 +96,13 @@ fun StandardV2RayBean.requireXhttpParams(): XhttpParams {
     return canonicalXhttpParams(xhttpMode, xhttpExtra)
 }
 
-// 入口用：xhttp 节点的 mode / extra 就地规范化（不合格抛 InvalidXhttpExtraException），非 xhttp 不动。
-// 调用方先填好 host 与 path（path 经 normalizedXhttpPath），再调它
+// 只有 VMess / VLESS / Trojan 按 type 构建传输层；HTTP 与 ShadowTLS 继承了 type 字段但不用它
+fun StandardV2RayBean.hasV2RayTransport(): Boolean = this is VMessBean || this is TrojanBean
+
+// 入口用：xhttp 节点的 mode / extra 就地规范化（不合格抛 InvalidXhttpExtraException）；非 xhttp、
+// 没有 V2Ray 传输层的不动。调用方先填好 host 与 path（path 经 normalizedXhttpPath），再调它
 fun StandardV2RayBean.canonicalizeXhttp() {
-    if (!isXhttp()) return
+    if (!hasV2RayTransport() || !isXhttp()) return
     val params = canonicalXhttpParams(xhttpMode, xhttpExtra)
     xhttpMode = params.mode
     xhttpExtra = params.extraText

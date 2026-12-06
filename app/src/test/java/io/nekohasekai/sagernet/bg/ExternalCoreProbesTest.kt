@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.bg
 
 import io.nekohasekai.sagernet.fmt.ExternalCoreLaunch
 import io.nekohasekai.sagernet.fmt.LocalSocksAuth
+import io.nekohasekai.sagernet.fmt.ProbeFailure
 import io.nekohasekai.sagernet.fmt.WrongPasswordReply
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -128,6 +129,8 @@ class ExternalCoreProbesTest {
         }
         error("server recorded no connection")
     }
+
+    private val refused = ProbeFailure(ProbeFailure.Kind.REFUSED, "connection refused")
 
     private fun assertNoCredentials(text: String?) {
         assertTrue("应当给出原因", !text.isNullOrBlank())
@@ -279,7 +282,9 @@ class ExternalCoreProbesTest {
         val status = awaitLocalPorts(listOf(LocalPortTarget(port, true, auth, alive())), 300, { false }).single()
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         assertFalse(status.ready)
-        assertTrue(status.lastError, status.lastError!!.isNotBlank())
+        assertTrue(status.lastError?.text, status.lastError!!.text.isNotBlank())
+        // 连接被拒按异常类型归类，不靠匹配错误文字
+        assertEquals(status.lastError?.text, ProbeFailure.Kind.REFUSED, status.lastError!!.kind)
         assertTrue("等到时限：$elapsedMs ms", elapsedMs >= 300)
         assertTrue("不超过时限太多：$elapsedMs ms", elapsedMs < 1500)
     }
@@ -298,8 +303,8 @@ class ExternalCoreProbesTest {
             600, { false },
         )
         assertEquals(listOf(false, false, true), statuses.map { it.ready })
-        assertEquals("unexpected SOCKS5 reply 05 ff (connection closed)", statuses[0].lastError)
-        assertNoCredentials(statuses[1].lastError)
+        assertEquals("unexpected SOCKS5 reply 05 ff (connection closed)", statuses[0].lastError?.text)
+        assertNoCredentials(statuses[1].lastError?.text)
     }
 
     @Test
@@ -335,7 +340,7 @@ class ExternalCoreProbesTest {
         }
         val status = awaitLocalPorts(listOf(LocalPortTarget(port, true, auth, alive())), 5000, { false }).single()
         late.await()
-        assertTrue(status.lastError, status.ready)
+        assertTrue(status.lastError?.text, status.ready)
     }
 
     @Test
@@ -418,7 +423,7 @@ class ExternalCoreProbesTest {
         val status = awaitLocalPorts(listOf(LocalPortTarget(closedPort(), true, auth, abandoned(null))), 10_000, { false }).single()
         assertFalse(status.ready)
         assertNull(status.exitCode)
-        assertEquals("process was stopped", status.lastError)
+        assertEquals("process was stopped", status.lastError?.text)
         assertTrue(status.abandoned)
     }
 
@@ -445,7 +450,7 @@ class ExternalCoreProbesTest {
         }
         val status = awaitLocalPorts(listOf(LocalPortTarget(port, true, auth, state)), 5000, { false }).single()
         late.await()
-        assertTrue(status.lastError, status.ready)
+        assertTrue(status.lastError?.text, status.ready)
         assertNull(status.exitCode)
     }
 
@@ -456,12 +461,12 @@ class ExternalCoreProbesTest {
         val status = awaitLocalPorts(listOf(LocalPortTarget(1, true, auth, state)), 5000, { false }) { _, _ ->
             // 第一次探测前进程被杀，随后被守护重启，第三次探测起监听回来
             when (calls.incrementAndGet()) {
-                1 -> { state.onExited(137); "connection refused" }
-                2 -> { state.onStarted(); "connection refused" }
+                1 -> { state.onExited(137); refused }
+                2 -> { state.onStarted(); refused }
                 else -> null
             }
         }.single()
-        assertTrue(status.lastError, status.ready)
+        assertTrue(status.lastError?.text, status.ready)
         assertNull(status.exitCode)
     }
 
@@ -489,7 +494,7 @@ class ExternalCoreProbesTest {
             if (calls.incrementAndGet() == 1) state.run { onExited(137); onStarted() }
             null
         }.single()
-        assertTrue(status.lastError, status.ready)
+        assertTrue(status.lastError?.text, status.ready)
         assertEquals(2, calls.get())
     }
 

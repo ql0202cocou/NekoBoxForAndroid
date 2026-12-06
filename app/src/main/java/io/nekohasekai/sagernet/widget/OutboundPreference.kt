@@ -9,6 +9,12 @@ import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import io.nekohasekai.sagernet.database.EditorCache
 import io.nekohasekai.sagernet.ktx.onIoDispatcher
 
+// 出站选项里的「指定配置」（arrays.xml 的 outbound_value / front_proxy_value 里的 3）：选中后另开节点选择器，
+// 选中的节点 id 存在缓存的 key + "Long"
+const val OUTBOUND_PROFILE = 3
+
+fun isProfileOutbound(value: Any?) = value?.toString() == OUTBOUND_PROFILE.toString()
+
 class OutboundPreference
 @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = androidx.preference.R.attr.dropdownPreferenceStyle
@@ -25,7 +31,7 @@ class OutboundPreference
 
     // getSummary 在主线程调用，不查库：节点名用后台查好的结果，没查过就先显示选项本身的摘要，查完刷新这一行
     override fun getSummary(): CharSequence? {
-        val profileId = if (value == "3") {
+        val profileId = if (isProfileOutbound(value)) {
             EditorCache.profileCacheStore.getLong(key + "Long") ?: 0
         } else 0L
         when (val summary = outboundSummary(value, profileId, loadedName)) {
@@ -68,7 +74,7 @@ internal sealed interface OutboundSummary {
 // value 是选项的值，profileId 是缓存里「指定配置」选中的节点 id，loaded 是上次在后台查到的节点 id 与名字
 internal fun outboundSummary(value: String?, profileId: Long, loaded: Pair<Long, String?>?): OutboundSummary =
     when {
-        value != "3" || profileId <= 0L -> OutboundSummary.Default
+        !isProfileOutbound(value) || profileId <= 0L -> OutboundSummary.Default
         loaded?.first == profileId -> loaded.second?.let { OutboundSummary.Name(it) } ?: OutboundSummary.Default
         else -> OutboundSummary.Load(profileId)
     }

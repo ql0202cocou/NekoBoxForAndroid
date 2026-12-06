@@ -143,7 +143,7 @@ class GoldenJvmPluginStateTest {
         val e = assertThrows(ProfileBuildException::class.java) {
             build("chain-hy1-wechat-first", platform, ArrayList())
         }
-        // hysteriaSkipsMapping 在规划这一跳时抛出，planChain 的 withProfileName 包上节点名
+        // skipsMappingWhenFirst 在规划这一跳时抛出，planChain 的 withProfileName 包上节点名
         assertEquals("golden-hy1-first", e.profileName)
         assertEquals(
             "golden-hy1-first: You are using an unsupported hysteria-plugin, please download the correct plugin.",

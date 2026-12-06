@@ -3,10 +3,9 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_AUTO
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
-import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.canonicalizeXhttp
+import io.nekohasekai.sagernet.fmt.v2ray.hasV2RayTransport
 import io.nekohasekai.sagernet.fmt.v2ray.requireV2RayTransport
 import io.nekohasekai.sagernet.fmt.v2ray.requireXhttpComplete
 import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
@@ -45,7 +44,7 @@ internal fun universalBean(type: Int, bytes: ByteArray, globalAllowInsecure: () 
     }
     // 通用链接是序列化好的 bean，传输方式与分享链接一样要在导入时拦下未知值。
     // 只有 VMess / VLESS / Trojan 按 type 构建传输层
-    if (bean is StandardV2RayBean && (bean is VMessBean || bean is TrojanBean)) {
+    if (bean is StandardV2RayBean && bean.hasV2RayTransport()) {
         bean.type = requireV2RayTransport(bean.type)
         // 旧版本导出的 xhttp 通用链接只带 type，host / path 等参数已经丢了，不导入残缺的节点
         bean.requireXhttpComplete()

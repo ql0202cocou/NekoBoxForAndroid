@@ -2,18 +2,14 @@ package io.nekohasekai.sagernet.ui
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
-import android.os.Parcelable
 import android.text.InputType
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.*
-import com.github.shadowsocks.plugin.Empty
-import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
@@ -23,10 +19,10 @@ import io.nekohasekai.sagernet.group.isEditableSubscriptionLink
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.onLiveActivity
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ui.profile.bindValidatedPreference
+import io.nekohasekai.sagernet.widget.OUTBOUND_PROFILE
 import io.nekohasekai.sagernet.widget.OutboundPreference
-import kotlinx.parcelize.Parcelize
+import io.nekohasekai.sagernet.widget.isProfileOutbound
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 @Suppress("UNCHECKED_CAST")
@@ -53,8 +49,8 @@ class GroupSettingsActivity(
 
         EditorCache.frontProxy = frontProxy
         EditorCache.landingProxy = landingProxy
-        EditorCache.frontProxyTmp = if (frontProxy >= 0) 3 else 0
-        EditorCache.landingProxyTmp = if (landingProxy >= 0) 3 else 0
+        EditorCache.frontProxyTmp = if (frontProxy >= 0) OUTBOUND_PROFILE else 0
+        EditorCache.landingProxyTmp = if (landingProxy >= 0) OUTBOUND_PROFILE else 0
         editor.groupDefaults = GroupEditorDefaults(groupNameOrDefault(name), proxyServerNameserver.trim())
         EditorCache.proxyServerNameserver = proxyServerNameserver
 
@@ -74,8 +70,8 @@ class GroupSettingsActivity(
         order = EditorCache.groupOrder
         isSelector = EditorCache.groupIsSelector
 
-        frontProxy = if (EditorCache.frontProxyTmp == 3) EditorCache.frontProxy else -1
-        landingProxy = if (EditorCache.landingProxyTmp == 3) EditorCache.landingProxy else -1
+        frontProxy = if (EditorCache.frontProxyTmp == OUTBOUND_PROFILE) EditorCache.frontProxy else -1
+        landingProxy = if (EditorCache.landingProxyTmp == OUTBOUND_PROFILE) EditorCache.landingProxy else -1
         // 用户改了 nameserver 就不再算订阅写入的，订阅撤下该键时不会被清空
         val nameserver = EditorCache.proxyServerNameserver.trim()
         val nameserverEdited = nameserver != editor.groupDefaults?.nameserver
@@ -108,34 +104,19 @@ class GroupSettingsActivity(
     ) {
         addPreferencesFromResource(R.xml.group_preferences)
 
-        frontProxyPreference = findPreference<OutboundPreference>(Key.GROUP_FRONT_PROXY)!!.apply {
-            setEntries(R.array.front_proxy_entry)
-            setEntryValues(R.array.front_proxy_value)
-            setOnPreferenceChangeListener { _, newValue ->
-                if (newValue.toString() == "3") {
-                    selectProfileForAddFront.launch(
-                        Intent(this@GroupSettingsActivity, ProfileSelectActivity::class.java)
-                    )
+        // 前置 / 落地代理：只有「不用」与「指定配置」两项，选「指定配置」时打开节点选择器
+        fun proxyPicker(key: String, picker: ActivityResultLauncher<Intent>) =
+            findPreference<OutboundPreference>(key)!!.apply {
+                setEntries(R.array.front_proxy_entry)
+                setEntryValues(R.array.front_proxy_value)
+                setOnPreferenceChangeListener { _, newValue ->
+                    if (!isProfileOutbound(newValue)) return@setOnPreferenceChangeListener true
+                    picker.launch(Intent(this@GroupSettingsActivity, ProfileSelectActivity::class.java))
                     false
-                } else {
-                    true
                 }
             }
-        }
-        landingProxyPreference = findPreference<OutboundPreference>(Key.GROUP_LANDING_PROXY)!!.apply {
-            setEntries(R.array.front_proxy_entry)
-            setEntryValues(R.array.front_proxy_value)
-            setOnPreferenceChangeListener { _, newValue ->
-                if (newValue.toString() == "3") {
-                    selectProfileForAddLanding.launch(
-                        Intent(this@GroupSettingsActivity, ProfileSelectActivity::class.java)
-                    )
-                    false
-                } else {
-                    true
-                }
-            }
-        }
+        frontProxyPreference = proxyPicker(Key.GROUP_FRONT_PROXY, selectProfileForAddFront)
+        landingProxyPreference = proxyPicker(Key.GROUP_LANDING_PROXY, selectProfileForAddLanding)
 
         subscriptionLinkPreference = findPreference(Key.SUBSCRIPTION_LINK)
         findPreference<Preference>(Key.SUBSCRIPTION_LINK_FILE)!!.setOnPreferenceClickListener {
@@ -192,26 +173,7 @@ class GroupSettingsActivity(
         }
     }
 
-    @Parcelize
-    data class GroupIdArg(val groupId: Long) : Parcelable
-    class DeleteConfirmationDialogFragment : AlertDialogFragment<GroupIdArg, Empty>() {
-        override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_group_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
-                // 进程级：删除落库，页面随即关闭也要删完，不碰界面
-                runOnDefaultDispatcher {
-                    GroupRepository.deleteGroup(arg.groupId)
-                }
-                requireActivity().finish()
-            }
-            setNegativeButton(R.string.no, null)
-        }
-    }
-
-    override fun deleteConfirmationDialog() = DeleteConfirmationDialogFragment().apply {
-        arg(GroupIdArg(EditorCache.editingId))
-        key()
-    }
+    override fun deleteConfirmationDialog() = deleteConfirmation(DeleteTarget.GROUP)
 
     companion object {
         const val EXTRA_GROUP_ID = "id"
@@ -248,14 +210,8 @@ class GroupSettingsActivity(
 
                 // Re-apply a picker result redelivered before this init ran,
                 // so the user's selection wins over the entity values.
-                editor.pending<Long>(PENDING_FRONT_PROXY)?.let {
-                    EditorCache.frontProxy = it
-                    EditorCache.frontProxyTmp = 3
-                }
-                editor.pending<Long>(PENDING_LANDING_PROXY)?.let {
-                    EditorCache.landingProxy = it
-                    EditorCache.landingProxyTmp = 3
-                }
+                editor.pending<Long>(PENDING_FRONT_PROXY)?.let { applyPickedProxy(front = true, it) }
+                editor.pending<Long>(PENDING_LANDING_PROXY)?.let { applyPickedProxy(front = false, it) }
                 editor.pending<String>(PENDING_SUBSCRIPTION_LINK)?.let { EditorCache.subscriptionLink = it }
                 true
             }
@@ -311,15 +267,24 @@ class GroupSettingsActivity(
     // results, so keep front before landing.
     val selectProfileForAddFront = profilePicker({
         editor.setPending(PENDING_FRONT_PROXY, it)
-        EditorCache.frontProxy = it
-        EditorCache.frontProxyTmp = 3
+        applyPickedProxy(front = true, it)
     }, { frontProxyPreference })
 
     val selectProfileForAddLanding = profilePicker({
         editor.setPending(PENDING_LANDING_PROXY, it)
-        EditorCache.landingProxy = it
-        EditorCache.landingProxyTmp = 3
+        applyPickedProxy(front = false, it)
     }, { landingProxyPreference })
+
+    // 选择器选中的节点写进缓存，前置 / 落地代理随之切到「指定配置」
+    private fun applyPickedProxy(front: Boolean, profileId: Long) {
+        if (front) {
+            EditorCache.frontProxy = profileId
+            EditorCache.frontProxyTmp = OUTBOUND_PROFILE
+        } else {
+            EditorCache.landingProxy = profileId
+            EditorCache.landingProxyTmp = OUTBOUND_PROFILE
+        }
+    }
 
     // A hand-typed content:// URI carries no grant; only a picked document can still
     // be read after process death (auto-updates run in :bg), hence the persistable grant.

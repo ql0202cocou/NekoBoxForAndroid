@@ -55,6 +55,7 @@ import io.nekohasekai.sagernet.fmt.v2ray.buildSingBoxOutboundStandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.buildXrayConfig
 import io.nekohasekai.sagernet.fmt.v2ray.buildXrayOutbound
 import io.nekohasekai.sagernet.fmt.v2ray.effectiveUtlsFingerprint
+import io.nekohasekai.sagernet.fmt.v2ray.hasV2RayTransport
 import io.nekohasekai.sagernet.fmt.v2ray.isTLS
 import io.nekohasekai.sagernet.fmt.v2ray.isXhttp
 import io.nekohasekai.sagernet.fmt.v2ray.muxProtocolName
@@ -423,7 +424,7 @@ fun AbstractBean.requireShareable() {
     } catch (e: Exception) {
         throw IllegalArgumentException(app.getString(R.string.share_invalid_endpoint, displayName()), e)
     }
-    if (this is StandardV2RayBean && (this is VMessBean || this is TrojanBean) && isXhttp()) requireXhttpParams()
+    if (this is StandardV2RayBean && hasV2RayTransport() && isXhttp()) requireXhttpParams()
 }
 
 // 单个节点的「通用链接」菜单：与专属链接经过同一个分享检查
@@ -576,6 +577,9 @@ sealed class ExternalCore(
     // 不映射、自己拨服务器时，配置生成器把构建给的 DNS（ExternalServerResolver，sing-box 的本机 DNS 入站）写进配置，
     // 用它解析服务器域名。构建（分不分 DNS 入站的端口）与运行计划（跳实例能不能带解析服务器）都只看这项声明
     val acceptsServerResolver: Boolean = false,
+    // 作为链上最先拨号的一跳时可以不经 sing-box 的映射入站、自己拨服务器：二进制自带 protect。只认 Matsuri exe
+    // 提供的（没装外部插件 app 时用内置的也算），装的是别的外部插件 app 时规划报不受支持（见 ChainPlan.skipsMappingWhenFirst）
+    val protectsWhenFirst: Boolean = false,
 ) {
     // 合并核心：同一个计划里这个插件的全部跳实例共用一份配置、一个进程
     val merged get() = this is Merged
@@ -623,7 +627,10 @@ sealed class ExternalCore(
         ) -> String,
         buildLaunch: (ExternalCoreSettings, String, String, (String, String, String) -> File) -> ExternalCoreLaunch,
         acceptsServerResolver: Boolean = false,
-    ) : ExternalCore(pluginId, buildLaunch, acceptsServerResolver = acceptsServerResolver) {
+        protectsWhenFirst: Boolean = false,
+    ) : ExternalCore(
+        pluginId, buildLaunch, acceptsServerResolver = acceptsServerResolver, protectsWhenFirst = protectsWhenFirst,
+    ) {
 
         // cacheFile(prefix, ext) 分配配置可能引用的临时文件（hysteria 的 CA）
         fun config(hop: ExternalHop, cacheFile: (String, String) -> File, settings: ExternalCoreSettings): String =
@@ -707,6 +714,7 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
         // 插件是静态编译的 Go 程序，Android 上没有 /etc/resolv.conf，默认解析退到 127.0.0.1:53 / [::1]:53，
         // 解析不了服务器域名；不映射时配置的 resolver 指向构建给的本机 DNS 入站
         acceptsServerResolver = true,
+        protectsWhenFirst = true,
     )
 
     // 合并核心的 buildEntry 用的就是这个跳实例自己的 bean（ExternalHop.core 由它的 bean 取得），

@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.ui
 
 import android.content.DialogInterface
 import android.os.Bundle
+import android.os.Parcelable
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -9,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.LayoutRes
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
@@ -26,7 +28,9 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.EditorCache
 import io.nekohasekai.sagernet.database.EditorSessionState
+import io.nekohasekai.sagernet.database.GroupRepository
 import io.nekohasekai.sagernet.database.ProfileRepository
+import io.nekohasekai.sagernet.database.RuleRepository
 import io.nekohasekai.sagernet.database.STATE_EDITOR_SESSION
 import io.nekohasekai.sagernet.database.checkEditorSession
 import io.nekohasekai.sagernet.database.claimEditorSession
@@ -36,6 +40,7 @@ import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.onLiveActivity
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.widget.OUTBOUND_PROFILE
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import io.nekohasekai.sagernet.widget.liftAncestorAppBar
 import io.nekohasekai.sagernet.widget.padForSystemBars
@@ -44,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
+import kotlinx.parcelize.Parcelize
 
 /**
  * Base of the top-level editors (profile / route / group), which own the shared
@@ -244,6 +250,41 @@ abstract class EditorActivity : ThemedActivity, OnPreferenceDataStoreChangeListe
     /** 菜单「删除」已有条目时弹出的确认框，arg 与 key 已设好。 */
     abstract fun deleteConfirmationDialog(): DialogFragment
 
+    // 编辑器能删除的条目：确认框的标题与删除时调用的仓库
+    enum class DeleteTarget(@StringRes val prompt: Int) {
+        PROFILE(R.string.delete_confirm_prompt),
+        RULE(R.string.delete_route_prompt),
+        GROUP(R.string.delete_group_prompt),
+    }
+
+    @Parcelize
+    data class DeleteArg(val target: DeleteTarget, val id: Long) : Parcelable
+
+    class DeleteConfirmationDialogFragment : AlertDialogFragment<DeleteArg, Empty>() {
+        override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
+            setTitle(arg.target.prompt)
+            setPositiveButton(R.string.yes) { _, _ ->
+                val (target, id) = arg
+                // 进程级：删除落库，页面随即关闭也要删完，不碰界面
+                runOnDefaultDispatcher {
+                    when (target) {
+                        DeleteTarget.PROFILE -> ProfileRepository.deleteProfile(id)
+                        DeleteTarget.RULE -> RuleRepository.deleteRule(id)
+                        DeleteTarget.GROUP -> GroupRepository.deleteGroup(id)
+                    }
+                }
+                requireActivity().finish()
+            }
+            setNegativeButton(R.string.no, null)
+        }
+    }
+
+    // 删除正在编辑的条目（EditorCache.editingId）的确认框
+    protected fun deleteConfirmation(target: DeleteTarget) = DeleteConfirmationDialogFragment().apply {
+        arg(DeleteArg(target, EditorCache.editingId))
+        key()
+    }
+
     // 用 getter 而不是 lazy：fragment 在异步读库后才提交，提交前点菜单会把 null
     // （进程死亡后则是随后被 init 替换掉的恢复 fragment）永久缓存下来
     val child get() = supportFragmentManager.findFragmentById(R.id.settings) as? EditorPreferenceFragment
@@ -287,7 +328,7 @@ abstract class EditorActivity : ThemedActivity, OnPreferenceDataStoreChangeListe
             } ?: return@launchInSession
             onSelected(profile.id)
             // 进程死亡恢复时 fragment 可能还没提交；它创建时会读 EditorCache 里的值
-            onMain { preference()?.value = "3" }
+            onMain { preference()?.value = OUTBOUND_PROFILE.toString() }
         }
     }
 

@@ -96,7 +96,7 @@ func lookupHosts(ctx context.Context, servers, domain, network string) (string, 
 const familyGrace = time.Second
 
 type familyResult struct {
-	queryType uint16
+	index     int // 在 types 里的位置，合并时按它排序（A 在 AAAA 前）
 	addresses []string
 	err       error
 }
@@ -119,9 +119,9 @@ func lookupHost(ctx context.Context, server, domain, network string) (string, er
 		return "", errors.New("unknown lookup network")
 	}
 	results := make(chan familyResult, len(types))
-	for _, queryType := range types {
+	for i, queryType := range types {
 		go func() {
-			result := familyResult{queryType: queryType}
+			result := familyResult{index: i}
 			defer func() { results <- result }()
 			defer device.DeferPanicToError("lookupHost", func(err error) { result.err = err })
 			result.addresses, result.err = lookupHostType(serverCtx, server, domain, queryType)
@@ -132,7 +132,7 @@ func lookupHost(ctx context.Context, server, domain, network string) (string, er
 		}()
 	}
 
-	var collected [2]*familyResult
+	collected := make([]*familyResult, len(types))
 	var grace <-chan time.Time
 	var graceTimer *time.Timer
 	defer func() {
@@ -145,7 +145,7 @@ collect:
 		select {
 		case result := <-results:
 			pending--
-			collected[familyIndex(result.queryType)] = &result
+			collected[result.index] = &result
 			if len(result.addresses) > 0 && pending > 0 && grace == nil {
 				graceTimer = time.NewTimer(familyGrace)
 				grace = graceTimer.C
@@ -175,13 +175,6 @@ collect:
 		return "", firstErr
 	}
 	return "", fmt.Errorf("empty response for %s", domain)
-}
-
-func familyIndex(queryType uint16) int {
-	if queryType == mDNS.TypeAAAA {
-		return 1
-	}
-	return 0
 }
 
 // 单台服务器的超时：不通或不回应的服务器不能吃光 StartLookupHosts 的整个预算，

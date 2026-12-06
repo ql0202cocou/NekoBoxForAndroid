@@ -53,24 +53,16 @@ func init() {
 		return
 	}
 
-	symNameSend := C.CString("android_res_nsend")
-	defer C.free(unsafe.Pointer(symNameSend))
-	androidResNSendSym := C.dlsym(libHandle, symNameSend)
-	if androidResNSendSym == nil {
-		return
+	sym := func(name string) unsafe.Pointer {
+		cName := C.CString(name)
+		defer C.free(unsafe.Pointer(cName))
+		return C.dlsym(libHandle, cName)
 	}
-
-	symNameResult := C.CString("android_res_nresult")
-	defer C.free(unsafe.Pointer(symNameResult))
-	androidResNResultSym := C.dlsym(libHandle, symNameResult)
-	if androidResNResultSym == nil {
-		return
-	}
-
-	symNameCancel := C.CString("android_res_cancel")
-	defer C.free(unsafe.Pointer(symNameCancel))
-	androidResCancelSym := C.dlsym(libHandle, symNameCancel)
-	if androidResCancelSym == nil {
+	// 三个符号缺一个就不装 rawQueryFunc（API 29 起才有）
+	androidResNSendSym := sym("android_res_nsend")
+	androidResNResultSym := sym("android_res_nresult")
+	androidResCancelSym := sym("android_res_cancel")
+	if androidResNSendSym == nil || androidResNResultSym == nil || androidResCancelSym == nil {
 		return
 	}
 
@@ -142,14 +134,7 @@ func init() {
 			if remaining <= 0 {
 				return nil, context.DeadlineExceeded
 			}
-			slice := remaining
-			if slice > 100*time.Millisecond {
-				slice = 100 * time.Millisecond
-			}
-			timeout := int(slice.Milliseconds())
-			if timeout < 1 {
-				timeout = 1
-			}
+			timeout := max(1, int(min(remaining, 100*time.Millisecond).Milliseconds()))
 			nReady, err := unix.Poll(pfds, timeout)
 			if err != nil {
 				if err == unix.EINTR {

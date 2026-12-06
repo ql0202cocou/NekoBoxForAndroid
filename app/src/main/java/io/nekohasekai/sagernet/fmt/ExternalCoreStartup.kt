@@ -124,7 +124,7 @@ class HopReadiness(
     val strict: Boolean,
     val ready: Boolean,
     val exitCode: Int?,
-    val lastError: String?,
+    val lastError: ProbeFailure?,
     val abandoned: Boolean = false,
 )
 
@@ -187,21 +187,33 @@ fun externalReadyOutcome(results: List<HopReadiness>, timeoutMs: Long): External
     return ExternalReadyOutcome(failure, nonStrictWarnings(starting = failure == null))
 }
 
-// ExternalCoreProbes 写进 lastError 的进程状态，readinessReason 据此归类：探测期间重启过、
-// 就绪后退出过（到期时又在跑，说明已重启）、被守护放弃
-internal const val PROBE_PROCESS_RESTARTED = "process restarted during the probe"
-internal const val PROBE_PROCESS_EXITED = "process exited after the probe"
-internal const val PROBE_PROCESS_STOPPED = "process was stopped"
+/**
+ * 一次就绪探测失败的原因。kind 由探测在出错处直接给出，多个节点未就绪时按它汇总；text 进日志与报错，
+ * 只有应答的字节与套接字的错误，不含凭据。
+ */
+class ProbeFailure(val kind: Kind, val text: String) {
+    enum class Kind(val summary: String) {
+        REFUSED("connection refused"),
+        TIMED_OUT("timed out"),
+        SOCKS5_REPLY("SOCKS5 handshake failed"),
+        // 探测期间重启过，或就绪后退出过（到期时又在跑，说明已重启）
+        RESTARTED("process restarted"),
+        // 被守护放弃
+        STOPPED("process stopped"),
+        OTHER("connection error"),
+    }
 
-private fun readinessReason(error: String?): String = when {
-    error == null -> "not probed"
-    error.contains("refused", ignoreCase = true) || error.contains("ECONNREFUSED") -> "connection refused"
-    error.contains("timed out", ignoreCase = true) -> "timed out"
-    error.contains("SOCKS5 reply") -> "SOCKS5 handshake failed"
-    error == PROBE_PROCESS_RESTARTED || error == PROBE_PROCESS_EXITED -> "process restarted"
-    error == PROBE_PROCESS_STOPPED -> "process stopped"
-    else -> "connection error"
+    override fun toString() = text
+
+    companion object {
+        val timedOut = ProbeFailure(Kind.TIMED_OUT, "timed out")
+        val restartedDuringProbe = ProbeFailure(Kind.RESTARTED, "process restarted during the probe")
+        val exitedAfterProbe = ProbeFailure(Kind.RESTARTED, "process exited after the probe")
+        val stopped = ProbeFailure(Kind.STOPPED, "process was stopped")
+    }
 }
+
+private fun readinessReason(error: ProbeFailure?): String = error?.kind?.summary ?: "not probed"
 
 private const val READY_FAILURE_NAMES = 5
 

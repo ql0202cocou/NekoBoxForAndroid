@@ -274,7 +274,7 @@ func (b *BoxInstance) QueryStats(tag, direct string) int64 {
 	if b.v2api == nil {
 		return 0
 	}
-	return b.v2api.QueryStats(fmt.Sprintf("outbound>>>%s>>>traffic>>>%s", tag, direct))
+	return b.v2api.QueryStats("outbound>>>" + tag + ">>>traffic>>>" + direct)
 }
 
 // SelectOutbound 必须保持无锁，不能改用 lockIfOpen：selector 切换时同步回调

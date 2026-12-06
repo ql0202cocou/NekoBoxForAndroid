@@ -1,20 +1,15 @@
 package io.nekohasekai.sagernet.ui
 
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
-import android.os.Parcelable
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
-import androidx.appcompat.app.AlertDialog
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceFragmentCompat
-import com.github.shadowsocks.plugin.Empty
-import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
@@ -24,13 +19,13 @@ import io.nekohasekai.sagernet.fmt.parseRulePorts
 import io.nekohasekai.sagernet.ui.profile.bindValidatedPreference
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.onLiveActivity
-import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.utils.PackageCache
 import io.nekohasekai.sagernet.widget.AppListPreference
 import io.nekohasekai.sagernet.widget.OutboundPreference
-import kotlinx.parcelize.Parcelize
 import moe.matsuri.nb4a.ui.EditConfigPreference
 import io.nekohasekai.sagernet.database.EditorCache
+import io.nekohasekai.sagernet.widget.OUTBOUND_PROFILE
+import io.nekohasekai.sagernet.widget.isProfileOutbound
 
 @Suppress("UNCHECKED_CAST")
 class RouteSettingsActivity(
@@ -63,7 +58,7 @@ class RouteSettingsActivity(
             0L -> 0
             -1L -> 1
             -2L -> 2
-            else -> 3
+            else -> OUTBOUND_PROFILE
         }
         EditorCache.routePackages = packages.joinToString("\n")
     }
@@ -112,7 +107,7 @@ class RouteSettingsActivity(
     val selectProfileForAdd = profilePicker({
         editor.setPending(PENDING_ROUTE_OUTBOUND, it)
         EditorCache.routeOutboundRule = it
-        EditorCache.routeOutbound = 3
+        EditorCache.routeOutbound = OUTBOUND_PROFILE
     }, { child?.findPreference<OutboundPreference>(Key.ROUTE_OUTBOUND) })
 
     val selectAppList = registerForActivityResult(
@@ -134,7 +129,7 @@ class RouteSettingsActivity(
         val apps = findPreference<AppListPreference>(Key.ROUTE_PACKAGES)!!
 
         outbound.setOnPreferenceChangeListener { _, newValue ->
-            if (newValue.toString() == "3") {
+            if (isProfileOutbound(newValue)) {
                 selectProfileForAdd.launch(
                     Intent(
                         this@RouteSettingsActivity, ProfileSelectActivity::class.java
@@ -156,26 +151,7 @@ class RouteSettingsActivity(
         }
     }
 
-    @Parcelize
-    data class ProfileIdArg(val ruleId: Long) : Parcelable
-    class DeleteConfirmationDialogFragment : AlertDialogFragment<ProfileIdArg, Empty>() {
-        override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_route_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
-                // 进程级：删除落库，页面随即关闭也要删完，不碰界面
-                runOnDefaultDispatcher {
-                    RuleRepository.deleteRule(arg.ruleId)
-                }
-                requireActivity().finish()
-            }
-            setNegativeButton(R.string.no, null)
-        }
-    }
-
-    override fun deleteConfirmationDialog() = DeleteConfirmationDialogFragment().apply {
-        arg(ProfileIdArg(EditorCache.editingId))
-        key()
-    }
+    override fun deleteConfirmationDialog() = deleteConfirmation(DeleteTarget.RULE)
 
     companion object {
         const val EXTRA_ROUTE_ID = "id"
@@ -212,7 +188,7 @@ class RouteSettingsActivity(
                 // so the user's selection wins over the entity values.
                 editor.pending<Long>(PENDING_ROUTE_OUTBOUND)?.let {
                     EditorCache.routeOutboundRule = it
-                    EditorCache.routeOutbound = 3
+                    EditorCache.routeOutbound = OUTBOUND_PROFILE
                 }
                 true
             }

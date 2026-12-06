@@ -12,9 +12,7 @@ import io.nekohasekai.sagernet.fmt.normalizedLegacyCore
 import io.nekohasekai.sagernet.fmt.preserveLegacyAnyTLSCertificatePolicy
 import io.nekohasekai.sagernet.fmt.preserveRemovedMihomoAnyTLSOverride
 import io.nekohasekai.sagernet.fmt.upgradeLegacyProfile
-import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
-import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.canonicalizeXhttp
 import io.nekohasekai.sagernet.ktx.app
 import moe.matsuri.nb4a.utils.Util
@@ -102,7 +100,7 @@ object BackupRestore {
                 try {
                     entity.clearHistoricalTestError()
                     val bean = entity.requireBean()
-                    if (bean is StandardV2RayBean && (bean is VMessBean || bean is TrojanBean)) bean.canonicalizeXhttp()
+                    (bean as? StandardV2RayBean)?.canonicalizeXhttp()
                     entity
                 } catch (_: RuntimeException) {
                     // 整行已解码，只是配置未通过校验。此时能判定哪些引用确实受损。

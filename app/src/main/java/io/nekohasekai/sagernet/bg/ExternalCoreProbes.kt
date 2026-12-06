@@ -3,9 +3,7 @@ package io.nekohasekai.sagernet.bg
 import android.os.Build
 import io.nekohasekai.sagernet.fmt.ExternalCoreLaunch
 import io.nekohasekai.sagernet.fmt.LocalSocksAuth
-import io.nekohasekai.sagernet.fmt.PROBE_PROCESS_EXITED
-import io.nekohasekai.sagernet.fmt.PROBE_PROCESS_RESTARTED
-import io.nekohasekai.sagernet.fmt.PROBE_PROCESS_STOPPED
+import io.nekohasekai.sagernet.fmt.ProbeFailure
 import io.nekohasekai.sagernet.fmt.WrongPasswordReply
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
@@ -128,7 +127,7 @@ class LocalPortTarget(val port: Int, val strict: Boolean, val auth: LocalSocksAu
  * 等待结束时一个端口的状态：ready 就绪；exitCode 非空表示监听它的进程已退出且没有在跑（守护放弃，或到期时仍在重启
  * 之间）；lastError 是最后一次探测失败的原因。
  */
-class LocalPortStatus(val ready: Boolean, val exitCode: Int?, val lastError: String?, val abandoned: Boolean)
+class LocalPortStatus(val ready: Boolean, val exitCode: Int?, val lastError: ProbeFailure?, val abandoned: Boolean)
 
 internal fun localReadinessSummary(statuses: List<LocalPortStatus>, elapsedMs: Long): String =
     "external cores: ${statuses.count { it.ready }}/${statuses.size} local inbounds ready in $elapsedMs ms"
@@ -153,7 +152,7 @@ suspend fun awaitLocalPorts(
     targets: List<LocalPortTarget>,
     timeoutMs: Long,
     isCancelled: () -> Boolean,
-    probe: ((port: Int, auth: LocalSocksAuth?) -> String?)? = null,
+    probe: ((port: Int, auth: LocalSocksAuth?) -> ProbeFailure?)? = null,
 ): List<LocalPortStatus> {
     val ready = BooleanArray(targets.size)
     // 就绪判定时的进程退出代次；之后代次变了，说明就绪的探测可能不属于当前这个进程
@@ -161,7 +160,7 @@ suspend fun awaitLocalPorts(
     // 守护已放弃的目标，不再等
     val gaveUp = BooleanArray(targets.size)
     val exitCodes = arrayOfNulls<Int>(targets.size)
-    val errors = arrayOfNulls<String>(targets.size)
+    val errors = arrayOfNulls<ProbeFailure>(targets.size)
     val checkCancelled = cancellationCheck(isCancelled, "closed while waiting for external cores")
     fun statuses(): List<LocalPortStatus> {
         checkCancelled()
@@ -172,7 +171,7 @@ suspend fun awaitLocalPorts(
         ready[i] = false
         exitCodes[i] = state.exitCode
         // 池关闭时进程可能还没退出，没有退出码可报
-        if (state.exitCode == null) errors[i] = PROBE_PROCESS_STOPPED
+        if (state.exitCode == null) errors[i] = ProbeFailure.stopped
     }
 
     val deadline = System.nanoTime() + timeoutMs * 1_000_000
@@ -202,7 +201,7 @@ suspend fun awaitLocalPorts(
                 ready[i] = true
                 readyExits[i] = exits
             } else {
-                errors[i] = error ?: if (state.exits != exits) PROBE_PROCESS_RESTARTED else "timed out"
+                errors[i] = error ?: if (state.exits != exits) ProbeFailure.restartedDuringProbe else ProbeFailure.timedOut
                 pending = true
             }
         }
@@ -218,7 +217,7 @@ suspend fun awaitLocalPorts(
             }
             if (!state.running || state.exits != readyExits[i]) {
                 ready[i] = false
-                errors[i] = PROBE_PROCESS_EXITED
+                errors[i] = ProbeFailure.exitedAfterProbe
                 pending = true
             }
         }
@@ -246,18 +245,18 @@ private val SOCKS5_AUTH_ACCEPTED = byteArrayOf(5, 2, 1, 0)
  */
 // 测试入口；生产路径走带截止时间与取消检查的版本
 internal fun probeLocalPort(port: Int, auth: LocalSocksAuth?): String? =
-    probeLocalPort(port, auth, probeDeadline()) {}
+    probeLocalPort(port, auth, probeDeadline()) {}?.text
 
 private fun probeLocalPort(
     port: Int,
     auth: LocalSocksAuth?,
     deadline: Long,
     checkCancelled: () -> Unit,
-): String? {
+): ProbeFailure? {
     val reply = ByteArray(SOCKS5_AUTH_ACCEPTED.size)
     val error = probeHandshake(port, auth, deadline, checkCancelled, reply)
     if (error != null) return error
-    if (System.nanoTime() - deadline >= 0) return unexpectedReply(reply, if (auth == null) 0 else reply.size, "timed out")
+    if (System.nanoTime() - deadline >= 0) return replyTimedOut(reply, if (auth == null) 0 else reply.size)
     if (auth == null || reply.contentEquals(SOCKS5_AUTH_ACCEPTED)) return null
     return unexpectedReply(reply, reply.size, null)
 }
@@ -291,12 +290,12 @@ private fun probeHandshake(
     deadline: Long,
     checkCancelled: () -> Unit,
     reply: ByteArray,
-): String? {
+): ProbeFailure? {
     checkCancelled()
     var read = 0
     val error = try {
         SocketChannel.open().use { channel ->
-            if (remainingMs(deadline) == 0) return@use unexpectedReply(reply, read, "timed out")
+            if (remainingMs(deadline) == 0) return@use replyTimedOut(reply, read)
             channel.connectLoopback(port, minOf(deadline, probeDeadline()), checkCancelled)
             if (auth == null) return@use null
             checkCancelled()
@@ -309,7 +308,7 @@ private fun probeHandshake(
             while (read < reply.size) {
                 checkCancelled()
                 val slice = minOf(PROBE_SLICE_MS, remainingMs(deadline))
-                if (slice == 0) return@use unexpectedReply(reply, read, "timed out")
+                if (slice == 0) return@use replyTimedOut(reply, read)
                 socket.soTimeout = slice
                 val n = try {
                     input.read(reply, read, reply.size - read)
@@ -322,7 +321,12 @@ private fun probeHandshake(
             null
         }
     } catch (e: IOException) {
-        e.message ?: e.javaClass.simpleName
+        val kind = when (e) {
+            is ConnectException -> ProbeFailure.Kind.REFUSED
+            is SocketTimeoutException -> ProbeFailure.Kind.TIMED_OUT
+            else -> ProbeFailure.Kind.OTHER
+        }
+        ProbeFailure(kind, e.message ?: e.javaClass.simpleName)
     }
     checkCancelled()
     // 完整的认证应答仍是有效证据；就绪探测另行检查自己的截止时间。
@@ -330,10 +334,18 @@ private fun probeHandshake(
 }
 
 // 没读到预期应答时的原因：读到的字节（十六进制）加提前结束的原因
-private fun unexpectedReply(reply: ByteArray, read: Int, ended: String?): String {
+private fun unexpectedReply(
+    reply: ByteArray,
+    read: Int,
+    ended: String?,
+    kind: ProbeFailure.Kind = ProbeFailure.Kind.SOCKS5_REPLY,
+): ProbeFailure {
     val got = if (read == 0) "no SOCKS5 reply" else "unexpected SOCKS5 reply " + reply.take(read).toHex()
-    return got + ended?.let { " ($it)" }.orEmpty()
+    return ProbeFailure(kind, got + ended?.let { " ($it)" }.orEmpty())
 }
+
+private fun replyTimedOut(reply: ByteArray, read: Int) =
+    unexpectedReply(reply, read, "timed out", ProbeFailure.Kind.TIMED_OUT)
 
 private fun List<Byte>.toHex() = joinToString(" ") { "%02x".format(it) }
 
@@ -355,12 +367,12 @@ suspend fun probeWrongPassword(
     val reply = ByteArray(SOCKS5_AUTH_ACCEPTED.size)
     val error = probeHandshake(port, auth.withWrongPassword(), deadline, checkCancelled, reply)
     return when {
-        error != null -> WrongPasswordReply.Unclear(error)
+        error != null -> WrongPasswordReply.Unclear(error.text)
         reply.contentEquals(SOCKS5_AUTH_ACCEPTED) -> WrongPasswordReply.Accepted
         reply[0] == SOCKS5_AUTH_ACCEPTED[0] && reply[1] == SOCKS5_AUTH_ACCEPTED[1] &&
             reply[2] == SOCKS5_AUTH_ACCEPTED[2] && reply[3] != 0.toByte() ->
             WrongPasswordReply.Rejected(reply.toList().toHex())
-        else -> WrongPasswordReply.Unclear(unexpectedReply(reply, reply.size, null))
+        else -> WrongPasswordReply.Unclear(unexpectedReply(reply, reply.size, null).text)
     }
 }
 

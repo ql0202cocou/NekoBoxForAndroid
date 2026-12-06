@@ -265,12 +265,14 @@ class ExternalCoreStartupTest {
 
     // ---- 就绪等待的报错文案
 
+    private val refused = ProbeFailure(ProbeFailure.Kind.REFUSED, "Connection refused")
+
     private fun readiness(
         group: ExternalCoreGroup,
         strict: Boolean,
         ready: Set<Int> = emptySet(),
         exited: Map<Int, Int> = emptyMap(),
-        error: String? = "Connection refused",
+        error: ProbeFailure? = refused,
     ) = group.hops.mapIndexed { i, hop ->
         HopReadiness(hop, strict, i in ready, exited[i], if (i in ready) null else error)
     }
@@ -296,16 +298,16 @@ class ExternalCoreStartupTest {
             externalReadyOutcome(readiness(xrayGroup, true, ready = setOf(1)), 5000).failure!!.message,
         )
         val mixed = listOf(
-            HopReadiness(xrayGroup.hops[0], true, false, null, "unexpected SOCKS5 reply 05 ff"),
-            HopReadiness(xrayGroup.hops[1], true, false, null, "unrecognized private diagnostic"),
+            HopReadiness(xrayGroup.hops[0], true, false, null, ProbeFailure(ProbeFailure.Kind.SOCKS5_REPLY, "unexpected SOCKS5 reply 05 ff")),
+            HopReadiness(xrayGroup.hops[1], true, false, null, ProbeFailure(ProbeFailure.Kind.OTHER, "unrecognized private diagnostic")),
         )
         val mixedMessage = externalReadyOutcome(mixed, 5000).failure!!.message!!
         assertTrue(mixedMessage, mixedMessage.endsWith("(SOCKS5 handshake failed: 1, connection error: 1)"))
         assertFalse(mixedMessage, "private" in mixedMessage)
         // 就绪后退出、到期时已重启的进程按重启归类，不能报成连接问题
         val restarted = listOf(
-            HopReadiness(xrayGroup.hops[0], true, false, null, PROBE_PROCESS_EXITED),
-            HopReadiness(xrayGroup.hops[1], true, false, null, PROBE_PROCESS_RESTARTED),
+            HopReadiness(xrayGroup.hops[0], true, false, null, ProbeFailure.exitedAfterProbe),
+            HopReadiness(xrayGroup.hops[1], true, false, null, ProbeFailure.restartedDuringProbe),
         )
         val restartedMessage = externalReadyOutcome(restarted, 5000).failure!!.message!!
         assertTrue(restartedMessage, restartedMessage.endsWith("(process restarted: 2)"))
@@ -345,10 +347,10 @@ class ExternalCoreStartupTest {
     @Test
     fun `严格失败时仍记下非严格进程的退出，但不说将继续启动`() {
         val exitedPlugin = HopReadiness(plan(naive("exited")).hops.single(), false, false, 1, null)
-        val pendingPlugin = HopReadiness(plan(naive("pending")).hops.single(), false, false, null, "Connection refused")
+        val pendingPlugin = HopReadiness(plan(naive("pending")).hops.single(), false, false, null, refused)
         val strict = xrayGroup.hops
         for (strictResult in listOf(
-            HopReadiness(strict[0], true, false, null, "Connection refused"),
+            HopReadiness(strict[0], true, false, null, refused),
             HopReadiness(strict[0], true, false, 255, null),
             HopReadiness(strict[0], true, false, null, null, abandoned = true),
         )) {
@@ -369,7 +371,7 @@ class ExternalCoreStartupTest {
     @Test
     fun `就绪等待的报错文案里没有凭据`() {
         val texts = listOf(
-            externalReadyOutcome(readiness(xrayGroup, true, ready = setOf(0, 2), error = "unexpected SOCKS5 reply 05 ff"), 5000),
+            externalReadyOutcome(readiness(xrayGroup, true, ready = setOf(0, 2), error = ProbeFailure(ProbeFailure.Kind.SOCKS5_REPLY, "unexpected SOCKS5 reply 05 ff")), 5000),
             externalReadyOutcome(readiness(xrayGroup, true), 5000),
             externalReadyOutcome(readiness(xrayGroup, true, exited = mapOf(0 to 23)), 5000),
             externalReadyOutcome(readiness(xrayGroup, false), 5000),
@@ -384,7 +386,7 @@ class ExternalCoreStartupTest {
     fun `插件核心未就绪或退出只警告`() {
         val group = plan(naive("nv"), naive("nw")).groups
         val results = listOf(
-            HopReadiness(group[0].hops[0], false, false, null, "Connection refused"),
+            HopReadiness(group[0].hops[0], false, false, null, refused),
             HopReadiness(group[1].hops[0], false, false, 1, null),
         )
         val outcome = externalReadyOutcome(results, 5000)

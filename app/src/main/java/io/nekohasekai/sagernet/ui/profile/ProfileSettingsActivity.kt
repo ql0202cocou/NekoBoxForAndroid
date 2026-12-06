@@ -2,11 +2,9 @@ package io.nekohasekai.sagernet.ui.profile
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.Parcelable
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.LinearLayout
@@ -33,8 +31,6 @@ import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
-import com.github.shadowsocks.plugin.Empty
-import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.database.DataStore
@@ -52,7 +48,6 @@ import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.EditorActivity
 import io.nekohasekai.sagernet.ui.InlineValidation
 import io.nekohasekai.sagernet.ui.InlineValidations
-import kotlinx.parcelize.Parcelize
 import io.nekohasekai.sagernet.database.EditorCache
 import io.nekohasekai.sagernet.fmt.isCertificateFingerprint
 
@@ -61,26 +56,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
     @LayoutRes resId: Int = R.layout.layout_config_settings,
 ) : EditorActivity(resId) {
 
-    @Parcelize
-    data class ProfileIdArg(val profileId: Long) : Parcelable
-    class DeleteConfirmationDialogFragment : AlertDialogFragment<ProfileIdArg, Empty>() {
-        override fun AlertDialog.Builder.prepare(listener: DialogInterface.OnClickListener) {
-            setTitle(R.string.delete_confirm_prompt)
-            setPositiveButton(R.string.yes) { _, _ ->
-                // 进程级：删除落库，页面随即关闭也要删完，不碰界面
-                runOnDefaultDispatcher {
-                    ProfileRepository.deleteProfile(arg.profileId)
-                }
-                requireActivity().finish()
-            }
-            setNegativeButton(R.string.no, null)
-        }
-    }
-
-    override fun deleteConfirmationDialog() = DeleteConfirmationDialogFragment().apply {
-        arg(ProfileIdArg(EditorCache.editingId))
-        key()
-    }
+    override fun deleteConfirmationDialog() = deleteConfirmation(DeleteTarget.PROFILE)
 
     companion object {
         const val EXTRA_PROFILE_ID = "id"
