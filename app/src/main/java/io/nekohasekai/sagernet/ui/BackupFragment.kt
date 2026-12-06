@@ -12,14 +12,12 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.bg.ServiceRegistry
 import io.nekohasekai.sagernet.bg.awaitSettled
 import io.nekohasekai.sagernet.bg.SubscriptionUpdater
 import io.nekohasekai.sagernet.database.*
-import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import io.nekohasekai.sagernet.databinding.LayoutBackupBinding
 import io.nekohasekai.sagernet.databinding.LayoutImportBinding
 import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
@@ -206,11 +204,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
             }
             snapshot?.groups?.let { section("groups", it) }
             snapshot?.rules?.let { section("rules", it) }
-            if (setting) {
-                section("settings", PublicDatabase.kvPairDao.all().filter {
-                    it.key != Key.CLASH_API_SECRET && it.key != Key.SETTINGS_RESTORE_GENERATION
-                })
-            }
+            if (setting) section("settings", BackupRepository.readExportableSettings())
             json.endObject()
         }
         // 最后一条记录后的引号、缩进和结束符也计入导入上限。
@@ -234,7 +228,8 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
             return
         }
 
-        if (!fileName.endsWith(".json")) {
+        // 后缀不分大小写（别处导出的 .JSON 也是有效备份）；内容另有 JSON 与 version 校验
+        if (!fileName.endsWith(".json", ignoreCase = true)) {
             onMainDispatcher {
                 snackbar(getString(R.string.backup_not_file, fileName)).show()
             }

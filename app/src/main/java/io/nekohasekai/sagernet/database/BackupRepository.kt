@@ -1,10 +1,13 @@
 package io.nekohasekai.sagernet.database
 
+import io.nekohasekai.sagernet.Key
+import io.nekohasekai.sagernet.database.preference.KeyValuePair
+import io.nekohasekai.sagernet.database.preference.PublicDatabase
 import java.util.concurrent.Callable
 
 // 备份导出读取数据的入口。节点、分组、规则在同一个 Room 事务里读完：导出期间别处的写入
 // （订阅更新、编辑、删除）不会让三张表互相对不上。设置在另一个数据库（PublicDatabase），
-// 跨库没有同一事务，也与这三张表没有引用关系，不在这里读。
+// 跨库没有同一事务，也与这三张表没有引用关系，由 readExportableSettings 单独读。
 //
 // 线程：阻塞调用，靠 allowMainThreadQueries 才能在主线程调用，应在后台线程调用。只读，不通知监听器。
 object BackupRepository {
@@ -14,6 +17,12 @@ object BackupRepository {
         val groups: List<ProxyGroup>?,
         val rules: List<RuleEntity>?,
     )
+
+    // 备份的设置节：PublicDatabase 里的全部键值，去掉 Clash API 密钥（凭据，不随备份外传）
+    // 与恢复代号（本机恢复流程的内部状态）
+    fun readExportableSettings(): List<KeyValuePair> = PublicDatabase.kvPairDao.all().filter {
+        it.key != Key.CLASH_API_SECRET && it.key != Key.SETTINGS_RESTORE_GENERATION
+    }
 
     // 单项恢复按原始 id 匹配，预览只统计确实找不到目标的规则行。
     internal fun missingRuleTargets(decoded: BackupRestore.Decoded): Int {
