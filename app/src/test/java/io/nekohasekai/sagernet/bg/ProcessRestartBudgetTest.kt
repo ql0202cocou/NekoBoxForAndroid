@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.bg
 
+import io.nekohasekai.sagernet.bg.ProcessRestartBudget.Companion.CRASH_HEALTHY_UPTIME_MS
 import io.nekohasekai.sagernet.bg.ProcessRestartBudget.Companion.HEALTHY_UPTIME_MS
+import io.nekohasekai.sagernet.bg.ProcessRestartBudget.Companion.MAX_CRASHES
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -25,6 +27,23 @@ class ProcessRestartBudgetTest {
         assertFalse(budget.allowRestart(true, HEALTHY_UPTIME_MS))
         assertFalse(budget.allowRestart(false, short))
         assertTrue(ProcessRestartBudget().allowRestart(true, short))
+    }
+
+    @Test
+    fun `连续短命的普通退出在第五次停止`() {
+        val budget = ProcessRestartBudget()
+        repeat(MAX_CRASHES - 1) { assertTrue(budget.allowRestart(false, 1_500L)) }
+        assertFalse(budget.allowRestart(false, 1_500L))
+        assertFalse(budget.allowRestart(false, CRASH_HEALTHY_UPTIME_MS))
+    }
+
+    @Test
+    fun `稳定运行后的普通退出重新计数`() {
+        val budget = ProcessRestartBudget()
+        repeat(MAX_CRASHES - 1) { assertTrue(budget.allowRestart(false, short)) }
+        assertTrue(budget.allowRestart(false, CRASH_HEALTHY_UPTIME_MS))
+        repeat(MAX_CRASHES - 1) { assertTrue(budget.allowRestart(false, short)) }
+        assertFalse(budget.allowRestart(false, CRASH_HEALTHY_UPTIME_MS - 1))
     }
 
     @Test

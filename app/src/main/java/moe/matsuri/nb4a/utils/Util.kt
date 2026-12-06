@@ -50,9 +50,6 @@ object Util {
     }
 
     fun zlibCompress(input: ByteArray, level: Int): ByteArray {
-        // Compress the bytes
-        // 1 to 4 bytes/char for UTF-8
-        val output = ByteArray(input.size * 4)
         val compressor = Deflater(level).apply {
             setInput(input)
             finish()
@@ -60,8 +57,13 @@ object Util {
         // end() in a finally: Deflater holds a native buffer that only the
         // finalizer would reclaim if deflate() threw
         try {
-            val compressedDataLength: Int = compressor.deflate(output)
-            return output.copyOfRange(0, compressedDataLength)
+            // 一直压到 finished()：输出可能比输入大（很短的输入加上 zlib 头尾），一次 deflate 会截断
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (!compressor.finished()) {
+                output.write(buffer, 0, compressor.deflate(buffer))
+            }
+            return output.toByteArray()
         } finally {
             compressor.end()
         }

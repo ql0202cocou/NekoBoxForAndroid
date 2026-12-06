@@ -16,6 +16,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 // start() 依赖 SagerNet.application（Android Application），looper 线程还会触
 // libcore native（gojni 在本地 JVM 不存在），这两条路径在纯 JVM 都跑不了。
@@ -60,8 +61,8 @@ class GuardedProcessPoolTest {
             GuardedProcessPool::class.java, List::class.java, Map::class.java, Function1::class.java
         ).apply { isAccessible = true }.newInstance(pool, listOf("fake"), emptyMap<String, String>(), { s: String -> s })
         guardClass.getDeclaredField("process").apply { isAccessible = true }.set(guard, process)
-        guardClass.getDeclaredField("looperStarted").apply { isAccessible = true }
-            .setBoolean(guard, looperStarted)
+        (guardClass.getDeclaredField("looperStarted").apply { isAccessible = true }
+            .get(guard) as AtomicBoolean).set(looperStarted)
         return guard
     }
 

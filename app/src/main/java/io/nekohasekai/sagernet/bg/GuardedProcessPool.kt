@@ -25,6 +25,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : CoroutineScope {
@@ -35,10 +36,10 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
     ) {
         private lateinit var process: Process
 
-        // 在 looper 协程第一次被调度时置位；close() 只销毁 looper 从未启动的守护，
-        // 已启动的 looper 在自己的 finally 里清理（API < 24 时带 SIGTERM 的宽限期）
-        @Volatile
-        var looperStarted = false
+        // 进程清理的归属：looper 开头与 close()（以及 start() 里池已取消的路径）用 compareAndSet 抢，
+        // 抢到的一方负责清理。looper 抢到就在自己的 finally 里清理（API < 24 时带 SIGTERM 的宽限期），
+        // 没抢到说明进程已被销毁，直接返回；只做一次检查再置位会让两边都去清理
+        val looperStarted = AtomicBoolean()
 
         // 进程的运行状态，只供启动就绪等待发现进程退出与守护放弃（见 start() 的返回值与 ProcessState），
         // 守护与重启逻辑不看它
@@ -67,8 +68,8 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
             }.start()
         }
 
-        // 只在 looper 从未跑起来的路径调用（start() 里池已取消、close() 里
-        // looperStarted 仍为 false），此时不存在任何 waitFor 线程：只 destroy
+        // 只在抢到 looperStarted 的路径调用（start() 里池已取消、close()），
+        // looper 不会再跑，此时不存在任何 waitFor 线程：只 destroy
         // 不回收，子进程会变僵尸、管道 fd 也会残留，故补一个回收线程。
         // waitFor 可能阻塞，必须在线程里做，绝不占用调用线程
         fun destroy() {
@@ -81,7 +82,8 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
         }
 
         suspend fun looper() {
-            looperStarted = true
+            // close() 已抢先销毁了进程：不再起日志与等待线程，状态也已由它标记放弃
+            if (!looperStarted.compareAndSet(false, true)) return
             var running = true
             val restartBudget = ProcessRestartBudget()
             val exitChannel = Channel<Int>(1) // 带缓冲：清理处可能放弃接收，而被阻塞的 send 会泄漏守护线程
@@ -114,7 +116,10 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
                     coroutineContext.ensureActive()
                     val killed = exitCode == 128 + OsConstants.SIGKILL
                     if (!restartBudget.allowRestart(killed, SystemClock.elapsedRealtime() - startTime)) {
-                        throw IOException("$cmdName repeatedly killed; stopping restarts")
+                        throw IOException(
+                            if (killed) "$cmdName repeatedly killed; stopping restarts"
+                            else "$cmdName keeps exiting (exit code: $exitCode); stopping restarts"
+                        )
                     }
                     when {
                         SystemClock.elapsedRealtime() - startTime < 1000 -> throw IOException(
@@ -180,8 +185,8 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
             guards.add(this)
             if (!coroutineContext.isActive) {
                 // close() 已经取消了这个进程池：下面的 looper 启动不会运行，
-                // 也没有别的地方会杀掉这个进程
-                destroy()
+                // 也没有别的地方会杀掉这个进程；并发的 close() 可能已抢先销毁
+                if (looperStarted.compareAndSet(false, true)) destroy()
                 state.onAbandoned()
                 return state
             }
@@ -205,7 +210,7 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
         // 没跑起来的 looper 没有 finally 可标记放弃，这里一并标记
         guards.forEach {
             it.state.onAbandoned()
-            if (!it.looperStarted) it.destroy()
+            if (it.looperStarted.compareAndSet(false, true)) it.destroy()
         }
         return scope.launch {
             this@GuardedProcessPool.coroutineContext[Job]!!.cancelAndJoin()

@@ -127,6 +127,18 @@ class UtilTest {
     }
 
     @Test
+    fun `zlib 压缩后比输入大时不截断`() {
+        // 1 字节输入压缩后比输入的 4 倍长；随机数据压不小，跨过多个缓冲区
+        val random = ByteArray(100_000).also { java.util.Random(1).nextBytes(it) }
+        for (raw in listOf(byteArrayOf(7), random)) {
+            assertArrayEquals(raw, Util.zlibDecompress(Util.zlibCompress(raw, 9)))
+        }
+        // 空输入也要是完整的 zlib 流（zlibDecompress 把解不出字节的流当作截断，这里用标准库验）
+        val empty = java.util.zip.InflaterInputStream(Util.zlibCompress(ByteArray(0), 9).inputStream()).readBytes()
+        assertEquals(0, empty.size)
+    }
+
+    @Test
     fun `zlibDecompress 损坏数据抛 DataFormatException`() {
         assertThrows(DataFormatException::class.java) {
             Util.zlibDecompress(byteArrayOf(1, 2, 3))
