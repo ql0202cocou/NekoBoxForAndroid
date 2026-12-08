@@ -136,6 +136,8 @@ class GroupViewModel(private val handle: SavedStateHandle) : ListViewModel<Group
             }
 
             if (group.type == GroupType.SUBSCRIPTION) {
+                // 导入订阅的流程（MainImporter.finishImportSubscription）建组后自己还会触发一次；
+                // 同一分组的并发更新由 GroupUpdater.updating 去重，第二次直接返回
                 GroupUpdater.startUpdate(group, true)
             }
         }
