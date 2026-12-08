@@ -504,37 +504,34 @@ object RawUpdater : GroupUpdater() {
         try {
             val decoded = text.decodeBase64UrlSafe()
             // 整段 base64 编码的订阅（Clash YAML 常被整体编码）：解码文本重跑
-            // 一次原始解析（含 Clash 判定），限一层
-            if (base64Depth == 0) {
-                parseRaw(decoded, fileName, base64Depth = 1, onClashYaml = onClashYaml)?.let { return it }
+            // 一次原始解析（含 Clash 判定），限一层。递归末尾已对解码文本跑过
+            // parseProxies，这里不再重复
+            val beans = if (base64Depth == 0) {
+                parseRaw(decoded, fileName, base64Depth = 1, onClashYaml = onClashYaml)
+            } else {
+                parseProxies(decoded).takeIf { it.isNotEmpty() }
             }
-            return parseProxies(decoded).takeIf { it.isNotEmpty() }
-                ?: error("Not found")
-        } catch (e: ClashImportException) {
-            // 解码后认准了格式、却一个节点都没导入：把原因报给用户，而不是笼统的「没找到节点」
-            throw e
-        } catch (e: UnsupportedTransportException) {
-            throw e
+            return beans ?: error("Not found")
         } catch (e: Exception) {
+            if (e.isImportVerdict()) throw e
             Logs.w("Subscription parsing failed: ${e.javaClass.simpleName}")
         }
 
         try {
             return parseProxies(text).takeIf { it.isNotEmpty() } ?: error("Not found")
-        } catch (e: SubscriptionFoundException) {
-            throw e
-        } catch (e: UnsupportedTransportException) {
-            // 分享链接全因传输方式不支持被拒：把原因报给用户，而不是笼统的「没找到节点」
-            throw e
-        } catch (e: ClashImportException) {
-            throw e
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            if (e.isImportVerdict()) throw e
         }
 
         // 其他格式也没认出来：原文是带 proxies 键、却没有节点列表的 YAML，报得具体些
         if (yamlWithoutProxies) error(app.getString(R.string.no_proxies_found_in_file))
         return null
     }
+
+    // 认准了格式的结论，原样抛给调用方，而不是笼统的「没找到节点」：
+    // 内容是订阅链接、分享链接全因传输方式不支持被拒、Clash 订阅一个节点都没导入
+    private fun Exception.isImportVerdict() = this is SubscriptionFoundException ||
+            this is UnsupportedTransportException || this is ClashImportException
 
     // mihomo/clash 订阅里 dns.proxy-server-nameserver（或顶层同名字段）的地址列表，
     // 每行一个；缺省时按 mihomo 语义回退 dns.nameserver（节点域名用它解析）。

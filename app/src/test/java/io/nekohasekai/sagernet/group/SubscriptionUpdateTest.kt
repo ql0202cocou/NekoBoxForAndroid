@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.ClashImportException
+import io.nekohasekai.sagernet.ktx.SubscriptionFoundException
 import io.nekohasekai.sagernet.uitest.UiTestBase
 import org.junit.Assert.*
 import org.junit.After
@@ -179,6 +180,31 @@ class SubscriptionUpdateTest : UiTestBase() {
             kotlinx.coroutines.runBlocking { RawUpdater.parseRaw("proxy-groups: []\nproxies:") }
         }
         Unit
+    }
+
+    // 整段 base64 编码的订阅：解码后与原文同样处理，订阅链接照样报给调用方
+    @Test
+    fun `base64 整体编码的订阅按解码文本导入`() = kotlinx.coroutines.runBlocking {
+        fun encode(text: String) = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
+
+        val links = "trojan://pw@a.example.com:443#a\ntrojan://pw@b.example.com:443#b\n"
+        assertEquals(
+            listOf("a.example.com", "b.example.com"),
+            RawUpdater.parseRaw(encode(links))!!.map { it.serverAddress },
+        )
+
+        val yaml = "proxies:\n  - {name: c, type: trojan, server: c.example.com, port: 443, password: pw}\n"
+        assertEquals("c.example.com", RawUpdater.parseRaw(encode(yaml))!!.single().serverAddress)
+
+        for (link in listOf(
+            "sn://subscription?url=https%3A%2F%2Fsub.example.com%2Fa",
+            "clash://install-config?url=https%3A%2F%2Fsub.example.com%2Fb",
+        )) {
+            val e = assertThrows(SubscriptionFoundException::class.java) {
+                kotlinx.coroutines.runBlocking { RawUpdater.parseRaw(encode(link)) }
+            }
+            assertEquals(link, e.link)
+        }
     }
 
     @Test
