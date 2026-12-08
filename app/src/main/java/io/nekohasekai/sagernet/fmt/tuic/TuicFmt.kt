@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.fmt.tuic
 
 import io.nekohasekai.sagernet.fmt.SING_BOX_TUIC_CONGESTION_CONTROLS
 import io.nekohasekai.sagernet.fmt.buildSingBoxOutboundTLS
+import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.fmt.requireSingBoxValue
 import io.nekohasekai.sagernet.ktx.linkBuilder
 import io.nekohasekai.sagernet.ktx.toLink
@@ -61,14 +62,14 @@ fun parseTuic(url: String): TuicBean {
             alpn = it
         }
         link.queryParameter("allow_insecure")?.let {
-            if (it == "1") allowInsecure = true
+            if (it.isLinkFlagTrue()) allowInsecure = true
         }
         link.queryParameter("disable_sni")?.let {
-            if (it == "1") disableSNI = true
+            if (it.isLinkFlagTrue()) disableSNI = true
         }
         // short name is our own invention, fall back to the full sing-box name
         (link.queryParameter("zero_rtt") ?: link.queryParameter("zero_rtt_handshake"))?.let {
-            if (it == "1") reduceRTT = true
+            if (it.isLinkFlagTrue()) reduceRTT = true
         }
     }
 }

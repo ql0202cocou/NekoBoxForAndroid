@@ -27,7 +27,7 @@ fun parseHttp(link: String): HttpBean {
             httpUrl.queryParameter("cert")?.let {
                 certificates = it
             }
-            httpUrl.queryParameter("certfp")?.let {
+            (httpUrl.queryParameter("certfp") ?: httpUrl.queryParameter("certificateFingerprint"))?.let {
                 certificateFingerprint = it
             }
             httpUrl.queryParameter("fp")?.let {

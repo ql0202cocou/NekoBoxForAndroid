@@ -3,8 +3,12 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.SilencedLogs
 import io.nekohasekai.sagernet.assertNoFailures
 import io.nekohasekai.sagernet.fmt.ProtocolInventory.fieldsOf
+import io.nekohasekai.sagernet.fmt.http.parseHttp
+import io.nekohasekai.sagernet.fmt.http.toUri
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.toUri
+import io.nekohasekai.sagernet.fmt.tuic.parseTuic
+import io.nekohasekai.sagernet.fmt.tuic.toUri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -134,5 +138,48 @@ class ProtocolLinkTest {
         }
         val link = bean.toUri()
         assertTrue(link, !link.contains("auth") && !link.contains("leftover-secret"))
+    }
+
+    // 分享链接每协议一份：读取时补认的写法只在各自文件里加，导出的文本不变
+    @Test
+    fun `HTTP 链接的证书指纹认 certfp，也认 certificateFingerprint`() {
+        val fp = "aa".repeat(32)
+        val base = "https://user:pw@http.example.com:3128"
+        val viaCertfp = parseHttp("$base?certfp=$fp#n")
+        val viaAlias = parseHttp("$base?certificateFingerprint=$fp#n")
+        assertEquals(fp, viaCertfp.certificateFingerprint)
+        assertEquals(fp, viaAlias.certificateFingerprint)
+        // 两个都写时 certfp 优先
+        assertEquals(fp, parseHttp("$base?certificateFingerprint=${"bb".repeat(32)}&certfp=$fp").certificateFingerprint)
+        // 没写时保持空
+        assertTrue(parseHttp(base).certificateFingerprint.isNullOrEmpty())
+        // 导出只写 certfp，两种写法读出的 bean 导出同一条链接
+        val exported = viaCertfp.apply { initializeDefaultValues() }.toUri()
+        assertEquals(exported, viaAlias.apply { initializeDefaultValues() }.toUri())
+        assertTrue(exported, exported.contains("certfp=$fp") && !exported.contains("certificateFingerprint"))
+        // 明文 http 没有 TLS，指纹别名同样不读
+        assertTrue(parseHttp("http://http.example.com:3128?certificateFingerprint=$fp").certificateFingerprint.isNullOrEmpty())
+    }
+
+    @Test
+    fun `TUIC 链接的三个布尔参数认 1 与 true，其它值不开`() {
+        val head = "tuic://00000000-0000-4000-8000-000000000001:tok@tuic.example.com:8443?congestion_control=bbr&udp_relay_mode=native"
+        for (on in listOf("1", "true")) {
+            val bean = parseTuic("$head&allow_insecure=$on&disable_sni=$on&zero_rtt=$on#n")
+            assertEquals(on, true, bean.allowInsecure)
+            assertEquals(on, true, bean.disableSNI)
+            assertEquals(on, true, bean.reduceRTT)
+        }
+        // zero_rtt 的全名同样走标志位判断
+        assertEquals(true, parseTuic("$head&zero_rtt_handshake=true").reduceRTT)
+        for (off in listOf("0", "false", "yes", "TRUE", "")) {
+            val bean = parseTuic("$head&allow_insecure=$off&disable_sni=$off&zero_rtt=$off")
+            assertTrue(off, bean.allowInsecure != true && bean.disableSNI != true && bean.reduceRTT != true)
+        }
+        // 导出始终写 "1"：两种写法读出的 bean 导出同一条链接
+        val one = parseTuic("$head&allow_insecure=1&disable_sni=1&zero_rtt=1#n").apply { initializeDefaultValues() }.toUri()
+        val word = parseTuic("$head&allow_insecure=true&disable_sni=true&zero_rtt=true#n").apply { initializeDefaultValues() }.toUri()
+        assertEquals(one, word)
+        assertTrue(one, one.contains("allow_insecure=1") && one.contains("disable_sni=1") && one.contains("zero_rtt=1") && !one.contains("true"))
     }
 }
