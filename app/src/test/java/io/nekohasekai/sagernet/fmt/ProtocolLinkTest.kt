@@ -3,6 +3,8 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.SilencedLogs
 import io.nekohasekai.sagernet.assertNoFailures
 import io.nekohasekai.sagernet.fmt.ProtocolInventory.fieldsOf
+import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
+import io.nekohasekai.sagernet.fmt.hysteria.toUri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -118,5 +120,19 @@ class ProtocolLinkTest {
             // 端口后面不带 "/"（toUri 里去掉的那一段）
             assertTrue(link, link.contains("@${bean.serverAddress}:${bean.serverPort}") && !link.contains("${bean.serverPort}/"))
         }
+    }
+
+    // 认证类型为「无」时编辑器只隐藏输入框，payload 原值仍留在 bean 里，不能随链接导出
+    @Test
+    fun `Hysteria 1 认证类型为无时链接不带 auth`() {
+        val bean = HysteriaBean().apply {
+            name = "hy1-none"; serverAddress = "hy1.example.com"; serverPorts = "4443"
+            protocolVersion = 1
+            authPayloadType = HysteriaBean.TYPE_NONE
+            authPayload = "leftover-secret"
+            initializeDefaultValues()
+        }
+        val link = bean.toUri()
+        assertTrue(link, !link.contains("auth") && !link.contains("leftover-secret"))
     }
 }

@@ -167,7 +167,7 @@ fun HysteriaBean.toUri(): String {
         if (sni.isNotBlank()) {
             builder.addQueryParameter("peer", sni)
         }
-        if (authPayload.isNotBlank()) {
+        if (authPayloadType != HysteriaBean.TYPE_NONE && authPayload.isNotBlank()) {
             if (authPayloadType == HysteriaBean.TYPE_BASE64) {
                 // The URI "auth" parameter is plaintext by spec. A payload that
                 // decodes to printable UTF-8 is written as-is for interoperability;
