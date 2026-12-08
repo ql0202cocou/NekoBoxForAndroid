@@ -7,12 +7,11 @@ import androidx.preference.SwitchPreferenceCompat
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
-import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.database.EditorCache
 
 class TuicSettingsActivity : ProfileSettingsActivity<TuicBean>() {
 
-    override fun createEntity() = TuicBean().applyDefaultValues()
+    override fun createEntity() = TuicBean()
 
     override fun validateEditor(): String? {
         return certificateFingerprintError(EditorCache.serverCertificateFingerprint)

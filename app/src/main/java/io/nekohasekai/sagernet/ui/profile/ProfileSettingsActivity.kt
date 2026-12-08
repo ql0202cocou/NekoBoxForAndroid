@@ -254,8 +254,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             super.onCreatePreferences(savedInstanceState, rootKey)
-            // input-time counterpart of the save check in saveAndExit(); null for
-            // editors without a server field (chain, custom config)
+            // 与 save() 里的保存检查对应的输入时校验；没有服务器字段的编辑器（链、自定义配置）为 null
             val address = findPreference<EditTextPreference>(Key.SERVER_ADDRESS)
             address?.bindValidatedPreference(R.string.server_address_error, ::isServerAddress)
             // 页面销毁后的保存看不到偏好屏幕，靠这个标记决定要不要校验地址（见 save）
@@ -467,7 +466,7 @@ private fun Preference.findInvalidIntegerPreference(): EditTextPreference? {
     if (!isVisible || disabled) return null
     if (this is EditTextPreference && extras.containsKey(INTEGER_MIN)) {
         val value = EditorCache.profileCacheStore.getString(key)
-        if (!io.nekohasekai.sagernet.database.preference.isIntegerInRange(
+        if (!isIntegerInRange(
                 value, extras.getInt(INTEGER_MIN), extras.getInt(INTEGER_MAX),
                 extras.getBoolean(INTEGER_ALLOW_EMPTY)
             )) return this

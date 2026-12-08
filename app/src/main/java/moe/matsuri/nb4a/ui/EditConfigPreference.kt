@@ -7,7 +7,6 @@ import androidx.preference.Preference
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
-import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.profile.ConfigEditActivity
 import io.nekohasekai.sagernet.database.EditorCache
@@ -33,15 +32,11 @@ class EditConfigPreference : Preference {
     var useConfigStore = false
 
     fun useConfigStore(key: String) {
-        try {
-            this.configKey = key
-            useConfigStore = true
-            intent = intent!!.apply {
-                putExtra("useConfigStore", "1")
-                putExtra("key", key)
-            }
-        } catch (e: Exception) {
-            Logs.w(e)
+        configKey = key
+        useConfigStore = true
+        intent!!.apply {
+            putExtra("useConfigStore", "1")
+            putExtra(ConfigEditActivity.EXTRA_KEY, key)
         }
     }
 

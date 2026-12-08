@@ -5,11 +5,9 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.ui.ThemedActivity
 
 /**
- * @param activity ThemedActivity.
- * //@param view The view to find a parent from.
- * @param undo Callback for undoing removals.
- * @param commit Callback for committing removals.
- * @tparam T Item type.
+ * @param activity 弹出 Snackbar 的页面。
+ * @param callback 撤销与提交删除的回调。
+ * @tparam T 条目类型。
  */
 class UndoSnackbarManager<in T>(
     private val activity: ThemedActivity,

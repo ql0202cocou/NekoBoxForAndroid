@@ -12,17 +12,11 @@ class PreferenceBindingManager {
     }
 
     fun fromCacheAll(bean: Any) {
-        items.forEach {
-            it.bean = bean
-            it.fromCache()
-        }
+        items.forEach { it.fromCache(bean) }
     }
 
     fun writeToCacheAll(bean: Any) {
-        items.forEach {
-            it.bean = bean
-            it.writeToCache()
-        }
+        items.forEach { it.writeToCache(bean) }
     }
 
     fun setPreferenceFragment(pf: PreferenceFragmentCompat) {

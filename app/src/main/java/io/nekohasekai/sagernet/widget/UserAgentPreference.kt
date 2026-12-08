@@ -13,10 +13,6 @@ class UserAgentPreference
     )
 ) : EditTextPreference(context, attrs, defStyle) {
 
-    public override fun notifyChanged() {
-        super.notifyChanged()
-    }
-
     override fun getSummary(): CharSequence? {
         if (text.isNullOrBlank()) {
             return USER_AGENT

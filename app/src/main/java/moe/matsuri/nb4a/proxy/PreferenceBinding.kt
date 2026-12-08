@@ -2,8 +2,6 @@ package moe.matsuri.nb4a.proxy
 
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
-import io.nekohasekai.sagernet.ktx.Logs
-import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.database.EditorCache
 
 object Type {
@@ -14,10 +12,10 @@ object Type {
 
 class PreferenceBinding(
     val type: Int = Type.Text,
-    var fieldName: String,
-    var bean: Any? = null,
-    var pf: PreferenceFragmentCompat? = null
+    var fieldName: String
 ) {
+
+    var pf: PreferenceFragmentCompat? = null
 
     val cacheName = fieldName
     var disable = false
@@ -34,16 +32,11 @@ class PreferenceBinding(
         EditorCache.profileCacheStore.getString(cacheName)?.toIntOrNull() ?: 0
 
     // bean 上没有这个字段时返回 null，读写都跳过
-    private fun field() = try {
-        bean!!.javaClass.getField(fieldName)
-    } catch (e: Exception) {
-        Logs.d("binding no field: ${e.readableMessage}")
-        null
-    }
+    private fun field(bean: Any) = bean.javaClass.fields.firstOrNull { it.name == fieldName }
 
-    fun fromCache() {
+    fun fromCache(bean: Any) {
         if (disable) return
-        val f = field() ?: return
+        val f = field(bean) ?: return
         when (type) {
             Type.Text -> f.set(bean, readStringFromCache())
             Type.TextToInt -> f.set(bean, readStringToIntFromCache())
@@ -51,9 +44,9 @@ class PreferenceBinding(
         }
     }
 
-    fun writeToCache() {
+    fun writeToCache(bean: Any) {
         if (disable) return
-        val f = field() ?: return
+        val f = field(bean) ?: return
         val value = f.get(bean)
         when (type) {
             Type.Text -> {

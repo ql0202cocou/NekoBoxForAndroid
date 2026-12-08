@@ -25,13 +25,12 @@ import androidx.preference.PreferenceFragmentCompat
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
-import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import io.nekohasekai.sagernet.database.EditorCache
 
 class MieruSettingsActivity : ProfileSettingsActivity<MieruBean>() {
 
-    override fun createEntity() = MieruBean().applyDefaultValues()
+    override fun createEntity() = MieruBean()
 
     override fun MieruBean.init() {
         EditorCache.profileName = name

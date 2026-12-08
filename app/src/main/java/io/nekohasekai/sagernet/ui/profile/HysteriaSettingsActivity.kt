@@ -10,7 +10,6 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.isHysteria1PluginHopInterval
 import io.nekohasekai.sagernet.fmt.hysteria.isHysteria1PluginWindow
-import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 import io.nekohasekai.sagernet.database.EditorCache
 
@@ -36,7 +35,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         }
     }
 
-    override fun createEntity() = HysteriaBean().applyDefaultValues()
+    override fun createEntity() = HysteriaBean()
 
     override fun HysteriaBean.init() {
         EditorCache.profileName = name

@@ -3,7 +3,6 @@ package io.nekohasekai.sagernet.widget
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
-import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -60,17 +59,8 @@ class QRCodeDialog() : DialogFragment() {
 
         return try {
             // 取屏幕尺寸
-            var pixelMin = 0
-
-            try {
-                val displayMetrics: DisplayMetrics = requireContext().resources.displayMetrics
-                val height: Int = displayMetrics.heightPixels
-                val width: Int = displayMetrics.widthPixels
-                pixelMin = if (height > width) width else height
-                pixelMin = (pixelMin * 0.8).roundToInt()
-            } catch (e: Exception) {
-            }
-
+            val displayMetrics = resources.displayMetrics
+            val pixelMin = (minOf(displayMetrics.heightPixels, displayMetrics.widthPixels) * 0.8).roundToInt()
             val size = if (pixelMin > 0) pixelMin else resources.getDimensionPixelSize(R.dimen.qrcode_size)
 
             val hints = mutableMapOf<EncodeHintType, Any>()

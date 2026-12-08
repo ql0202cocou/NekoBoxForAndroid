@@ -7,7 +7,6 @@ import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.EditorCache
-import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ui.profile.ProfileSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.bindCertificateFingerprintPreference
 import io.nekohasekai.sagernet.ui.profile.bindPasswordPreference
@@ -18,7 +17,7 @@ import moe.matsuri.nb4a.proxy.PreferenceBindingManager
 import moe.matsuri.nb4a.proxy.Type
 
 class AnyTLSSettingsActivity : ProfileSettingsActivity<AnyTLSBean>() {
-    override fun createEntity() = AnyTLSBean().applyDefaultValues()
+    override fun createEntity() = AnyTLSBean()
 
     override fun validateEditor(): String? {
         return certificateFingerprintError(certificateFingerprint.readStringFromCache())
