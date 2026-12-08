@@ -5,11 +5,14 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.fmt.ClashImportException
 import io.nekohasekai.sagernet.fmt.ProfileBuildException
 import io.nekohasekai.sagernet.fmt.v2ray.InvalidXhttpExtraException
+import io.nekohasekai.sagernet.fmt.v2ray.UnsupportedSecurityException
+import io.nekohasekai.sagernet.fmt.v2ray.UnsupportedTransportException
+import io.nekohasekai.sagernet.fmt.v2ray.XhttpParametersLostException
 import io.nekohasekai.sagernet.fmt.v2ray.XhttpRejection
 import io.nekohasekai.sagernet.fmt.v2ray.canonicalXhttpParams
 
 // 给用户看的错误文字。下面几种异常的消息是英文的计数 / 原因，留给日志；界面换成本地化文案，
-// 只用计数、枚举与已过滤的键名路径，不带值。其余异常照旧取 readableMessage
+// 只用计数、枚举、已过滤的键名路径与已过滤的取值（规则同 shownSingBoxValue）。其余异常照旧取 readableMessage
 val Throwable.userMessage: String
     get() = when (this) {
         is ClashImportException -> app.getString(
@@ -23,6 +26,14 @@ val Throwable.userMessage: String
                 if (path.isEmpty()) reason else app.getString(R.string.xhttp_reject_at, shownPath, reason),
             )
         }
+
+        // 下面三种同属 UnsupportedTransportException，最具体的在前（InvalidXhttpExtraException 已在上面先命中）。
+        // 取值只用已过滤的 shownValue
+        is XhttpParametersLostException -> app.getString(R.string.xhttp_parameters_lost)
+
+        is UnsupportedSecurityException -> app.getString(R.string.unsupported_security, shownValue)
+
+        is UnsupportedTransportException -> app.getString(R.string.unsupported_transport, shownValue)
 
         // 构建失败包着节点名（导出配置、测速都经它）：消息里的原因换成原因自己的本地化文案，格式不变
         is ProfileBuildException -> "$profileName: ${cause?.userMessage ?: readableMessage}"

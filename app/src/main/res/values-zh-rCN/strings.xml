@@ -184,6 +184,9 @@
     <string name="xhttp_mode">XHTTP 模式</string>
     <string name="xhttp_mode_summary">%1$s\n服务端若固定了模式，这里必须选同一个。自动：无 TLS 与 TLS 时是 packet-up，REALITY 时是 stream-one。</string>
     <string name="xhttp_extra">XHTTP 高级参数（JSON）</string>
+    <string name="unsupported_transport">不支持的传输方式：%1$s</string>
+    <string name="unsupported_security">不支持的 security 取值：%1$s</string>
+    <string name="xhttp_parameters_lost">XHTTP 参数已丢失，请重新导入节点或更新订阅</string>
     <string name="xhttp_extra_invalid">XHTTP 设置无效：%1$s</string>
     <string name="xhttp_reject_at">%1$s：%2$s</string>
     <string name="xhttp_reject_unsupported_mode">不支持的模式</string>

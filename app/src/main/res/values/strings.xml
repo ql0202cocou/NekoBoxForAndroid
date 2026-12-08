@@ -129,6 +129,9 @@
     <string name="xhttp_mode">XHTTP Mode</string>
     <string name="xhttp_mode_summary">%1$s\nIf the server fixes a mode, pick the same one here. Auto means packet-up without TLS or with TLS, and stream-one with REALITY.</string>
     <string name="xhttp_extra">XHTTP Extra (JSON)</string>
+    <string name="unsupported_transport">Unsupported transport: %1$s</string>
+    <string name="unsupported_security">Unsupported security: %1$s</string>
+    <string name="xhttp_parameters_lost">XHTTP parameters were lost; re-import the node or update the subscription</string>
     <string name="xhttp_extra_invalid">Invalid XHTTP setting: %1$s</string>
     <string name="xhttp_reject_at">%1$s: %2$s</string>
     <string name="xhttp_reject_unsupported_mode">unsupported mode</string>

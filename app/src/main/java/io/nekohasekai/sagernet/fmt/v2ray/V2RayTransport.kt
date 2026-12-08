@@ -15,7 +15,10 @@ import java.util.Locale
 open class UnsupportedTransportException(
     val transport: String?,
     message: String = "unsupported transport ${shownSingBoxValue(transport)}",
-) : IllegalArgumentException(message)
+) : IllegalArgumentException(message) {
+    // 给界面用的取值（同消息里的写法）：形态合格的加引号回显，否则是 (value not shown)
+    val shownValue: String get() = shownSingBoxValue(transport)
+}
 
 // 分享链接的 security（VMess JSON 的 tls 字段）取值不认识。继承 UnsupportedTransportException 是有意的：
 // 所有批量导入路径（parseProxies 逐条跳过、ZIP 逐条目、订阅整体）与格式回退链已按它处理，
