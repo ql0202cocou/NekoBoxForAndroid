@@ -42,22 +42,22 @@ fun Project.requireLocalProperties(): Properties = Properties().apply {
     }
 }
 
-fun Project.setupCommon() {
+fun Project.setupApp() {
+    val pkgName = metadata("PACKAGE_NAME")
+    val verName = metadata("VERSION_NAME")
+    val verCode = metadata("VERSION_CODE").toInt() * 5
     android.apply {
         buildToolsVersion = "36.0.0"
         compileSdk = 37
         defaultConfig {
+            applicationId = pkgName
+            versionCode = verCode
+            versionName = verName
             minSdk = 24
             targetSdk = 36
         }
-        buildTypes {
-            getByName("release") {
-                isMinifyEnabled = true
-            }
-        }
-        // built-in Kotlin (AGP 9) takes its jvmTarget from targetCompatibility; core 1.19's
-        // inline functions are JVM 11 bytecode, so the target cannot stay at 1.8 (AGP 9's
-        // default is 11 as well; D8 desugars it for minSdk 24)
+        // AGP 9 内置 Kotlin 的 jvmTarget 取自 targetCompatibility；core 1.19 的内联函数是
+        // JVM 11 字节码，所以不能停在 1.8（AGP 9 默认也是 11；D8 为 minSdk 24 脱糖）
         compileOptions {
             sourceCompatibility = JavaVersion.VERSION_11
             targetCompatibility = JavaVersion.VERSION_11
@@ -88,11 +88,16 @@ fun Project.setupCommon() {
         }
         buildTypes {
             getByName("release") {
+                isMinifyEnabled = true
                 isShrinkResources = true
                 if (System.getenv("nkmr_minify") == "0") {
                     isShrinkResources = false
                     isMinifyEnabled = false
                 }
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    file("proguard-rules.pro")
+                )
             }
             getByName("debug") {
                 applicationIdSuffix = "debug"
@@ -101,10 +106,6 @@ fun Project.setupCommon() {
             }
         }
     }
-}
-
-fun Project.setupAppCommon() {
-    setupCommon()
 
     val lp = requireLocalProperties()
     val keystorePwd = lp.getProperty("KEYSTORE_PASS") ?: System.getenv("KEYSTORE_PASS")
@@ -141,31 +142,6 @@ fun Project.setupAppCommon() {
             if (key != null) {
                 getByName("release").signingConfig = key
                 getByName("debug").signingConfig = key
-            }
-        }
-    }
-}
-
-fun Project.setupApp() {
-    val pkgName = metadata("PACKAGE_NAME")
-    val verName = metadata("VERSION_NAME")
-    val verCode = metadata("VERSION_CODE").toInt() * 5
-    android.apply {
-        defaultConfig {
-            applicationId = pkgName
-            versionCode = verCode
-            versionName = verName
-        }
-    }
-    setupAppCommon()
-
-    android.apply {
-        buildTypes {
-            getByName("release") {
-                proguardFiles(
-                    getDefaultProguardFile("proguard-android-optimize.txt"),
-                    file("proguard-rules.pro")
-                )
             }
         }
 

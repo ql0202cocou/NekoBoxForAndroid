@@ -101,6 +101,12 @@ elif [ "$(echo "$GO_CI" | cut -d. -f1-2)" != "$GO_MOD_MM" ]; then
   fail "Go version: libcore.yml go-version is $GO_CI but $GO_MOD says go $GO_MOD_MM"
 fi
 
+# 实验脚本里写死的补丁版本也要跟 CI 一致
+GO_PROBE=$(grep -oE 'go1\.[0-9]+\.[0-9]+' experiments/anytls-compat/run.sh | sort -u)
+if [ "$GO_PROBE" != "go$GO_CI" ]; then
+  fail "Go version: experiments/anytls-compat/run.sh has ${GO_PROBE:-none} but libcore.yml go-version is $GO_CI"
+fi
+
 #### d. compileSdk / buildToolsVersion (Helpers.kt vs build-apk.yml)
 
 HELPERS=buildSrc/src/main/kotlin/Helpers.kt

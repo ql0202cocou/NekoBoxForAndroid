@@ -31,7 +31,7 @@ export LC_ALL=C
 cd "$(dirname "$0")/../.."
 
 usage() {
-  sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 XRAY=38

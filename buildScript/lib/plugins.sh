@@ -35,8 +35,6 @@ if [ "$(cat "$STAMP" 2>/dev/null)" = "$WANT" ] \
   && is_elf "$DIR/arm64-v8a/libxray.so" && is_elf "$DIR/x86_64/libxray.so" \
   && check_pinned "$DIR/arm64-v8a/libxray.so" arm64-v8a \
   && check_pinned "$DIR/x86_64/libxray.so" x86_64; then
-  # 老工作区里已下载的 mihomo 仍会被 jniLibs 打包，必须清掉。
-  for abi in $ABIS; do rm -f "$DIR/$abi/libmihomo.so"; done
   echo ">> plugin core up to date ($WANT)"
   exit 0
 fi
