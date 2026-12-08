@@ -37,7 +37,7 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
         private lateinit var process: Process
 
         // 进程清理的归属：looper 开头与 close()（以及 start() 里池已取消的路径）用 compareAndSet 抢，
-        // 抢到的一方负责清理。looper 抢到就在自己的 finally 里清理（API < 24 时带 SIGTERM 的宽限期），
+        // 抢到的一方负责清理。looper 抢到就在自己的 finally 里清理（API 26 起 SIGTERM 后宽限 1 秒再强杀），
         // 没抢到说明进程已被销毁，直接返回；只做一次检查再置位会让两边都去清理
         val looperStarted = AtomicBoolean()
 

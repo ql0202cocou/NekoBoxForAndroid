@@ -226,18 +226,13 @@ class TrafficAccounting(
 
         /**
          * 按构建结果建一次运行的记账（TrafficLooper 用的就是它）：主节点所在分组是选择器时（selectorGroupId >= 0）
-         * 按 profileTagMap 记 proxy；没有早期切换时从构建的主节点开始，否则从最后选中的成员开始。
+         * 按 profileTagMap 记 proxy，从构建的主节点开始。
          */
-        fun of(
-            config: ConfigBuildResult,
-            query: (tag: String, direction: String) -> Long,
-            startedAt: Long,
-            selectedId: Long = config.mainEntId,
-        ) =
+        fun of(config: ConfigBuildResult, query: (tag: String, direction: String) -> Long, startedAt: Long) =
             TrafficAccounting(
                 config.traffic,
                 config.profileTagMap.takeIf { config.selectorGroupId >= 0L },
-                selectedId,
+                config.mainEntId,
                 query,
                 startedAt,
             )

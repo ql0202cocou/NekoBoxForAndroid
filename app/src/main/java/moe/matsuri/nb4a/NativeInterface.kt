@@ -64,21 +64,11 @@ class NativeInterface : BoxPlatformInterface, NB4AInterface {
     }
 
     override fun packageNameByUid(uid: Int): String {
-        // 不能把异常抛过 gomobile 边界：加载失败按未知 uid 处理
-        if (!PackageCache.tryAwaitLoad()) return if (uid <= 1000L) "android" else ""
-
-        if (uid <= 1000L) {
-            return "android"
-        }
-
-        val packageNames = PackageCache.uidMap[uid]
-        if (!packageNames.isNullOrEmpty()) for (packageName in packageNames) {
-            return packageName
-        }
-
-        // unknown uid (isolated process, or a race before PackageCache loads):
-        // the Go side ignores errors anyway, so don't throw across the gomobile boundary
-        return ""
+        if (uid <= 1000) return "android"
+        // 不能把异常抛过 gomobile 边界：加载失败与未知 uid（隔离进程，或 PackageCache 加载前的竞争）
+        // 都返回空串，Go 侧本来就忽略这里的错误
+        if (!PackageCache.tryAwaitLoad()) return ""
+        return PackageCache.uidMap[uid]?.firstOrNull() ?: ""
     }
 
     // connectionInfo is deprecated since API 31 in favour of a NetworkCallback with

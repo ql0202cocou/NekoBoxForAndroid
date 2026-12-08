@@ -2,10 +2,7 @@ package io.nekohasekai.sagernet.bg
 
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
@@ -34,28 +31,12 @@ class ProxyService : Service(), BaseService.Interface {
             return super<BaseService.Interface>.onStartCommand(intent, flags, startId)
         }
         Logs.w("ProxyService cannot run (mode=${DataStore.serviceMode}), stopping")
-        // startForegroundService 启动的服务不 startForeground 会被系统杀掉（连带 :bg）：先挂一个占位前台通知，
-        // 立刻摘掉（同 VpnService 的占位写法）
+        // 占位前台通知，挂上即摘（见 refuseStart）
         val placeholder = NotificationCompat.Builder(this, "service-proxy")
             .setContentTitle(getString(R.string.service_proxy))
             .setSmallIcon(R.drawable.ic_box)
             .build()
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(
-                    NOTIFICATION_ID_MODE_GUARD,
-                    placeholder,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID_MODE_GUARD, placeholder)
-            }
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        } catch (e: Exception) {
-            Logs.w(e)
-        }
-        stopRunner()
-        return Service.START_NOT_STICKY
+        return refuseStart(NOTIFICATION_ID_MODE_GUARD, placeholder, keep = false)
     }
 
     override fun onDestroy() {

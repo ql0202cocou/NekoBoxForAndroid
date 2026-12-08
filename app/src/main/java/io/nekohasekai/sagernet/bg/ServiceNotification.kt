@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.bg
 
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
@@ -203,16 +204,7 @@ class ServiceNotification(
         useBuilder {
             val notification = it.build()
             try {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    // systemExempted is only granted to a VPN app through the OP_ACTIVATE_VPN
-                    // app-op, which ProxyService never holds: the platform would answer it with
-                    // a SecurityException and the service would silently degrade to a background one
-                    val type = if (service is VpnService) FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-                    else FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                    service.startForeground(notificationId, notification, type)
-                } else {
-                    service.startForeground(notificationId, notification)
-                }
+                service.startForegroundCompat(notificationId, notification, systemExempted = service is VpnService)
             } catch (e: Exception) {
                 // startForeground 失败时服务从未前台化，约 10 秒后会被系统按
                 // FGS ANR 杀死；优雅停止让状态机回到 Stopped。通知销毁由
@@ -249,5 +241,18 @@ class ServiceNotification(
             }
         }
         service.unregisterReceiver(this)
+    }
+}
+
+// API 34 起才传前台服务类型，34 以下用两参数版本。不用 androidx 的 ServiceCompat.startForeground：
+// 它在 API 29–33 也传类型。
+// systemExempted 只经 OP_ACTIVATE_VPN 这个 app-op 授予 VPN 应用，ProxyService 从不持有：
+// 平台会回一个 SecurityException，服务静默降级为后台服务。只有正常运行的 VpnService 传 true
+internal fun Service.startForegroundCompat(id: Int, notification: Notification, systemExempted: Boolean = false) {
+    if (Build.VERSION.SDK_INT >= 34) {
+        val type = if (systemExempted) FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        startForeground(id, notification, type)
+    } else {
+        startForeground(id, notification)
     }
 }

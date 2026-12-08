@@ -26,20 +26,15 @@ object PluginManager {
         val builtin: Boolean = false,
     )
 
-    @Throws(Throwable::class)
     fun init(pluginId: String, onConflict: PluginConflictReporter): InitResult? {
         if (pluginId.isEmpty()) return null
-        var throwable: Throwable? = null
-
-        try {
-            val result = initNative(pluginId, onConflict)
-            if (result != null) return result
+        val result = try {
+            initNative(pluginId, onConflict)
         } catch (t: Throwable) {
-            throwable = t
             Logs.w(t)
+            throw t
         }
-
-        throw throwable ?: PluginNotFoundException(pluginId)
+        return result ?: throw PluginNotFoundException(pluginId)
     }
 
     private fun initNative(pluginId: String, onConflict: PluginConflictReporter): InitResult? {

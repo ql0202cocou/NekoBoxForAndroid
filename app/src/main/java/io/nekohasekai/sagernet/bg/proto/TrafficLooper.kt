@@ -175,7 +175,7 @@ class TrafficLooper(private val data: BaseService.Data, private val owner: Proxy
         synchronized(startupLock) {
             accounting?.let { return@synchronized it }
             if (Logs.enabled) config.traffic.tags.forEach { (tag, ids) -> Logs.d("traffic count $tag to $ids") }
-            TrafficAccounting.of(config, query, startedAt, config.mainEntId).also { active ->
+            TrafficAccounting.of(config, query, startedAt).also { active ->
                 pendingClears?.let { if (it.isNotEmpty()) active.clear(it) }
                 pendingClears = null
                 nextCheckpointAt = startedAt + CHECKPOINT_INTERVAL_MS

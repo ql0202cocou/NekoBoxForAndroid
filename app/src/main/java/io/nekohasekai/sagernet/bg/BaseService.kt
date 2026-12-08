@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.bg
 
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,8 @@ import android.content.IntentFilter
 import android.net.Network
 import android.os.*
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.nekohasekai.sagernet.Action
 import io.nekohasekai.sagernet.BootReceiver
@@ -317,7 +320,7 @@ class BaseService {
             return running >= 0 && selectorGroupIdOf(ent) == running
         }
 
-        // box.start() 在 IO 上跑，见 onStartCommand；子类覆盖时在主线程做完
+        // box.start() 在 IO 上跑，见 startConnecting；子类覆盖时在主线程做完
         // 自己的登记再调 super
         suspend fun startProcesses() {
             val proxy = data.proxy!!
@@ -386,12 +389,9 @@ class BaseService {
 
             runOnMainDispatcher {
                 data.connectingJob?.cancelAndJoin() // ensure stop connecting first
-                // we use a coroutineScope here to allow clean-up in parallel
-                coroutineScope {
-                    killProcesses()
-                    unregisterCloseReceiver()
-                    data.proxy = null
-                }
+                killProcesses()
+                unregisterCloseReceiver()
+                data.proxy = null
                 // 前台状态一直保持到这里才解除：Stopping 期间到达的
                 // startForegroundService 记入 pendingStart 待重放，若通知提前销毁，
                 // 那次启动就没有 startForeground() 与之配对——平台会因此在下面的
@@ -536,6 +536,28 @@ class BaseService {
             data.notification?.postNotificationWakeLockStatus(keepAwake)
         }
 
+        // 模式守卫拒绝启动时调用。startForegroundService() 启动的服务不 startForeground() 会在下面
+        // stopRunner() 的 stopSelf() 处被系统杀掉（连带 :bg），仍绑定着的界面也挡不住：先把 notification
+        // 挂成前台通知再解除前台。keep 时保留通知（如 VPN 授权请求），否则当占位立即摘掉；
+        // startForeground 失败时要保留的通知改用普通 notify 发出。类型用 specialUse，不用
+        // systemExempted：此时 VPN 的 app-op 可能不在。
+        // POST_NOTIFICATIONS 在 MainActivity 申请；被拒时 notify() 由系统静默丢弃，没有 SecurityException
+        @SuppressLint("MissingPermission")
+        fun refuseStart(id: Int, notification: Notification, keep: Boolean): Int {
+            try {
+                service.startForegroundCompat(id, notification)
+                ServiceCompat.stopForeground(
+                    service,
+                    if (keep) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE
+                )
+            } catch (e: Exception) {
+                Logs.w(e)
+                if (keep) NotificationManagerCompat.from(service).notify(id, notification)
+            }
+            stopRunner()
+            return Service.START_NOT_STICKY
+        }
+
         fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
             ServiceRegistry.claimBase(this)
 
@@ -549,6 +571,12 @@ class BaseService {
             // 要启动的节点与通知标题（可能带分组名）都要查库，:bg 的主线程同样不能查：整个启动放进 connectingJob，
             // 先到 IO 上读完再回主线程接着走。读库期间的停止 / 销毁照常经 connectingJob 取消（stopRunner、destroyRunner）
             data.connectingJob = runOnMainDispatcher {
+                // 启动前就要停止的几种情况：先挂上空标题的前台通知再停（gracefully shutdown:
+                // https://stackoverflow.com/q/47337857/2245107）
+                fun stopEarly(msg: String) {
+                    data.notification = createNotification("")
+                    stopRunner(false, msg)
+                }
                 try {
                     val loaded = try {
                         onIoDispatcher {
@@ -561,22 +589,12 @@ class BaseService {
                         // guardedRead 契约）。与下方空 profile 路径一样优雅停止：未捕获异常
                         // 会杀死 :bg 进程，而崩溃后的重启兜底会再次走到这里，形成崩溃循环
                         Logs.w(e)
-                        data.notification = createNotification("")
-                        stopRunner(false, service.serviceFailedMessage(e.readableMessage))
-                        return@runOnMainDispatcher
+                        return@runOnMainDispatcher stopEarly(service.serviceFailedMessage(e.readableMessage))
                     }
                     val restoreBlocked = onIoDispatcher { restoreBlockReason(RestoreJournal.default, ServiceRestoreLock.default) }
-                    if (restoreBlocked != null) {
-                        // 恢复日志还在：节点与设置可能只恢复了一半，不能启动
-                        data.notification = createNotification("")
-                        stopRunner(false, service.getString(restoreBlocked))
-                        return@runOnMainDispatcher
-                    }
-                    if (loaded == null) { // gracefully shutdown: https://stackoverflow.com/q/47337857/2245107
-                        data.notification = createNotification("")
-                        stopRunner(false, service.getString(R.string.profile_empty))
-                        return@runOnMainDispatcher
-                    }
+                    // 恢复日志还在：节点与设置可能只恢复了一半，不能启动
+                    if (restoreBlocked != null) return@runOnMainDispatcher stopEarly(service.getString(restoreBlocked))
+                    if (loaded == null) return@runOnMainDispatcher stopEarly(service.getString(R.string.profile_empty))
                     val (profile, title, generation) = loaded
                     startConnecting(data, profile, title, generation)
                 } finally {

@@ -240,18 +240,12 @@ class SagerNet : Application(),
             uiMode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         }
 
-        val configureIntent: (Context) -> PendingIntent by lazy {
-            {
-                PendingIntent.getActivity(
-                    it,
-                    0,
-                    Intent(
-                        application, MainActivity::class.java
-                    ).setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-                    PendingIntent.FLAG_IMMUTABLE
-                )
-            }
-        }
+        fun configureIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(application, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            PendingIntent.FLAG_IMMUTABLE
+        )
         val clipboard by lazy { application.getSystemService<ClipboardManager>()!! }
         val connectivity by lazy { application.getSystemService<ConnectivityManager>()!! }
         val notification by lazy { application.getSystemService<NotificationManager>()!! }

@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import libcore.ExchangeContext
 import libcore.LocalDNSTransport
-import java.net.InetAddress
 import java.net.UnknownHostException
 
 object LocalResolverImpl : LocalDNSTransport {
@@ -72,7 +71,7 @@ object LocalResolverImpl : LocalDNSTransport {
     }
 
     // 没有物理网络时直接报错，不交给系统默认网络：VPN 激活期间默认网络是 tun 自身，而本接口是 Go 核的
-    // LocalDNSTransport，重入隧道会绕回本核心直到超时（Android 10 以下的分支同样拒绝，Go 侧的 raw 查询也一样）
+    // LocalDNSTransport，重入隧道会绕回本核心直到超时（Android 10 以下的 lookup 同样拒绝，Go 侧的 raw 查询也一样）
     private fun underlyingNetworkOrFail(ctx: ExchangeContext): android.net.Network? =
         SagerNet.underlyingNetwork ?: run {
             ctx.errnoCode(ERRNO_UNKNOWN)
@@ -91,71 +90,21 @@ object LocalResolverImpl : LocalDNSTransport {
         }
     }
 
+    // 只在 raw() 为 false（API 29 以下）时被调用：Go 侧唯一的调用方 platformLocalDNSTransport（libcore/dns_box.go）
+    // 建实例时读一次 Raw()，为 true 时只走 raw 查询（libandroid 直查或上面的 exchange），不调 Lookup。
+    // 老版本系统没有 DnsResolver，用阻塞的 InetAddress
     override fun lookup(ctx: ExchangeContext, network: String, domain: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val underlying = underlyingNetworkOrFail(ctx) ?: return
-            val signal = CancellationSignal()
-            ctx.onCancel(signal::cancel)
-
-            val callback = object : DnsResolver.Callback<Collection<InetAddress>> {
-                override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
-                    if (rcode == 0) {
-                        ctx.success(answer.mapNotNull { it.hostAddress }.joinToString("\n"))
-                    } else {
-                        ctx.errorCode(rcode)
-                    }
-                }
-
-                override fun onError(error: DnsResolver.DnsException) {
-                    ctx.fail(error)
-                }
-            }
-
-            val type = when {
-                network.endsWith("4") -> DnsResolver.TYPE_A
-                network.endsWith("6") -> DnsResolver.TYPE_AAAA
-                else -> null
-            }
-            if (type != null) {
-                resolver().query(
-                    underlying,
-                    domain,
-                    type,
-                    DnsResolver.FLAG_NO_RETRY,
-                    Dispatchers.IO.asExecutor(),
-                    signal,
-                    callback
-                )
-            } else {
-                resolver().query(
-                    underlying,
-                    domain,
-                    DnsResolver.FLAG_NO_RETRY,
-                    Dispatchers.IO.asExecutor(),
-                    signal,
-                    callback
-                )
-            }
-        } else {
-            runOnIoDispatcher {
-                // 老版本系统，继续用阻塞的 InetAddress
-                try {
-                    val u = SagerNet.underlyingNetwork
-                    // 没有物理网络时直接报错，不回退到系统默认解析：VPN 激活期间
-                    // 默认网络可能是 tun 自身，而本接口是 Go 核的 LocalDNSTransport，
-                    // 重入隧道会形成依赖循环；物理网络解析失败同理不回退
-                    if (u == null) {
-                        ctx.errnoCode(ERRNO_UNKNOWN)
-                        return@runOnIoDispatcher
-                    }
-                    val answer = u.getAllByName(domain)
-                    ctx.success(answer.mapNotNull { it.hostAddress }.joinToString("\n"))
-                } catch (e: UnknownHostException) {
-                    ctx.errorCode(RCODE_NXDOMAIN)
-                } catch (e: Exception) {
-                    Logs.w(e)
-                    ctx.errnoCode(ERRNO_UNKNOWN)
-                }
+        runOnIoDispatcher {
+            try {
+                // 物理网络解析失败同样不回退到系统默认解析
+                val u = underlyingNetworkOrFail(ctx) ?: return@runOnIoDispatcher
+                val answer = u.getAllByName(domain)
+                ctx.success(answer.mapNotNull { it.hostAddress }.joinToString("\n"))
+            } catch (e: UnknownHostException) {
+                ctx.errorCode(RCODE_NXDOMAIN)
+            } catch (e: Exception) {
+                Logs.w(e)
+                ctx.errnoCode(ERRNO_UNKNOWN)
             }
         }
     }

@@ -1,19 +1,16 @@
 package io.nekohasekai.sagernet.bg
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.net.Network
 import android.net.ProxyInfo
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import io.nekohasekai.sagernet.*
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
@@ -75,9 +72,6 @@ class VpnService : BaseVpnService(),
     override fun createNotification(profileName: String) =
         ServiceNotification(this, profileName, "service-vpn")
 
-    // POST_NOTIFICATIONS is requested in MainActivity; when denied, notify() is
-    // silently dropped by the system — no SecurityException to handle
-    @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val vpnMode = DataStore.serviceMode == Key.MODE_VPN
         if (vpnMode && prepare(this) == null) {
@@ -112,34 +106,8 @@ class VpnService : BaseVpnService(),
                 .setSmallIcon(R.drawable.ic_box)
                 .build()
         }
-        // Started via startForegroundService(): not calling startForeground()
-        // gets :bg killed at the stopSelf() of the stopRunner() below, and an
-        // activity still holding a binding does not clear that. Post the request
-        // as the foreground notification, then detach it so it outlives us; the
-        // placeholder is removed instead. specialUse, not systemExempted: the
-        // VPN app-op may be missing here.
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(
-                    NOTIFICATION_ID_VPN_REQUEST,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-                )
-            } else {
-                startForeground(NOTIFICATION_ID_VPN_REQUEST, notification)
-            }
-            ServiceCompat.stopForeground(
-                this,
-                if (vpnMode) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE
-            )
-        } catch (e: Exception) {
-            Logs.w(e)
-            if (vpnMode) NotificationManagerCompat.from(this).notify(
-                NOTIFICATION_ID_VPN_REQUEST, notification
-            )
-        }
-        stopRunner()
-        return Service.START_NOT_STICKY
+        // 授权请求在本服务停止后仍要留着；占位通知挂上即摘（见 refuseStart）
+        return refuseStart(NOTIFICATION_ID_VPN_REQUEST, notification, keep = vpnMode)
     }
 
     inner class NullConnectionException : NullPointerException() {

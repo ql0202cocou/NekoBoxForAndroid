@@ -1,7 +1,6 @@
 package io.nekohasekai.sagernet.bg.proto
 
 import android.os.SystemClock
-import io.nekohasekai.sagernet.bg.AbstractInstance
 import io.nekohasekai.sagernet.bg.GuardedProcessPool
 import io.nekohasekai.sagernet.bg.LocalPortTarget
 import io.nekohasekai.sagernet.bg.awaitLocalPorts
@@ -37,13 +36,14 @@ import libcore.BoxInstance
 import libcore.Libcore
 import moe.matsuri.nb4a.net.LocalResolverImpl
 import moe.matsuri.nb4a.utils.Util
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 abstract class BoxInstance(
     val profile: ProxyEntity
-) : AbstractInstance {
+) : Closeable {
 
     lateinit var config: ConfigBuildResult
     // 与 closed 组成双向交接：init 发布 box 后检查 closed，close 先置 closed 再读 box。
@@ -59,7 +59,7 @@ abstract class BoxInstance(
         private set
     var externalProcesses: List<ExternalCoreProcess> = emptyList()
         private set
-    open lateinit var processes: GuardedProcessPool
+    lateinit var processes: GuardedProcessPool
 
     private val cacheFiles = InstanceConfigFiles()
     // 首次读取时定下外核配置：正常路径都在 init 组装外核之后；组装前出错时读到空列表，实例随即作废
@@ -181,7 +181,7 @@ abstract class BoxInstance(
         }
     }
 
-    override suspend fun launch() {
+    open suspend fun launch() {
         // 已被取消的 TestInstance 可能在 close() 之后才走到这里：
         // 此时再启动 box 和插件会泄漏它们，所以直接返回。
         if (isClosed()) return
