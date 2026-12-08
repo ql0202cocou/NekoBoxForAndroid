@@ -5,7 +5,6 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.GroupRepository
 import io.nekohasekai.sagernet.database.ProfileRepository
-import io.nekohasekai.sagernet.fmt.displayType
 import io.nekohasekai.sagernet.ktx.confirm
 import io.nekohasekai.sagernet.ktx.displayName
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher

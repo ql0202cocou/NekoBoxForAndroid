@@ -63,7 +63,7 @@ class AppManagerActivity : AppSelectActivity() {
             if (!appsLoaded) return@confirm
             // 内置包名清单在 APK assets 里，放到 IO 上读；proxiedUids 只在主线程改
             lifecycleScope.launch {
-                val needProxyAppsList = onIoDispatcher { getAutoProxyApps("") }
+                val needProxyAppsList = onIoDispatcher { getAutoProxyApps() }
                 if (needProxyAppsList == null) {
                     // 清单读不出来时不动现有勾选，否则代理模式只剩 uid 1000，绕过模式全选
                     Snackbar.make(binding.root, R.string.auto_select_proxy_apps_failed, Snackbar.LENGTH_LONG).show()
@@ -99,13 +99,9 @@ class AppManagerActivity : AppSelectActivity() {
     }
 
     // 读取失败或清单为空返回 null，由调用方中止自动选择
-    private fun getAutoProxyApps(content: String): List<String>? {
+    private fun getAutoProxyApps(): List<String>? {
         return try {
-            val proxyApps = if (TextUtils.isEmpty(content)) {
-                NGUtil.readTextFromAssets(app, "proxy_packagename.txt")
-            } else {
-                content
-            }
+            val proxyApps = NGUtil.readTextFromAssets(app, "proxy_packagename.txt")
             if (TextUtils.isEmpty(proxyApps)) null else proxyApps.split("\n")
         } catch (e: Exception) {
             Logs.w(e)

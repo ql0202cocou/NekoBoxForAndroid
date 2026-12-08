@@ -38,9 +38,6 @@ import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.toBytesString
 import java.util.*
 
-
-// 只刷新订阅更新进度条的局部 bind 标记
-
 // 分组卡片显示的字段：差量比较只看这些，别的字段变了不重绑。进度条不在其中——
 // 它的状态在 GroupUpdater.progress / updating，不在 ProxyGroup 上，走 PAYLOAD_PROGRESS 专用通知
 private data class GroupCardState(

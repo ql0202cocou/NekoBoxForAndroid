@@ -73,10 +73,6 @@ class WebviewFragment : ToolbarFragment(R.layout.layout_webview), Toolbar.OnMenu
                 WebViewUtil.onReceivedError(view, request, error)
             }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-            }
-
             @Suppress("DEPRECATION") // the only overload the platform calls below API 24
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?) =
                 leavesPanel(url)
@@ -185,7 +181,6 @@ class WebviewFragment : ToolbarFragment(R.layout.layout_webview), Toolbar.OnMenu
         super.onDestroyView()
     }
 
-    @SuppressLint("CheckResult")
     override fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.action_set_url -> {

@@ -79,9 +79,6 @@ class AssetsActivity : ThemedActivity() {
         binding.refreshLayout.setColorSchemeColors(getColorAttr(R.attr.primaryOrTextPrimary))
 
         undoManager = UndoSnackbarManager(this, adapter)
-        // 首次列目录放在 undoManager 建好之后：回填时要先 flush 撤销窗口。不放进适配器的 init：
-        // 那里早于 reloadJob 等属性的初始化，也早于 undoManager 赋值
-        adapter.reloadAssets()
 
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             0, ItemTouchHelper.START
@@ -444,9 +441,8 @@ class AssetsActivity : ThemedActivity() {
     override fun onResume() {
         super.onResume()
 
-        if (::adapter.isInitialized) {
-            adapter.reloadAssets()
-        }
+        // 首次列目录也在这里：onResume 必在 onCreate 之后，此时 undoManager 已建好（回填时要先 flush 撤销窗口）
+        adapter.reloadAssets()
     }
 
     private fun Certificate.toPem(): String =

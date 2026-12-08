@@ -14,8 +14,6 @@ import io.nekohasekai.sagernet.ktx.scrollTo
 import io.nekohasekai.sagernet.widget.UndoSnackbarManager
 import io.nekohasekai.sagernet.widget.syncDifferConfig
 
-// 节点被更新（测试结果、编辑等）：就地重绑，不触发整卡的变更动画
-
 // 节点卡片显示的字段：差量比较只看这些。选中态不在其中（它在 DataStore，bind 时异步查），
 // 选中项变化走 onUpdated(profile) 的定点通知；实时流量也不在其中（走 onUpdated(TrafficData) 直接重画流量段）
 private data class ProfileCardState(
@@ -50,8 +48,9 @@ private fun ProxyEntity.cardState(): ProfileCardState {
     )
 }
 
-// 身份按 id；内容按卡片显示的字段；内容变了一律带 PAYLOAD_UPDATED，让 ItemAnimator 复用同一个 holder 就地重绑
-// （M6：测速结果逐行刷新，状态行淡入，不整卡交叉淡变）
+// 身份按 id；内容按卡片显示的字段；内容变了一律带 PAYLOAD_UPDATED（差量的内容变化与 onUpdated 都是），
+// 让 ItemAnimator 复用同一个 holder 就地重绑，不整张卡片交叉淡变；状态行的文字变化由 holder 自己判断并淡入。
+// 带 payload 的重绑走基类默认实现（回到两参的 onBindViewHolder），不需要覆盖
 private val PROFILE_DIFF = object : DiffUtil.ItemCallback<ProxyEntity>() {
     override fun areItemsTheSame(oldItem: ProxyEntity, newItem: ProxyEntity) = oldItem.id == newItem.id
 
@@ -136,18 +135,6 @@ class ConfigurationAdapter(private val groupFragment: ProfileListFragment) :
     override fun onBindViewHolder(holder: ConfigurationHolder, position: Int) {
         // group 删除等竞态下 RecyclerView 会按旧 itemCount 回调越界 position；
         // 显式判空，而不是吞异常把 bind 内部的真实 bug 一起盖掉
-        holder.bind(items.getOrNull(position) ?: return)
-    }
-
-    // 带 payload 的更新（差量的内容变化、onUpdated）：ItemAnimator 复用同一个 holder 就地重绑，不再整张卡片交叉淡变，
-    // 状态行的文字变化由 holder 自己判断并淡入
-    override fun onBindViewHolder(
-        holder: ConfigurationHolder, position: Int, payloads: MutableList<Any>
-    ) {
-        if (payloads.isEmpty()) {
-            super.onBindViewHolder(holder, position, payloads)
-            return
-        }
         holder.bind(items.getOrNull(position) ?: return)
     }
 

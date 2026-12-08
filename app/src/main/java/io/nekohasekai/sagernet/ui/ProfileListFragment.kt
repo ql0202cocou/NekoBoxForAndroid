@@ -159,7 +159,7 @@ class ProfileListFragment : Fragment() {
         }
     }
     val select by lazy { parentConfiguration?.select ?: false }
-    val selectedItem by lazy { parentConfiguration?.selectedItem }
+    val selectedItemId by lazy { parentConfiguration?.selectedItemId }
 
     override fun onResume() {
         super.onResume()
@@ -232,7 +232,7 @@ class ProfileListFragment : Fragment() {
         }
         configurationListView.layoutManager = FixedLinearLayoutManager(configurationListView)
         emptyObserverAdapter?.unregisterAdapterDataObserver(emptyObserver)
-        profileModel.configure(selectedItem?.id)
+        profileModel.configure(selectedItemId)
         adapter = ConfigurationAdapter(this)
         emptyObserverAdapter = adapter
         adapter!!.registerAdapterDataObserver(emptyObserver)

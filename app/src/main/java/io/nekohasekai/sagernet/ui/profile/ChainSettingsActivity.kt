@@ -342,7 +342,8 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
                 selectProfileForAdd.launch(Intent(
                     this@ChainSettingsActivity, ProfileSelectActivity::class.java
                 ).apply {
-                    putExtra(ProfileSelectActivity.EXTRA_SELECTED, proxyEntity)
+                    putExtra(ProfileSelectActivity.EXTRA_SELECTED_ID, proxyEntity.id)
+                    putExtra(ProfileSelectActivity.EXTRA_SELECTED_GROUP_ID, proxyEntity.groupId)
                 })
             }
 

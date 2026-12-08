@@ -11,7 +11,6 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.Toolbar
-import androidx.core.os.BundleCompat
 import androidx.core.os.bundleOf
 import androidx.fragment.app.viewModels
 import androidx.preference.PreferenceDataStore
@@ -53,26 +52,28 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
 
     companion object {
         private const val ARG_SELECT = "select"
-        private const val ARG_SELECTED_ITEM = "selectedItem"
+        private const val ARG_SELECTED_ID = "selectedId"
+        private const val ARG_SELECTED_GROUP_ID = "selectedGroupId"
+        const val NO_SELECTION = -1L
         private const val ARG_TITLE_RES = "titleRes"
 
         // 选择模式（ProfileSelectActivity / SwitchActivity）。参数必须走 arguments：
         // 进程被杀后系统只用无参构造恢复 Fragment 并带回 arguments，构造参数会丢，
-        // 恢复出来的就成了无标题的普通节点页
-        fun newSelectInstance(selectedItem: ProxyEntity?, @StringRes titleRes: Int) =
+        // 恢复出来的就成了无标题的普通节点页。只传已选节点的 id 与分组 id，不把带凭据的整条节点放进 arguments
+        fun newSelectInstance(selectedId: Long, selectedGroupId: Long, @StringRes titleRes: Int) =
             ConfigurationFragment().apply {
                 arguments = bundleOf(
                     ARG_SELECT to true,
-                    ARG_SELECTED_ITEM to selectedItem,
+                    ARG_SELECTED_ID to selectedId,
+                    ARG_SELECTED_GROUP_ID to selectedGroupId,
                     ARG_TITLE_RES to titleRes,
                 )
             }
     }
 
     val select get() = arguments?.getBoolean(ARG_SELECT) ?: false
-    val selectedItem: ProxyEntity? by lazy {
-        arguments?.let { BundleCompat.getParcelable(it, ARG_SELECTED_ITEM, ProxyEntity::class.java) }
-    }
+    val selectedItemId: Long? get() = arguments?.getLong(ARG_SELECTED_ID, NO_SELECTION)?.takeIf { it != NO_SELECTION }
+    private val selectedGroupId: Long? get() = arguments?.getLong(ARG_SELECTED_GROUP_ID, NO_SELECTION)?.takeIf { it != NO_SELECTION }
     private val titleRes get() = arguments?.getInt(ARG_TITLE_RES) ?: 0
 
     interface SelectCallback {
@@ -187,7 +188,7 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
         tabLayout = view.findViewById(R.id.group_tab)
 
         // 选择模式下已选节点所在的分组，读库决定落在哪一页时用
-        model.argGroupId = selectedItem?.groupId
+        model.argGroupId = selectedGroupId
         adapter = GroupPagerAdapter(this)
         appBarLift.attach(view.findViewById(R.id.appbar))
 
@@ -219,7 +220,7 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
             val listAdapter = fragment?.adapter
 
             if (fragment != null && listAdapter != null) {
-                val selectedProxy = selectedItem?.id ?: DataStore.selectedProxy
+                val selectedProxy = selectedItemId ?: DataStore.selectedProxy
                 val selectedProfileIndex = listAdapter.indexOfId(selectedProxy)
                 if (selectedProfileIndex != -1) {
                     val layoutManager = fragment.configurationListView.layoutManager as LinearLayoutManager
@@ -238,10 +239,7 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
 
         }
 
-        // Same re-registration guard as the adapter listeners above:
-        // onViewCreated runs again after the detach/attach in onCreate,
-        // while onDestroy only unregisters once.
-        EditorCache.profileCacheStore.unregisterChangeListener(this)
+        // 监听集合是幂等的，onViewCreated 重复执行也不会重复登记；onDestroy 里统一摘掉
         EditorCache.profileCacheStore.registerChangeListener(this)
     }
 
@@ -392,11 +390,11 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
             }
 
             R.id.action_connection_tcp_ping -> {
-                pingTest()
+                groupTest.pingTest()
             }
 
             R.id.action_connection_url_test -> {
-                urlTest()
+                groupTest.urlTest()
             }
         }
         return true
@@ -404,11 +402,6 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
 
     // TCP ping / URL 测试的调度在 GroupTestRunner 里
     private val groupTest = GroupTestRunner(this)
-
-    fun pingTest() = groupTest.pingTest()
-
-    fun urlTest() = groupTest.urlTest()
-
 
     // 等待用户选定文件的配置导出内容，放在 ViewModel 里（旋转后选择器的结果送到新页面实例时还在），
     // 不放编辑器持有的 profileCacheStore；进程重建会丢，writeToDocument 对空内容拒绝写入，

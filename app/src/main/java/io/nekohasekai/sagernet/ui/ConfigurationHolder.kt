@@ -22,7 +22,6 @@ import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.alert
 import io.nekohasekai.sagernet.ktx.exportToClipboard
 import io.nekohasekai.sagernet.ktx.getColorAttr
-import io.nekohasekai.sagernet.ktx.getColour
 import io.nekohasekai.sagernet.ktx.motionDuration
 import io.nekohasekai.sagernet.ktx.onLiveView
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
@@ -172,16 +171,16 @@ class ConfigurationHolder(
         shareLayout.isGone = selectOrChain
         editButton.isGone = groupFragment.select
         removeButton.isGone = groupFragment.select
-        // Neko 旧节点没有编辑器（settingIntent 对它抛异常），分享也不支持
 
+        // Neko 旧节点没有编辑器（settingIntent 对它抛异常），分享也不支持
         proxyEntity.nekoBean?.apply {
-            editButton.isGone = true
             shareLayout.isGone = true
+            editButton.isGone = true
         }
 
         // 选中态要读库（DataStore 键值表），读完回到主线程回填按钮；
         // bindJob 被下一次 bind / 回收 / 视图销毁取消，所以回填时 holder 一定还绑着这个节点
-        val selectedItemId = groupFragment.selectedItem?.id
+        val selectedItemId = groupFragment.selectedItemId
         bindJob = viewScope.launch {
             val (selected, started) = onIoDispatcher {
                 val selected = (selectedItemId ?: DataStore.selectedProxy) == proxyEntity.id

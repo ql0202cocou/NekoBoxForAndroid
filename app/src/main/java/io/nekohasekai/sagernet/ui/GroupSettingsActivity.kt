@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.ui
 
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -25,7 +24,6 @@ import io.nekohasekai.sagernet.widget.OutboundPreference
 import io.nekohasekai.sagernet.widget.isProfileOutbound
 import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
-@Suppress("UNCHECKED_CAST")
 class GroupSettingsActivity(
     @LayoutRes resId: Int = R.layout.layout_config_settings,
 ) : EditorActivity(resId) {
@@ -36,8 +34,6 @@ class GroupSettingsActivity(
     private var landingProxyPreference: OutboundPreference? = null
     private var subscriptionLinkPreference: EditTextPreference? = null
 
-    // 选择结果重放得比异步初始化早（选择器在前台时进程死亡）时暂存在 ViewModel 里：
-    // 初始化要把它们补回缓存，免得实体里的值盖掉用户刚选的。键见下面的常量
     // 编辑器默认值与保存时用同一条规则：GroupManager.updateGroup 靠两者相等判断名称未被改动
     private fun groupNameOrDefault(name: String?) = name?.takeIf { it.isNotBlank() } ?: "My group"
 
@@ -178,12 +174,13 @@ class GroupSettingsActivity(
     companion object {
         const val EXTRA_GROUP_ID = "id"
 
+        // 选择结果重放得比异步初始化早（选择器在前台时进程死亡）时暂存在 ViewModel 里，用下面这些键：
+        // 初始化要把它们补回缓存，免得实体里的值盖掉用户刚选的
         private const val PENDING_FRONT_PROXY = "frontProxy"
         private const val PENDING_LANDING_PROXY = "landingProxy"
         private const val PENDING_SUBSCRIPTION_LINK = "subscriptionLink"
     }
 
-    @SuppressLint("CommitTransaction")
     override fun onCreate(savedInstanceState: Bundle?) {
         beginEditorSession(savedInstanceState)
         super.onCreate(savedInstanceState)

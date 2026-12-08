@@ -27,13 +27,9 @@ import io.nekohasekai.sagernet.database.EditorCache
 import io.nekohasekai.sagernet.widget.OUTBOUND_PROFILE
 import io.nekohasekai.sagernet.widget.isProfileOutbound
 
-@Suppress("UNCHECKED_CAST")
 class RouteSettingsActivity(
     @LayoutRes resId: Int = R.layout.layout_settings_activity,
 ) : EditorActivity(resId) {
-
-    // 选择结果重放得比异步初始化早（选择器在前台时进程死亡）时暂存在 ViewModel 里：
-    // 初始化要把它补回缓存，免得实体里的值盖掉用户刚选的
 
     // 新建规则的初始内容；读应用名可能阻塞，调用方要用 checked 包起来，读完再写缓存
     fun newRule(packageName: String?) = RuleEntity().apply {
@@ -157,6 +153,8 @@ class RouteSettingsActivity(
         const val EXTRA_ROUTE_ID = "id"
         const val EXTRA_PACKAGE_NAME = "pkg"
 
+        // 选择结果重放得比异步初始化早（选择器在前台时进程死亡）时暂存在 ViewModel 里，用这个键：
+        // 初始化要把它补回缓存，免得实体里的值盖掉用户刚选的
         private const val PENDING_ROUTE_OUTBOUND = "routeOutbound"
     }
 

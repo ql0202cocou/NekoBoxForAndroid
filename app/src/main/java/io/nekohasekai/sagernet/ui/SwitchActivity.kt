@@ -20,7 +20,9 @@ class SwitchActivity : ThemedActivity(R.layout.layout_empty),
         supportFragmentManager.beginTransaction()
             .replace(
                 R.id.fragment_holder,
-                ConfigurationFragment.newSelectInstance(null, R.string.action_switch)
+                ConfigurationFragment.newSelectInstance(
+                    ConfigurationFragment.NO_SELECTION, ConfigurationFragment.NO_SELECTION, R.string.action_switch
+                )
             )
             .commitAllowingStateLoss()
     }
