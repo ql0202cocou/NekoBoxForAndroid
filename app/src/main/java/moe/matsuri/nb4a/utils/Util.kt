@@ -42,10 +42,9 @@ object Util {
         // android.util.Base64 解码只看 URL_SAFE 一个标志，单行 / 多行都由 DEFAULT 处理
         try {
             return Base64.decode(str, Base64.DEFAULT)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            throw IllegalStateException("Cannot decode base64", e)
         }
-
-        throw IllegalStateException("Cannot decode base64")
     }
 
     fun zlibCompress(input: ByteArray, level: Int): ByteArray {
@@ -75,32 +74,30 @@ object Util {
         // end() in a finally: a corrupt link throws below, and the native
         // buffer would otherwise leak until the finalizer runs
         try {
-            return outputStream.use {
-                val buffer = ByteArray(1024)
+            val buffer = ByteArray(1024)
 
-                inflater.setInput(input)
+            inflater.setInput(input)
 
-                // 0 means no progress possible (truncated or corrupt input);
-                // don't silently return partial data
-                while (!inflater.finished()) {
-                    val count = inflater.inflate(buffer)
-                    if (count == 0) throw DataFormatException("invalid or truncated zlib data")
-                    if (outputStream.size() > MAX_UNIVERSAL_PAYLOAD_SIZE - count) {
-                        throw DataFormatException(
-                            "decompressed data exceeds $MAX_UNIVERSAL_PAYLOAD_SIZE bytes"
-                        )
-                    }
-                    outputStream.write(buffer, 0, count)
+            // 0 means no progress possible (truncated or corrupt input);
+            // don't silently return partial data
+            while (!inflater.finished()) {
+                val count = inflater.inflate(buffer)
+                if (count == 0) throw DataFormatException("invalid or truncated zlib data")
+                if (outputStream.size() > MAX_UNIVERSAL_PAYLOAD_SIZE - count) {
+                    throw DataFormatException(
+                        "decompressed data exceeds $MAX_UNIVERSAL_PAYLOAD_SIZE bytes"
+                    )
                 }
-
-                outputStream.toByteArray()
+                outputStream.write(buffer, 0, count)
             }
+
+            return outputStream.toByteArray()
         } finally {
             inflater.end()
         }
     }
 
-    fun map2StringMap(m: Map<*, *>): MutableMap<String, Any?> {
+    private fun map2StringMap(m: Map<*, *>): MutableMap<String, Any?> {
         val o = mutableMapOf<String, Any?>()
         m.forEach {
             if (it.key is String) {
@@ -153,7 +150,7 @@ object Util {
     // Format Time
 
     @SuppressLint("SimpleDateFormat")
-    val sdf1 = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+    private val sdf1 = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
 
     fun timeStamp2Text(t: Long): String {
         return sdf1.format(Date(t))
@@ -169,12 +166,7 @@ object Util {
         }
     }
 
-    fun getStringBox(b: StringBox?): String {
-        if (b != null && b.value != null) {
-            return b.value
-        }
-        return ""
-    }
+    fun getStringBox(b: StringBox?): String = b?.value.orEmpty()
 
     fun decodeFilename(headerValue: String): String {
         // 只取到下一个参数分隔符为止；贪婪匹配会把后续参数一并吞掉

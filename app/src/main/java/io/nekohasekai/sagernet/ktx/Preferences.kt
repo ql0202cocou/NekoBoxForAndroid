@@ -18,13 +18,6 @@ fun RoomPreferenceDataStore.int(
     defaultValue: () -> Int = { 0 },
 ) = PreferenceProxy(name, defaultValue, ::getInt, ::putInt)
 
-fun RoomPreferenceDataStore.stringSet(
-    name: String,
-    defaultValue: () -> Set<String> = { setOf() },
-) = PreferenceProxy(name, defaultValue, ::getStringSet, { key, value ->
-    putStringSet(key, value.toMutableSet())
-})
-
 fun RoomPreferenceDataStore.stringToInt(
     name: String,
     defaultValue: () -> Int = { 0 },

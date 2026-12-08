@@ -1,7 +1,5 @@
 package io.nekohasekai.sagernet.utils
 
-import java.util.*
-
 /**
  * Commandline objects help handling command lines specifying processes to
  * execute.
@@ -40,13 +38,13 @@ object Commandline {
         val result = StringBuilder()
         for (arg in args) {
             if (result.isNotEmpty()) result.append(' ')
-            arg.indices.map { arg[it] }.forEach {
-                when (it) {
+            for (c in arg) {
+                when (c) {
                     ' ', '\\', '"', '\'' -> {
                         result.append('\\')  // intentionally no break
-                        result.append(it)
+                        result.append(c)
                     }
-                    else -> result.append(it)
+                    else -> result.append(c)
                 }
             }
         }

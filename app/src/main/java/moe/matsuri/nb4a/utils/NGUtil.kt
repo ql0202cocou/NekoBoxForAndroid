@@ -32,7 +32,7 @@ object NGUtil {
         return ""
     }
 
-    fun tryDecodeBase64(text: String): String? {
+    private fun tryDecodeBase64(text: String): String? {
         try {
             return Base64.decode(text, Base64.NO_WRAP).toString(charset("UTF-8"))
         } catch (e: Exception) {

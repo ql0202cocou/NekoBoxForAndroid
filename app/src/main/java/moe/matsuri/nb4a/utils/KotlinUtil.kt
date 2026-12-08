@@ -22,6 +22,7 @@ fun SagerNet.cleanWebview() {
     }
 }
 
+// dir = true 把路径占位成文件，dir = false 占位成目录：占住 WebView 要在此新建的另一种类型，使其建不出来
 fun File.recreate(dir: Boolean) {
     if (parentFile?.isDirectory != true) return
     if (dir && !isFile) {
