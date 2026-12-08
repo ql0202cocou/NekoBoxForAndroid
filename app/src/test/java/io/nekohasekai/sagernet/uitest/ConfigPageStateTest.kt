@@ -235,6 +235,17 @@ class ConfigPageStateTest : UiBehaviorBase() {
         assertEquals(3, rotated.page(groupId).names().size)
     }
 
+    @Test
+    fun searchingDottedCapitalIMatchesPlainI() {
+        // lowercase() 会把 İ 拆成 i + U+0307，搜索词不能先 lowercase：contains(ignoreCase = true) 认为 İ 与 i 相等
+        val main = openMain()
+        val config = main.config()
+        config.search("İ")
+        val names = config.currentPage().names()
+        assertTrue("名称含 i 的节点命中：$names", "Singapore 02 SS" in names)
+        assertFalse("不含 i 的节点不命中：$names", "Tokyo 01 VMess" in names)
+    }
+
     // ---------------------------------------------------------------- 进程重建
 
     @Test

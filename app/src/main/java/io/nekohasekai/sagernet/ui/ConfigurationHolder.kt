@@ -172,8 +172,10 @@ class ConfigurationHolder(
         shareLayout.isGone = selectOrChain
         editButton.isGone = groupFragment.select
         removeButton.isGone = groupFragment.select
+        // Neko 旧节点没有编辑器（settingIntent 对它抛异常），分享也不支持
 
         proxyEntity.nekoBean?.apply {
+            editButton.isGone = true
             shareLayout.isGone = true
         }
 

@@ -799,6 +799,23 @@ class ConfigListDiffTest : UiTestBase() {
         )
     }
 
+    // ---------------------------------------------------------------- Neko 旧节点
+
+    @Test
+    fun legacyNekoRowHidesEditButtonBecauseItHasNoEditor() {
+        val s = open()
+        val groupId = s.fixtures.normalGroup.id
+        val neko = ui.viaWorker {
+            runBlocking { ProfileRepository.createProfile(groupId, moe.matsuri.nb4a.proxy.neko.NekoBean()) }
+        }
+        ui.viaWorker { runBlocking { GroupRepository.postReload(groupId) } }
+
+        val holder = s.holderOf(neko.id)
+        assertNotNull("Neko 行已绑定", holder)
+        assertEquals("Neko 旧节点没有编辑器，编辑按钮隐藏", View.GONE, holder!!.editButton.visibility)
+        assertEquals("同分组的普通行仍有编辑按钮", View.VISIBLE, s.holderOf(s.fixtures.profiles[0].id)!!.editButton.visibility)
+    }
+
     // ---------------------------------------------------------------- 大分组
 
     @Test

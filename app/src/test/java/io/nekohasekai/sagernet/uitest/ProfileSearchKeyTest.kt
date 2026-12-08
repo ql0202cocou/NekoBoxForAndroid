@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * 节点搜索的缓存键：「折叠后的三段键 contains 折叠后的搜索词」必须与原先「名称、类型、地址各自
- * contains(搜索词小写, ignoreCase = true)」逐一同结果，包括 lowercase() 会改变结果的字符，且命中不会跨段。纯 JVM
+ * contains(搜索词, ignoreCase = true)」逐一同结果，包括 lowercase() 会改变结果的字符，且命中不会跨段。纯 JVM
  */
 class ProfileSearchKeyTest {
 
@@ -23,9 +23,8 @@ class ProfileSearchKeyTest {
     )
 
     private fun original(name: String, type: String, address: String, query: String): Boolean {
-        val q = query.lowercase()
-        return q.isEmpty() || name.contains(q, ignoreCase = true) || type.contains(q, ignoreCase = true) ||
-            address.contains(q, ignoreCase = true)
+        return query.isEmpty() || name.contains(query, ignoreCase = true) || type.contains(query, ignoreCase = true) ||
+            address.contains(query, ignoreCase = true)
     }
 
     @Test
@@ -36,7 +35,7 @@ class ProfileSearchKeyTest {
                 assertEquals(
                     "name=$name type=$type address=$address query=$query",
                     original(name, type, address, query),
-                    key.contains(searchFold(query.lowercase())),
+                    key.contains(searchFold(query)),
                 )
             }
         }

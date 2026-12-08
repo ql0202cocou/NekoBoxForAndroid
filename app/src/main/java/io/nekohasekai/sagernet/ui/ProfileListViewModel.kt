@@ -109,7 +109,7 @@ class ProfileListViewModel(private val handle: SavedStateHandle) : ListViewModel
     // that holds (getDragDirs), which keeps move() in a single index space.
     val isFiltered get() = items.size != allProfileIds.size
 
-    /** 当前搜索词（小写），只在主线程读写。整组重读回到主线程时按它重新过滤 */
+    /** 当前搜索词，只在主线程读写。整组重读回到主线程时按它重新过滤 */
     var query = ""
         private set(value) {
             field = value
@@ -188,7 +188,7 @@ class ProfileListViewModel(private val handle: SavedStateHandle) : ListViewModel
     fun start(searchQuery: String) {
         if (started) return
         started = true
-        query = searchQuery.lowercase()
+        query = searchQuery
         reloadAsync()
     }
 
@@ -228,7 +228,7 @@ class ProfileListViewModel(private val handle: SavedStateHandle) : ListViewModel
     fun filter(name: String) {
         // 本来就没在搜索：清空会广播到所有分组页，不必每页都整组重读
         if (name.isEmpty() && query.isEmpty()) return
-        query = name.lowercase()
+        query = name
         if (name.isEmpty()) {
             // 清空搜索时的整组重读带读库，放到 IO 线程；页面真正关闭时随作用域取消
             reloadAsync()

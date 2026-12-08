@@ -412,12 +412,11 @@ class AssetsActivity : ThemedActivity() {
                 setURL(browserDownloadUrl)
             }.execute()
 
-            // download aside and rename: a truncated download must not leave a
-            // corrupted db behind (box may mmap it). The release assets are plain
-            // .db files, so there is nothing to decompress here. The pid keeps the
-            // name apart from libcore's own extraction temp file in :bg.
-            val cacheFile = File(file.parentFile, "${file.name}.tmp.${Process.myPid()}")
-            cacheFile.parentFile?.mkdirs()
+            // 先下载到旁边再改名：下载被截断时不能留下损坏的 db（box 会 mmap 它）。
+            // 发布的资源就是裸 .db，无需解压。临时文件每次下载唯一，两个下载不会写同一个文件；
+            // 带 pid 的前缀也与 :bg 里 libcore 自己的解压临时文件错开
+            file.parentFile?.mkdirs()
+            val cacheFile = File.createTempFile("${file.name}.tmp.${Process.myPid()}.", null, file.parentFile)
 
             try {
                 response.writeTo(cacheFile.canonicalPath)
@@ -425,7 +424,7 @@ class AssetsActivity : ThemedActivity() {
                 publishAsset(cacheFile, file, tagName)
             } finally {
                 response.close()
-                // no-op after a successful rename; drops a truncated download otherwise
+                // 改名成功后是空操作；否则清掉被截断的下载
                 cacheFile.delete()
             }
 
