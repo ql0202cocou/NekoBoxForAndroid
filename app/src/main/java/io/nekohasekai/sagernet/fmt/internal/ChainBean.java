@@ -26,7 +26,6 @@ public class ChainBean extends InternalBean {
     @Override
     public void initializeDefaultValues() {
         super.initializeDefaultValues();
-        if (name == null) name = "";
 
         if (proxies == null) {
             proxies = new ArrayList<>();

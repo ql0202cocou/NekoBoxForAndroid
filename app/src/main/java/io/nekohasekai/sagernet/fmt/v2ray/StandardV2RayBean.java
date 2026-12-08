@@ -53,13 +53,12 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     public String realityShortId;
 
-    // 只有 Xray 支持：vendored sing-box 的 REALITY 客户端没有 ML-DSA-65 校验，升级 sing-box 时按 CoreCapabilities 第 22 条复核
+    // 只有 Xray 支持：vendored sing-box 的 REALITY 客户端没有 ML-DSA-65 校验，升级 sing-box 时按 CoreCapabilities 第 16 条复核
     public String realityMldsa65Verify;
 
-    // SHA-256 hash of a served certificate (mihomo "fingerprint" / Xray
-    // pinnedPeerCertSha256). sing-box cannot express it: its
-    // certificate_public_key_sha256 is an SPKI hash, not interchangeable, so
-    // there the value is stored without effect (a build-time warning is logged).
+    // 服务端证书的 SHA-256（mihomo 的 fingerprint / Xray 的 pinnedPeerCertSha256）。
+    // sing-box 的 certificate_public_key_sha256 是 SPKI 哈希，与它不通用，所以 sing-box 不能整证书固定：
+    // 选核按 SING_BOX_CERTIFICATE_PIN 冲突处理（自动选核改走 Xray），构建时不会静默丢掉
     public String certificateFingerprint;
 
     // --------------------------------------- //

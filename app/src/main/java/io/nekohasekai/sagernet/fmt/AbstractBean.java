@@ -36,10 +36,6 @@ public abstract class AbstractBean extends Serializable {
         return NetsKt.wrapIPV6Host(serverAddress) + ":" + serverPort;
     }
 
-    public String network() {
-        return "tcp,udp";
-    }
-
     public boolean canTCPing() {
         return true;
     }

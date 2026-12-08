@@ -144,7 +144,7 @@ grpc 边界样本（来源提交都在这 12 个之内）直接用 5.2.1 写出�
 | TrojanGoBean | 1 | v1 `9d78e4f2`、HEAD | v0：早于本仓库历史 |
 | TuicBean | 4 | v1 `9d78e4f2`、`34a30127`；v2 `329572d1`；v4 HEAD | v0：早于本仓库历史；v3：历史上从未写出（d72b889 由 2 直接改为 4） |
 | WireGuardBean | 3 | v2 `9d78e4f2`、`329572d1`；v3 HEAD | v0、v1：早于本仓库历史 |
-| AnyTLSBean | 4 | v0 `5d74526b`；v1 `329572d1`；v2 `dd8f56d3`；v3 兼容测试接入样本；v4 证书固定、信任与默认值样本 | — |
+| AnyTLSBean | 5 | v0 `5d74526b`；v1 `329572d1`；v2 `dd8f56d3`；v3 兼容测试接入样本；v4 证书固定、信任与默认值样本；v5 策略来源与本地 SOCKS 覆写样本（1.9.0-a9，工作基点 `0211f811`） | — |
 | ChainBean | 1 | v1 `9d78e4f2`、`bbbdf577`（实体内嵌）、HEAD | v0：早于本仓库历史 |
 | ConfigBean | 0 | v0 `9d78e4f2`、HEAD | — |
 | NekoBean | 0 | v0 `7d9798cc` | Android API 36 上使用该提交的 NekoBean、AbstractBean、KryoConverters 写入方法与 Kryo 5.2.1 生成 `android/NekoBean-v0.bin`。字段赋值见 `NekoBeanKryoTest`，由 Robolectric SDK 35 核对字段与逐字节往返。 |

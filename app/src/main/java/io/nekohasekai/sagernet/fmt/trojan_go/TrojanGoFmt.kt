@@ -9,7 +9,6 @@ import io.nekohasekai.sagernet.fmt.dialPort
 import io.nekohasekai.sagernet.fmt.effectiveAllowInsecure
 import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
 import io.nekohasekai.sagernet.ktx.*
-import moe.matsuri.nb4a.Protocols
 import moe.matsuri.nb4a.utils.JavaUtil
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray

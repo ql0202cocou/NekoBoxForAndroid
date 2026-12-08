@@ -31,9 +31,8 @@ public class TuicBean extends AbstractBean {
     public String uuid;
     // seconds; 0 leaves the sing-box "heartbeat" option unset
     public Integer heartbeatInterval;
-    // SHA-256 hash of a served certificate (mihomo "fingerprint"). Stored
-    // without effect: TUIC runs on sing-box here, which has no compatible
-    // option (a build-time warning is logged).
+    // 服务端证书的 SHA-256（mihomo 的 fingerprint）。TUIC 只跑在 sing-box 上，它没有可用的选项，
+    // 所以选核按 PROTOCOL_CERTIFICATE_PIN 冲突拒绝，不会静默当成不校验
     public String certificateFingerprint;
 
     @Override

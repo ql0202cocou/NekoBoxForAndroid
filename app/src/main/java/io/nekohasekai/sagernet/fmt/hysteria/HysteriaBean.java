@@ -43,9 +43,8 @@ public class HysteriaBean extends AbstractBean {
     public static final int PROTOCOL_WECHAT_VIDEO = 2;
     public Integer protocol;
 
-    // SHA-256 hash of a served certificate (mihomo "fingerprint"). Stored
-    // without effect: neither sing-box nor the hysteria 1 plugin has a
-    // compatible option (the sing-box builder logs a build-time warning).
+    // 服务端证书的 SHA-256（mihomo 的 fingerprint）。sing-box 与 hysteria 1 插件都没有可用的选项，
+    // 所以选核按 PROTOCOL_CERTIFICATE_PIN 冲突拒绝，不会静默当成不校验
     public String certificateFingerprint;
 
     @Override
