@@ -10,6 +10,8 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.nekohasekai.sagernet.R
@@ -24,6 +26,7 @@ import io.nekohasekai.sagernet.databinding.LayoutProgressBinding
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.widget.hostMainScrollable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
@@ -140,6 +143,8 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                         else -> Unit
                     }
                 }
+                // 重放不返回跳过的记录数，按没有跳过处理
+                0
             }
         }
         binding.actionImportFile.setOnClickListener {
@@ -277,11 +282,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     runImport {
                         // 先校验，文件无效时不打断正在运行的服务。
                         val decoded = BackupRestore.decode(content, profile, rule, setting)
-                        val skipped = withStoppedService { finishImport(content, decoded) }
-                        if (skipped > 0) {
-                            Logs.w("Backup import skipped $skipped invalid record(s)")
-                            showSnackbar(app.getString(R.string.backup_import_skipped, skipped))
-                        }
+                        withStoppedService { finishImport(content, decoded) }
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -330,14 +331,20 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     }
 
     // 恢复一旦开始就跨过页面重建执行；只有反馈与进度框依附于原窗口。
-    private fun runImport(restore: suspend () -> Unit) {
+    // restore 返回跳过的无效记录数：大于 0 时先关进度框、弹框告知，用户关掉之后才重启
+    private fun runImport(restore: suspend () -> Int) {
         val host = requireActivity()
         val binding = LayoutProgressBinding.inflate(layoutInflater)
         binding.content.text = getString(R.string.backup_importing)
         val dialog = AlertDialog.Builder(host).setView(binding.root).setCancelable(false).show()
         runOnDefaultDispatcher {
             runCatching {
-                restore()
+                val skipped = restore()
+                if (skipped > 0) {
+                    Logs.w("Backup import skipped $skipped invalid record(s)")
+                    host.onLiveActivity { dialog.dismiss() }
+                    awaitSkippedNotice(skipped)
+                }
                 SubscriptionUpdater.reconfigureUpdater()
                 triggerFullRestart(app)
             }.onFailure { failure ->
@@ -349,6 +356,39 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
             }
             host.onLiveActivity { dialog.dismiss() }
         }
+    }
+
+    // 数据已提交、服务已停，接着就要重启：弹框告知跳过的记录数，对话框消失后才返回。
+    // 页面视图已不在（销毁、旋转重建后的旧实例）时不弹框，直接返回。对话框因任何原因消失（确定、返回键、
+    // 页面视图销毁时由这里关掉）都算已告知；CompletableDeferred 只完成一次，重复的消失回调无效果
+    private suspend fun awaitSkippedNotice(skipped: Int) {
+        val closed = CompletableDeferred<Unit>()
+        var shown = false
+        onLiveView {
+            val viewOwner = viewLifecycleOwner
+            lateinit var notice: AlertDialog
+            // 视图销毁时 Activity 的窗口随后也没了，不在这里关的话对话框的消失回调不会来
+            val observer = object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) = notice.dismiss()
+            }
+            notice = MaterialAlertDialogBuilder(requireContext())
+                .setMessage(getString(R.string.backup_import_skipped, skipped))
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener {
+                    viewOwner.lifecycle.removeObserver(observer)
+                    closed.complete(Unit)
+                }
+                .create()
+            viewOwner.lifecycle.addObserver(observer)
+            try {
+                notice.show()
+                shown = true
+            } catch (e: Exception) {
+                Logs.w(e)
+                viewOwner.lifecycle.removeObserver(observer)
+            }
+        }
+        if (shown) closed.await()
     }
 
     private fun updateRetryVisibility() {
