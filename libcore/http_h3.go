@@ -23,6 +23,11 @@ type requestFunc func(ctx context.Context) (response *http.Response, err error)
 type racer struct {
 	name string
 	fn   requestFunc
+	// statusIsFinal：这一路拿到非 200 状态码即为确定答案，立即结束竞速、只报这一路的状态错误。
+	// 只有 http(s) 一路如此。h3 一路不看 Alt-Svc，直接对同一主机的 UDP 443 盲试，那个端口上应答的
+	// 可能根本不是订阅服务，最常见的是用 HTTP/3 伪装、对普通请求回 404 的 Hysteria 2 服务端；
+	// 若把 h3 的状态码也当最终答案，这类主机上 TCP 443 本可返回 200 的订阅会被 h3 的 404 抢先判成失败
+	statusIsFinal bool
 }
 
 // raceResult is the winning response together with its index in funcs, so
@@ -73,6 +78,8 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 	// the channel buffer with nobody left to close its body.
 	successCh := make(chan raceResult)
 	var finalErr error
+	// statusErr 是 statusIsFinal 一路的状态错误，非空即为竞速的确定答案
+	var statusErr error
 	var failedCount atomic.Uint32
 	var successCount atomic.Uint32
 	var mu sync.Mutex
@@ -80,7 +87,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 	// NewRequest 只造无 body 的 GET，Clone 的浅拷贝不会让竞速请求共用 body
 	funcs := []racer{
 		// Http(s) With Ech
-		{name: "http(s)", fn: func(ctx context.Context) (response *http.Response, err error) {
+		{name: "http(s)", statusIsFinal: true, fn: func(ctx context.Context) (response *http.Response, err error) {
 			request := r.request.Clone(ctx)
 			return newDownloadClient(r.echTransport(), 0).Do(request)
 		}},
@@ -145,8 +152,16 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			if rsp.StatusCode != http.StatusOK {
 				err = fmt.Errorf("%s: %w", t, httpStatusError(rsp))
 				mu.Lock()
-				finalErr = errors.Join(finalErr, err)
+				if f.statusIsFinal {
+					statusErr = err
+				} else {
+					finalErr = errors.Join(finalErr, err)
+				}
 				mu.Unlock()
+				if f.statusIsFinal {
+					// 先记下 statusErr 再唤醒下方等待的 select，它被唤醒时一定读得到
+					waitCancel()
+				}
 				return
 			}
 
@@ -165,9 +180,8 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			case successCh <- raceResult{i, rsp}:
 				// Body ownership passes to the receiver.
 			case <-waitCtx.Done():
-				// The wait already returned (timeout or all requests
-				// failed), so nobody will ever receive; close the body in
-				// place, otherwise the h3 transport tied to it leaks.
+				// 等待已结束（超时、全部失败或 http(s) 已拿到确定的状态码），之后不会再有人接收；
+				// 就地关闭 body，否则与之绑定的 h3 transport 会泄漏
 				rsp.Body.Close()
 			}
 		}(f, reqCtx)
@@ -206,8 +220,14 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 		}
 		mu.Lock()
 		err := finalErr
+		decided := statusErr
 		mu.Unlock()
-		// 某一路先失败、另一路耗尽总等待时间时，两种原因都要返回。
+		// http(s) 的状态码是确定答案，只报这一条；h3 的原因与超时都不拼进来
+		if decided != nil {
+			return nil, decided
+		}
+		// 其余失败（连接、TLS、超时，或只有 h3 回了非 200）：某一路先失败、另一路耗尽总等待时间时，
+		// 两种原因都要返回
 		if errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
 			err = errors.Join(err, context.DeadlineExceeded)
 		} else if err == nil {
