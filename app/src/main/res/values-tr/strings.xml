@@ -140,7 +140,6 @@
     <string name="subscription_update_message">%s güncelleniyor …</string>
     <string name="subscription_update">Abonelik Güncellemesi</string>
     <string name="service_subscription">Abonelik Güncelleme Servisi</string>
-    <string name="ooc_warning">Uyarı</string>
     <string name="update_subscription_warning">Vekil sunucu bağlanmadı, güncellemeye devam etmek istediğinize emin misiniz\?</string>
     <string name="download">İndir</string>
     <string name="action_download">İNDİR</string>

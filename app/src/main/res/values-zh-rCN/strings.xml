@@ -338,7 +338,6 @@
     <string name="action_download">下载</string>
     <string name="plugin_download_page">需要安装 %1$s 插件，前往下载页面？</string>
     <string name="download">下载</string>
-    <string name="ooc_warning">警告</string>
     <string name="service_subscription">订阅更新服务</string>
     <string name="subscription_update">订阅更新</string>
     <string name="subscription_update_message">正更新 %s …</string>

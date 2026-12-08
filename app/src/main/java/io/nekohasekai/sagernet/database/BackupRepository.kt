@@ -9,7 +9,8 @@ import java.util.concurrent.Callable
 // （订阅更新、编辑、删除）不会让三张表互相对不上。设置在另一个数据库（PublicDatabase），
 // 跨库没有同一事务，也与这三张表没有引用关系，由 readExportableSettings 单独读。
 //
-// 线程：阻塞调用，靠 allowMainThreadQueries 才能在主线程调用，应在后台线程调用。只读，不通知监听器。
+// 线程：阻塞调用，只能在后台线程调用（SagerDatabase 不开 allowMainThreadQueries，主线程调用会被 Room 拒绝）。
+// 只读，不通知监听器。
 object BackupRepository {
 
     class Snapshot(

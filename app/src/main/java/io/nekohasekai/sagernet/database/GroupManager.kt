@@ -25,7 +25,6 @@ object GroupManager {
 
     interface Interface {
         suspend fun confirm(message: String): Boolean
-        suspend fun alert(message: String)
         suspend fun onUpdateSuccess(
             group: ProxyGroup,
             changed: Int,
@@ -86,6 +85,7 @@ object GroupManager {
     // Same column-only, single-transaction write as rearrange, for orders the
     // user dragged into place rather than ones derived from the row order.
     fun updateUserOrders(groups: Collection<ProxyGroup>) {
+        if (groups.isEmpty()) return
         SagerDatabase.instance.runInTransaction {
             for (group in groups) {
                 SagerDatabase.groupDao.updateUserOrder(group.id, group.userOrder)

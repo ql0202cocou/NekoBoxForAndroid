@@ -258,7 +258,6 @@
     <string name="action_download">下載</string>
     <string name="download">下載</string>
     <string name="update_subscription_warning">代理尚未連線，您真的希望繼續更新嗎？</string>
-    <string name="ooc_warning">警告</string>
     <string name="service_subscription">訂閱更新服務</string>
     <string name="subscription_update">訂閱更新</string>
     <string name="subscription_update_message">正在更新 %s …</string>

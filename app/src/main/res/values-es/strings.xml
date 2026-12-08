@@ -265,7 +265,6 @@
     <string name="action_download">DESCARGAR</string> 
     <string name="download">Descargar</string> 
     <string name="update_subscription_warning">El proxy no está conectado, ¿estás seguro de que deseas continuar con la actualización?</string> 
-    <string name="ooc_warning">Advertencia</string> 
     <string name="service_subscription">Servicio de actualización de suscripción</string> 
     <string name="subscription_update">Actualización de suscripción</string> 
     <string name="subscription_update_message">Actualizando %s…</string> 

@@ -191,7 +191,6 @@
     <string name="subscription_update_message">جاري تحديث %s …</string>
     <string name="subscription_update">تحديث الاشتراك</string>
     <string name="service_subscription">خدمة تحديث الاشتراك</string>
-    <string name="ooc_warning">تحذير</string>
     <string name="update_subscription_warning">البروکسی غير متصل، هل أنت متأكد أنك تريد متابعة التحديث؟</string>
     <string name="download">تحميل</string>
     <string name="action_download">تحميل</string>

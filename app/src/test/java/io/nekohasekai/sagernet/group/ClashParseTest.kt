@@ -98,7 +98,6 @@ class ClashParseTest {
         assertTrue(result.nodes[0] is ClashNodeResult.Imported)
         val unknown = result.nodes[1] as ClashNodeResult.UnknownType
         assertEquals("snell", unknown.type)
-        assertEquals("b", unknown.name)
         assertTrue(result.nodes[2] is ClashNodeResult.Imported)
     }
 

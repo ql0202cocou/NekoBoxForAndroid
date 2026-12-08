@@ -44,14 +44,14 @@ class ClashImportSummaryTest {
     fun `四类计数与分组`() {
         val summary = ClashImportSummary.of(
             listOf(
-                ClashNodeResult.Imported(0, "vmess", "a", listOf(keptField, noEffectField)),
-                ClashNodeResult.Imported(1, "vmess", "b", listOf(keptField, lossyField, lossyField)),
-                ClashNodeResult.Imported(2, "vless", "c", listOf(lossyField)),
-                ClashNodeResult.UnknownType(3, "ssr", "d"),
-                ClashNodeResult.UnknownType(4, "ssr", "e"),
-                ClashNodeResult.UnknownType(5, "snell", null),
-                ClashNodeResult.Failed(6, "vmess", "g", ClashNodeFailure.UNSUPPORTED_TRANSPORT, "network", "kcp"),
-                ClashNodeResult.Failed(7, "(key not shown)", null, ClashNodeFailure.ENTRY_NOT_MAP),
+                ClashNodeResult.Imported(0, "vmess", listOf(keptField, noEffectField)),
+                ClashNodeResult.Imported(1, "vmess", listOf(keptField, lossyField, lossyField)),
+                ClashNodeResult.Imported(2, "vless", listOf(lossyField)),
+                ClashNodeResult.UnknownType(3, "ssr"),
+                ClashNodeResult.UnknownType(4, "ssr"),
+                ClashNodeResult.UnknownType(5, "snell"),
+                ClashNodeResult.Failed(6, "vmess", ClashNodeFailure.UNSUPPORTED_TRANSPORT, "network", "kcp"),
+                ClashNodeResult.Failed(7, "(key not shown)", ClashNodeFailure.ENTRY_NOT_MAP),
             )
         )
         assertEquals(8, summary.total)
@@ -87,11 +87,11 @@ class ClashImportSummaryTest {
 
     @Test
     fun `没有可报告内容时日志为空`() {
-        val complete = ClashImportSummary.of(listOf(ClashNodeResult.Imported(0, "ss", "a", listOf(keptField))))
+        val complete = ClashImportSummary.of(listOf(ClashNodeResult.Imported(0, "ss", listOf(keptField))))
         assertTrue(complete.isEmpty)
         assertEquals("", complete.logText())
         // 只有无影响的忽略也不提示
-        val noEffectOnly = ClashImportSummary.of(listOf(ClashNodeResult.Imported(0, "ss", "a", listOf(noEffectField))))
+        val noEffectOnly = ClashImportSummary.of(listOf(ClashNodeResult.Imported(0, "ss", listOf(noEffectField))))
         assertTrue(noEffectOnly.isEmpty)
         assertEquals("", noEffectOnly.logText())
         assertEquals(1, noEffectOnly.noEffectFields.size)
@@ -99,7 +99,7 @@ class ClashImportSummaryTest {
 
     @Test
     fun `日志每组最多 20 项，其余折叠`() {
-        val nodes = (0 until 25).map { ClashNodeResult.UnknownType(it, "type$it", "n$it") }
+        val nodes = (0 until 25).map { ClashNodeResult.UnknownType(it, "type$it") }
         val log = ClashImportSummary.of(nodes).logText()
         // 计数相同的按名字排序：前 20 个是 type0…type4 与 type10…type24
         for (i in (0..4) + (10..24)) assertTrue("type$i", log.contains("type$i (1)"))

@@ -53,7 +53,7 @@ class ImportBatchTest {
     }
 
     private fun clashRejected() =
-        ClashImportException(ClashImportSummary.of(listOf(ClashNodeResult.UnknownType(0, "ssr", "a"))))
+        ClashImportException(ClashImportSummary.of(listOf(ClashNodeResult.UnknownType(0, "ssr"))))
 
     @Test
     fun `Clash 一个节点都没导入的段与传输方式被拒同等处理`() {

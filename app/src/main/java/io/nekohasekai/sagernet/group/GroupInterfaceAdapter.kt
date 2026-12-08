@@ -119,10 +119,4 @@ class GroupInterfaceAdapter(val context: ThemedActivity) : GroupManager.Interfac
         }
     }
 
-    override suspend fun alert(message: String) = showDialog(Unit) { cont ->
-        setTitle(R.string.ooc_warning)
-            .setMessage(message)
-            .setPositiveButton(android.R.string.ok) { _, _ -> cont.tryResume(Unit) }
-    }
-
 }

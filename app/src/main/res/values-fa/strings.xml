@@ -284,7 +284,6 @@
     <string name="action_download">دانلود</string>
     <string name="download">دانلود</string>
     <string name="update_subscription_warning">پروکسی متصل نیست، آیا مطمئن هستید که می خواهید به‌روزرسانی کنید؟</string>
-    <string name="ooc_warning">هشدار</string>
     <string name="service_subscription">سرویس به‌روزسانی اشتراک</string>
     <string name="subscription_update">به‌روزرسانی اشتراک</string>
     <string name="subscription_update_message">به‌روزرسانی %s …</string>

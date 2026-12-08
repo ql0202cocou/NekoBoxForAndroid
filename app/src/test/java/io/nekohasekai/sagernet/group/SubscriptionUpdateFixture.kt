@@ -108,7 +108,6 @@ internal class UpdateReport : GroupManager.Interface {
     var deleted = -1
     var duplicates = -1
     override suspend fun confirm(message: String) = error("unexpected confirmation")
-    override suspend fun alert(message: String) = error("unexpected alert")
     override suspend fun onUpdateFailure(group: ProxyGroup, message: String) = error("unexpected failure")
     override suspend fun onUpdateSuperseded(group: ProxyGroup) = error("unexpected supersession")
     override suspend fun onUpdateSuccess(group: ProxyGroup, changed: Int, added: List<String>,

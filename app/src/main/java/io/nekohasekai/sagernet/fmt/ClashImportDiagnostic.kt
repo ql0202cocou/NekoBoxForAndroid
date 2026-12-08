@@ -124,18 +124,15 @@ enum class ClashNodeFailure(val text: String) {
     OTHER("parse error"),
 }
 
-// proxies 列表里一个条目的结果。index 是条目在列表里的位置（从 0 起）；type 已按显示规则处理；
-// name 是节点名原文，只给界面用，不进日志
+// proxies 列表里一个条目的结果。index 是条目在列表里的位置（从 0 起）；type 已按显示规则处理
 sealed class ClashNodeResult {
     abstract val index: Int
     abstract val type: String
-    abstract val name: String?
 
     // fields 按输入里的键序列出每个非空键（含嵌套对象的子键）的结果；有损字段为空即完整导入
     data class Imported(
         override val index: Int,
         override val type: String,
-        override val name: String?,
         val fields: List<ClashFieldRecord>,
     ) : ClashNodeResult() {
         val lossy get() = fields.any { it.lossy }
@@ -144,14 +141,12 @@ sealed class ClashNodeResult {
     data class UnknownType(
         override val index: Int,
         override val type: String,
-        override val name: String?,
     ) : ClashNodeResult()
 
     // path / shownValue 指出导致拒绝的字段（可空）；detail 只在 OTHER 时是异常类名
     data class Failed(
         override val index: Int,
         override val type: String,
-        override val name: String?,
         val failure: ClashNodeFailure,
         val path: String? = null,
         val shownValue: String? = null,

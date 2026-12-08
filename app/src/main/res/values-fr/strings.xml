@@ -157,7 +157,6 @@
         <item quantity="one">%d élément supprimé</item>
         <item quantity="other">%d éléments supprimés</item>
     </plurals>
-    <string name="ooc_warning">Notice</string>
     <string name="subscription_update_message">Mise à jour de %s…</string>
     <string name="group_order">Ordre</string>
     <string name="group_order_origin">Origine</string>

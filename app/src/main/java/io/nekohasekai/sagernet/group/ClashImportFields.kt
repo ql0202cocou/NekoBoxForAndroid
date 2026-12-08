@@ -269,7 +269,7 @@ internal class ClashFields(
 
     // 解析器读进了这个嵌套对象：没有记录的子键逐个走未读分类
     fun open(vararg names: String) {
-        path(*names)?.let { if (valueAt(it) is Map<*, *>) opened += it }
+        path(*names)?.let(::openAt)
     }
 
     // mihomo 的 smux（adapter/parser.go ParseProxy）：顶层的 smux 键只按原样取（不做不区分大小写的查找），
@@ -519,6 +519,14 @@ private fun ClashFields.shadowsocks(bean: ShadowsocksBean): Pair<Set<String>, Cl
     }
 }
 
+// mihomo 在这类节点上认的 TLS 层变体：shadow-tls / restls / jls，vmess 另有 tlsmirror，anytls 同样支持前三种。
+// clashRejection 与字段记录共用；trojan 的 ss-opts 加密层两边各自另行处理
+internal fun clashTlsVariantKeys(bean: AbstractBean): List<String> = when {
+    bean is VMessBean && !bean.isVLESS -> listOf("shadow-tls-opts", "restls-opts", "jls-opts", "tlsmirror-opts")
+    bean is VMessBean || bean is TrojanBean || bean is AnyTLSBean -> listOf("shadow-tls-opts", "restls-opts", "jls-opts")
+    else -> emptyList()
+}
+
 // 带 mihomo 激活条件的 TLS 变体 / 附加加密层子对象是否生效（判断同 mihomo 的 *Options.Parse 与
 // trojan.go 的 ss-opts）。生效时本应用没有对应实现：vmess / vless / trojan / anytls 上整个节点被拒（clashRejection）。
 // 子键按 mihomo 的读法找；字符串字段非空即生效（"false"、"0" 也算），version 不是 0 即生效，enabled 按 mihomo 的布尔
@@ -687,13 +695,8 @@ private fun ClashFields.v2ray(type: String, bean: StandardV2RayBean): Pair<Set<S
         }
     }
 
-    tlsVariants(
-        when {
-            vmess -> listOf("shadow-tls-opts", "restls-opts", "jls-opts", "tlsmirror-opts")
-            trojan -> listOf("shadow-tls-opts", "restls-opts", "jls-opts", "ss-opts")
-            else -> listOf("shadow-tls-opts", "restls-opts", "jls-opts")
-        }
-    )
+    // trojan 的 ss-opts 加密层与 TLS 层变体同样记录
+    tlsVariants(clashTlsVariantKeys(bean) + listOfNotNull("ss-opts".takeIf { trojan }))
     // mihomo 的 encryption.NewClient 对空串与 none 都不加密；其它取值整个节点被拒（clashRejection）
     if (vless) ignored(MATCHES_RESULT, "encryption")
 
@@ -711,8 +714,7 @@ private fun ClashFields.v2ray(type: String, bean: StandardV2RayBean): Pair<Set<S
                     !mihomoFlag("ws-opts", "v2ray-http-upgrade") -> INACTIVE
 
             path[0] == "reality-opts" && mihomoValue("reality-opts", "public-key")?.toString().isNullOrEmpty() -> INACTIVE
-            path[0] == "ech-opts" && !mihomoFlag("ech-opts", "enable") -> INACTIVE
-            else -> tlsOffInactive(tlsOn)(path)
+            else -> echOptsInactive()(path) ?: tlsOffInactive(tlsOn)(path)
         }
     }
 }
@@ -878,7 +880,7 @@ private fun ClashFields.httpOpts(bean: StandardV2RayBean) {
 private fun ClashFields.anyTLS(bean: AnyTLSBean): Pair<Set<String>, ClashInactive> {
     kept("server"); kept("port"); kept("password"); kept("client-fingerprint"); kept("sni"); kept("skip-cert-verify")
     for (key in listOf("certificate", "private-key")) {
-        if (present(key) && !value(key).isFalseOrEmpty()) ignored(MTLS_CLIENT_CERT, key)
+        if (!value(key).isFalseOrEmpty()) ignored(MTLS_CLIENT_CERT, key)
     }
     fingerprint()
     alpnList(bean.alpn)
@@ -894,7 +896,7 @@ private fun ClashFields.anyTLS(bean: AnyTLSBean): Pair<Set<String>, ClashInactiv
             if (ech["enable"].clashBoolean()) kept("ech-opts", "config")
         }
     }
-    tlsVariants(listOf("shadow-tls-opts", "restls-opts", "jls-opts"))
+    tlsVariants(clashTlsVariantKeys(bean))
     // enable 没打开时 mihomo 不用 ech-opts 的其余子键（ECHOptions.Parse），没写 enable 时也一样
     return ANYTLS_KEYS to { path ->
         if (path.size == 2 && path[0] == "ech-opts" && path[1] != "enable" && !mihomoFlag("ech-opts", "enable")) INACTIVE
@@ -1033,7 +1035,7 @@ private fun ClashFields.wireGuard(): Pair<Set<String>, ClashInactive> {
         if (value("remote-dns-resolve").mihomoTrue()) ignored(NOT_SUPPORTED, "remote-dns-resolve")
         else ignored(DEFAULT_VALUE, "remote-dns-resolve")
     }
-    if (present("amnezia-wg-option") && !value("amnezia-wg-option").isFalseOrEmpty()) {
+    if (!value("amnezia-wg-option").isFalseOrEmpty()) {
         ignored(NOT_SUPPORTED, "amnezia-wg-option")
     }
     return WIREGUARD_KEYS to { path ->

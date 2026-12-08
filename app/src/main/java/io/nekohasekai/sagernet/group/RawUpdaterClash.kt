@@ -95,6 +95,20 @@ private inline fun <T> clashKey(key: Any?, value: Any?, parent: String? = null, 
     }
 }
 
+// 逐键解析器的公共骨架：按 mihomoNormalizedEntries 取键、跳过 null 值，键名把 _ 归一化成 -。
+// 归一化留在 clashKey 里：非字符串键在那里抛 ClassCastException，照旧报成 INVALID_VALUE
+private inline fun Map<String, Any?>.forEachClashOpt(block: (key: String, value: Any) -> Unit) {
+    for (opt in mihomoNormalizedEntries()) {
+        val value = opt.value ?: continue
+        clashKey(opt.key, value) { block(opt.key.replace("_", "-"), value) }
+    }
+}
+
+// SOCKS / HTTP / SS 的 server 与 port：缺失或类型不对时由 clashKey 报成对应的失败原因
+private fun clashServer(proxy: Map<String, Any?>) = clashKey("server", proxy["server"]) { proxy["server"] as String }
+
+private fun clashPort(proxy: Map<String, Any?>) = clashKey("port", proxy["port"]) { proxy["port"].toString().toInt() }
+
 // 纯函数：不读 DataStore、不写日志、不取界面文案（JVM 单测直接覆盖）。
 // 单个坏节点只跳过它本身，不拖垮整次更新
 fun parseClash(yaml: Map<*, *>): ClashParseResult {
@@ -109,7 +123,7 @@ fun parseClash(yaml: Map<*, *>): ClashParseResult {
     val nodes = ArrayList<ClashNodeResult>(entries.size)
     entries.forEachIndexed { index, entry -> nodes += parseClashEntry(index, entry, beans, globalFingerprintIgnored) }
 
-    // Fix ent
+    // 节点全部解析完再统一补默认值（端点校验要先于这一步，见 parseClashEntry），REALITY 再补默认指纹
     beans.forEach {
         it.initializeDefaultValues()
         if (it is StandardV2RayBean) it.applyClashFixups()
@@ -121,16 +135,15 @@ private fun parseClashEntry(
     index: Int, entry: Any?, beans: MutableList<AbstractBean>, globalFingerprintIgnored: Boolean,
 ): ClashNodeResult {
     val proxy = entry as? Map<String, Any?>
-        ?: return ClashNodeResult.Failed(index, KEY_NOT_SHOWN, null, ClashNodeFailure.ENTRY_NOT_MAP)
-    val name = proxy["name"]?.toString()
+        ?: return ClashNodeResult.Failed(index, KEY_NOT_SHOWN, ClashNodeFailure.ENTRY_NOT_MAP)
     val type = proxy["type"] as? String
         ?: return ClashNodeResult.Failed(
-            index, clashShownValue(proxy["type"]), name, ClashNodeFailure.MISSING_TYPE
+            index, clashShownValue(proxy["type"]), ClashNodeFailure.MISSING_TYPE
         )
     val shownType = clashShownValue(type)
     return try {
         val bean = parseClashProxy(type, proxy)
-            ?: return ClashNodeResult.UnknownType(index, shownType, name)
+            ?: return ClashNodeResult.UnknownType(index, shownType)
         // 端点在 bean 上统一校验；必须早于 parseClash 尾部的 initializeDefaultValues，
         // 否则缺省被填成 127.0.0.1:1080 就验不出缺失
         bean.endpointProblem()?.let { throw ClashNodeRejected(it.clashFailure()) }
@@ -144,15 +157,15 @@ private fun parseClashEntry(
             fields = fields + ClashFieldRecord("global-client-fingerprint", ClashFieldResult.IGNORED, ClashFieldReason.REMOVED_IN_MIHOMO)
         }
         beans.add(bean)
-        ClashNodeResult.Imported(index, shownType, name, fields)
+        ClashNodeResult.Imported(index, shownType, fields)
     } catch (e: ClashNodeRejected) {
-        ClashNodeResult.Failed(index, shownType, name, e.failure, e.path, e.shownValue)
+        ClashNodeResult.Failed(index, shownType, e.failure, e.path, e.shownValue)
     } catch (e: UnsupportedTransportException) {
         ClashNodeResult.Failed(
-            index, shownType, name, ClashNodeFailure.UNSUPPORTED_TRANSPORT, "network", clashShownValue(e.transport)
+            index, shownType, ClashNodeFailure.UNSUPPORTED_TRANSPORT, "network", clashShownValue(e.transport)
         )
     } catch (e: Exception) {
-        ClashNodeResult.Failed(index, shownType, name, ClashNodeFailure.OTHER, detail = e.javaClass.simpleName)
+        ClashNodeResult.Failed(index, shownType, ClashNodeFailure.OTHER, detail = e.javaClass.simpleName)
     }
 }
 
@@ -210,20 +223,22 @@ private fun clashRejection(type: String, proxy: Map<String, Any?>, bean: Abstrac
                 return rejected(ClashNodeFailure.REALITY_PUBLIC_KEY_MISSING, reality.key, publicKey.key)
             }
         }
-        if (bean !is TrojanBean && bean.isTLS() && bean.realityPubKey.isNullOrBlank() && tls == null &&
-            !proxy["tls"].clashBoolean()
-        ) return rejected(ClashNodeFailure.REALITY_PUBLIC_KEY_MISSING, "reality-opts")
-
-        // mihomo 的 VLESS 加密层（encryption 不是空串或 none）
-        if (bean is VMessBean && bean.isVLESS) proxy.mihomoEntry("encryption")?.let { encryption ->
-            val text = encryption.value?.toString()
-            if (text != null && text != "" && text != "none") return rejected(ClashNodeFailure.VLESS_ENCRYPTION, encryption.key)
+        if (bean !is TrojanBean && bean.isTLS() && bean.realityPubKey.isNullOrBlank() && tls == null) {
+            return rejected(ClashNodeFailure.REALITY_PUBLIC_KEY_MISSING, "reality-opts")
         }
-        // mihomo 的 NewVless：flow 至少 16 个字节而前 16 个字节不是 xtls-rprx-vision，报 unsupported xtls flow type
-        if (bean is VMessBean && bean.isVLESS) proxy.mihomoEntry("flow")?.let { flow ->
-            val text = flow.value as? String ?: return@let
-            if (text.toByteArray(Charsets.UTF_8).size >= 16 && !text.startsWith(StandardV2RayBean.FLOW_VISION)) {
-                return ClashNodeRejected(ClashNodeFailure.INVALID_VALUE, listOf(flow.key), flow.value, type)
+
+        if (bean is VMessBean && bean.isVLESS) {
+            // mihomo 的 VLESS 加密层（encryption 不是空串或 none）
+            proxy.mihomoEntry("encryption")?.let { encryption ->
+                val text = encryption.value?.toString()
+                if (text != null && text != "" && text != "none") return rejected(ClashNodeFailure.VLESS_ENCRYPTION, encryption.key)
+            }
+            // mihomo 的 NewVless：flow 至少 16 个字节而前 16 个字节不是 xtls-rprx-vision，报 unsupported xtls flow type
+            proxy.mihomoEntry("flow")?.let { flow ->
+                val text = flow.value as? String ?: return@let
+                if (text.toByteArray(Charsets.UTF_8).size >= 16 && !text.startsWith(StandardV2RayBean.FLOW_VISION)) {
+                    return ClashNodeRejected(ClashNodeFailure.INVALID_VALUE, listOf(flow.key), flow.value, type)
+                }
             }
         }
         // mihomo 给 Vision 出站再套一层 sing-mux；内置 sing-box 启用 multiplex 时会清掉 flow。
@@ -236,13 +251,8 @@ private fun clashRejection(type: String, proxy: Map<String, Any?>, bean: Abstrac
         }
     }
 
-    // TLS 层变体（shadow-tls / restls / jls，vmess 另有 tlsmirror），是否生效按 mihomo 判断；anytls 同样支持前三种
-    val variants = when {
-        bean is VMessBean && !bean.isVLESS -> listOf("shadow-tls-opts", "restls-opts", "jls-opts", "tlsmirror-opts")
-        bean is VMessBean || bean is TrojanBean || bean is AnyTLSBean -> listOf("shadow-tls-opts", "restls-opts", "jls-opts")
-        else -> emptyList()
-    }
-    for (key in variants) {
+    // TLS 层变体，是否生效按 mihomo 判断
+    for (key in clashTlsVariantKeys(bean)) {
         val entry = proxy.mihomoEntry(key) ?: continue
         if (clashTlsVariantActive(key, entry.value)) return rejected(ClashNodeFailure.TLS_VARIANT, entry.key)
     }
@@ -269,29 +279,31 @@ private fun clashRejection(type: String, proxy: Map<String, Any?>, bean: Abstrac
         ) return rejected(ClashNodeFailure.CERT_PIN_NOT_SUPPORTED, proxy.clashSsPluginOpts()!!.key, pluginPin.key)
     }
 
-    // mihomo 在交给 HTTP/3 前用配置的 ALPN 拨 QUIC；内置核心通过 HTTP/3 拨号，只发 h3。
-    if (bean is HysteriaBean && bean.protocolVersion == 2) proxy.mihomoEntry("alpn")?.let { entry ->
-        val protocols = entry.value ?: return@let
-        if (protocols !is List<*>) return rejected(ClashNodeFailure.INVALID_VALUE, entry.key)
-        if (protocols.isNotEmpty() && protocols != listOf("h3")) {
-            return rejected(ClashNodeFailure.HYSTERIA2_ALPN_NOT_SUPPORTED, entry.key)
-        }
-    }
-    // hysteria2 的混淆：构建只会写 salamander，gecko 等其它类型本应用没有。只有已知的混淆类型名才显示
-    // （CLASH_ENUM_PATHS_BY_TYPE：误写进来的口令不显示；hysteria v1 的 obfs 是口令，从不显示）
-    if (bean is HysteriaBean && bean.protocolVersion == 2) proxy.mihomoEntry("obfs")?.let { obfs ->
-        val text = obfs.value?.toString().orEmpty()
-        if (text.isNotEmpty() && text != "salamander") {
-            return ClashNodeRejected(ClashNodeFailure.OBFS_NOT_SUPPORTED, listOf(obfs.key), obfs.value, type)
-        }
-        if (text == "salamander") {
-            // mihomo 的 NewHysteria2：obfs 非空时口令不能为空，否则报 missing obfs password，节点起不来
-            val password = proxy.mihomoEntry("obfs-password")?.value?.toString().orEmpty()
-            if (password.isEmpty()) {
-                return ClashNodeRejected(ClashNodeFailure.MISSING_OBFS_PASSWORD, listOf(obfs.key), obfs.value, type)
+    if (bean is HysteriaBean && bean.protocolVersion == 2) {
+        // mihomo 在交给 HTTP/3 前用配置的 ALPN 拨 QUIC；内置核心通过 HTTP/3 拨号，只发 h3。
+        proxy.mihomoEntry("alpn")?.let { entry ->
+            val protocols = entry.value ?: return@let
+            if (protocols !is List<*>) return rejected(ClashNodeFailure.INVALID_VALUE, entry.key)
+            if (protocols.isNotEmpty() && protocols != listOf("h3")) {
+                return rejected(ClashNodeFailure.HYSTERIA2_ALPN_NOT_SUPPORTED, entry.key)
             }
-            // 口令的键写法与解析器不同（解析器没读到）：导入成不混淆的节点永远连不上
-            if (password != bean.obfuscation) return rejected(ClashNodeFailure.SECURITY_SETTING_NOT_READ, obfs.key)
+        }
+        // 混淆：构建只会写 salamander，gecko 等其它类型本应用没有。只有已知的混淆类型名才显示
+        // （CLASH_ENUM_PATHS_BY_TYPE：误写进来的口令不显示；hysteria v1 的 obfs 是口令，从不显示）
+        proxy.mihomoEntry("obfs")?.let { obfs ->
+            val text = obfs.value?.toString().orEmpty()
+            if (text.isNotEmpty() && text != "salamander") {
+                return ClashNodeRejected(ClashNodeFailure.OBFS_NOT_SUPPORTED, listOf(obfs.key), obfs.value, type)
+            }
+            if (text == "salamander") {
+                // mihomo 的 NewHysteria2：obfs 非空时口令不能为空，否则报 missing obfs password，节点起不来
+                val password = proxy.mihomoEntry("obfs-password")?.value?.toString().orEmpty()
+                if (password.isEmpty()) {
+                    return ClashNodeRejected(ClashNodeFailure.MISSING_OBFS_PASSWORD, listOf(obfs.key), obfs.value, type)
+                }
+                // 口令的键写法与解析器不同（解析器没读到）：导入成不混淆的节点永远连不上
+                if (password != bean.obfuscation) return rejected(ClashNodeFailure.SECURITY_SETTING_NOT_READ, obfs.key)
+            }
         }
     }
 
@@ -323,16 +335,16 @@ private fun parseClashProxy(type: String, proxy: Map<String, Any?>): AbstractBea
 }
 
 private fun parseClashSocks(proxy: Map<String, Any?>) = SOCKSBean().apply {
-    serverAddress = clashKey("server", proxy["server"]) { proxy["server"] as String }
-    serverPort = clashKey("port", proxy["port"]) { proxy["port"].toString().toInt() }
+    serverAddress = clashServer(proxy)
+    serverPort = clashPort(proxy)
     username = proxy["username"]?.toString()
     password = proxy["password"]?.toString()
     name = proxy["name"]?.toString()
 }
 
 private fun parseClashHttp(proxy: Map<String, Any?>) = HttpBean().apply {
-    serverAddress = clashKey("server", proxy["server"]) { proxy["server"] as String }
-    serverPort = clashKey("port", proxy["port"]) { proxy["port"].toString().toInt() }
+    serverAddress = clashServer(proxy)
+    serverPort = clashPort(proxy)
     username = proxy["username"]?.toString()
     password = proxy["password"]?.toString()
     setTLS(proxy["tls"].clashBoolean())
@@ -415,8 +427,8 @@ private fun parseClashShadowsocks(proxy: Map<String, Any?>): ShadowsocksBean {
         }
     }
     return ShadowsocksBean().apply {
-        serverAddress = clashKey("server", proxy["server"]) { proxy["server"] as String }
-        serverPort = clashKey("port", proxy["port"]) { proxy["port"].toString().toInt() }
+        serverAddress = clashServer(proxy)
+        serverPort = clashPort(proxy)
         password = proxy["password"]?.toString()
         method = clashKey("cipher", proxy["cipher"]) { clashCipher(proxy["cipher"] as String) }
         plugin = ssPlugin.joinToString(";")
@@ -739,41 +751,38 @@ private fun StandardV2RayBean.applyClashTransportOpts(key: String, value: Any?):
 
 private fun parseClashAnyTLS(proxy: Map<String, Any?>): AnyTLSBean {
     val bean = AnyTLSBean()
-    for (opt in proxy.mihomoNormalizedEntries()) {
-        if (opt.value == null) continue
-        clashKey(opt.key, opt.value) {
-            when (opt.key.replace("_", "-")) {
-                "name" -> bean.name = opt.value.toString()
-                "server" -> bean.serverAddress = opt.value as String
-                "port" -> bean.serverPort = opt.value.toString().toInt()
-                "password" -> bean.password = opt.value.toString()
-                "client-fingerprint" -> bean.utlsFingerprint =
-                    opt.value as String
+    proxy.forEachClashOpt { key, value ->
+        when (key) {
+            "name" -> bean.name = value.toString()
+            "server" -> bean.serverAddress = value as String
+            "port" -> bean.serverPort = value.toString().toInt()
+            "password" -> bean.password = value.toString()
+            "client-fingerprint" -> bean.utlsFingerprint =
+                value as String
 
-                "sni" -> bean.sni = opt.value.toString()
-                "skip-cert-verify" -> bean.allowInsecure =
-                    opt.value.clashBoolean()
+            "sni" -> bean.sni = value.toString()
+            "skip-cert-verify" -> bean.allowInsecure =
+                value.clashBoolean()
 
-                // mihomo 的 certificate / private-key 是 mTLS 的客户端证书（ca.GetTLSConfig ->
-                // GetClientCertificate），不是自定义 CA：映射到 bean.certificates 会变成永远对不上的
-                // 服务端证书固定。不导入，由字段记录报告
+            // mihomo 的 certificate / private-key 是 mTLS 的客户端证书（ca.GetTLSConfig ->
+            // GetClientCertificate），不是自定义 CA：映射到 bean.certificates 会变成永远对不上的
+            // 服务端证书固定。不导入，由字段记录报告
 
-                "fingerprint" -> bean.certificateFingerprint =
-                    parseCertificateFingerprint(opt.value)
+            "fingerprint" -> bean.certificateFingerprint =
+                parseCertificateFingerprint(value)
 
-                "alpn" -> {
-                    val alpn = (opt.value as? (List<String>))
-                    bean.alpn = alpn?.joinToString("\n")
-                }
+            "alpn" -> {
+                val alpn = (value as? (List<String>))
+                bean.alpn = alpn?.joinToString("\n")
+            }
 
-                "ech-opts" -> (opt.value as? Map<String, Any?>)?.also {
-                    bean.enableECH = it["enable"].clashBoolean()
-                    // mihomo 的 ECHOptions.Parse：没有 enable 就不开 ECH，config 也不用。AnyTLSBean 里填了 config
-                    // 就等于启用 ECH，所以 enable 没打开时不能保存 config
-                    if (bean.enableECH) {
-                        bean.echConfig =
-                            it["config"]?.toString() ?: ""
-                    }
+            "ech-opts" -> (value as? Map<String, Any?>)?.also {
+                bean.enableECH = it["enable"].clashBoolean()
+                // mihomo 的 ECHOptions.Parse：没有 enable 就不开 ECH，config 也不用。AnyTLSBean 里填了 config
+                // 就等于启用 ECH，所以 enable 没打开时不能保存 config
+                if (bean.enableECH) {
+                    bean.echConfig =
+                        it["config"]?.toString() ?: ""
                 }
             }
         }
@@ -820,71 +829,67 @@ private fun parseClashHysteria(proxy: Map<String, Any?>, version: Int): Hysteria
     var authStr: String? = null
     var obfsType: String? = null
     var obfsPassword: String? = null
-    for (opt in proxy.mihomoNormalizedEntries()) {
-        if (opt.value == null) continue
-        clashKey(opt.key, opt.value) {
-            when (val key = opt.key.replace("_", "-")) {
-                "name" -> bean.name = opt.value.toString()
-                "server" -> bean.serverAddress = opt.value as String
-                "port" -> bean.serverPorts = opt.value.toString()
-                "ports" -> hopPorts = opt.value.toString()
+    proxy.forEachClashOpt { key, value ->
+        when (key) {
+            "name" -> bean.name = value.toString()
+            "server" -> bean.serverAddress = value as String
+            "port" -> bean.serverPorts = value.toString()
+            "ports" -> hopPorts = value.toString()
 
-                "sni" -> bean.sni = opt.value.toString()
+            "sni" -> bean.sni = value.toString()
 
-                "fingerprint" -> bean.certificateFingerprint =
-                    parseCertificateFingerprint(opt.value)
+            "fingerprint" -> bean.certificateFingerprint =
+                parseCertificateFingerprint(value)
 
-                "skip-cert-verify" -> bean.allowInsecure =
-                    opt.value.clashBoolean()
+            "skip-cert-verify" -> bean.allowInsecure =
+                value.clashBoolean()
 
-                "up" -> bean.uploadMbps =
-                    clashRateBytesPerSecond(opt.value.toString())?.let(::clashRateMbps) ?: defaultMbps
+            "up" -> bean.uploadMbps =
+                clashRateBytesPerSecond(value.toString())?.let(::clashRateMbps) ?: defaultMbps
 
-                "down" -> bean.downloadMbps =
-                    clashRateBytesPerSecond(opt.value.toString())?.let(::clashRateMbps) ?: defaultMbps
+            "down" -> bean.downloadMbps =
+                clashRateBytesPerSecond(value.toString())?.let(::clashRateMbps) ?: defaultMbps
 
-                // clash "ca" is a local file path, only
-                // "ca-str" carries an inline PEM
-                "ca-str" -> bean.caText = opt.value.toString()
+            // clash 的 ca 是本地文件路径，只有 ca-str 带内联 PEM
+            "ca-str" -> bean.caText = value.toString()
 
-                "hop-interval" -> bean.hopInterval =
-                    opt.value.toString().toIntOrNull() ?: bean.hopInterval
+            "hop-interval" -> bean.hopInterval =
+                value.toString().toIntOrNull() ?: bean.hopInterval
 
-                else -> if (version == 1) when (key) {
-                    "obfs" -> bean.obfuscation = opt.value.toString()
+            else -> if (version == 1) when (key) {
+                "obfs" -> bean.obfuscation = value.toString()
 
-                    "auth-str" -> authStr = opt.value.toString()
-                    "auth" -> auth = opt.value.toString()
+                "auth-str" -> authStr = value.toString()
+                "auth" -> auth = value.toString()
 
-                    "protocol" -> {
-                        when (opt.value.toString()) {
-                            "faketcp" -> bean.protocol =
-                                HysteriaBean.PROTOCOL_FAKETCP
+                "protocol" -> {
+                    when (value.toString()) {
+                        "faketcp" -> bean.protocol =
+                            HysteriaBean.PROTOCOL_FAKETCP
 
-                            "wechat-video" -> bean.protocol =
-                                HysteriaBean.PROTOCOL_WECHAT_VIDEO
-                        }
+                        "wechat-video" -> bean.protocol =
+                            HysteriaBean.PROTOCOL_WECHAT_VIDEO
                     }
-
-                    "recv-window-conn" -> bean.streamReceiveWindow =
-                        opt.value.toString().toIntOrNull() ?: 0
-
-                    "recv-window" -> bean.connectionReceiveWindow =
-                        opt.value.toString().toIntOrNull() ?: 0
-
-                    "disable-mtu-discovery" -> bean.disableMtuDiscovery =
-                        opt.value.clashBoolean() || opt.value.toString() == "1"
-
-                    "alpn" -> {
-                        val alpn = (opt.value as? (List<String>))
-                        bean.alpn = alpn?.joinToString("\n") ?: "h3"
-                    }
-                } else when (key) {
-                    "obfs" -> obfsType = opt.value.toString()
-                    "obfs-password" -> obfsPassword = opt.value.toString()
-
-                    "password" -> bean.authPayload = opt.value.toString()
                 }
+
+                "recv-window-conn" -> bean.streamReceiveWindow =
+                    value.toString().toIntOrNull() ?: 0
+
+                "recv-window" -> bean.connectionReceiveWindow =
+                    value.toString().toIntOrNull() ?: 0
+
+                "disable-mtu-discovery" -> bean.disableMtuDiscovery =
+                    value.clashBoolean() || value.toString() == "1"
+
+                "alpn" -> {
+                    val alpn = (value as? (List<String>))
+                    bean.alpn = alpn?.joinToString("\n") ?: "h3"
+                }
+            } else when (key) {
+                "obfs" -> obfsType = value.toString()
+                "obfs-password" -> obfsPassword = value.toString()
+
+                "password" -> bean.authPayload = value.toString()
             }
         }
     }
@@ -908,60 +913,56 @@ private fun parseClashHysteria(proxy: Map<String, Any?>, version: Int): Hysteria
 private fun parseClashTuic(proxy: Map<String, Any?>): TuicBean {
     val bean = TuicBean()
     var ip = ""
-    for (opt in proxy.mihomoNormalizedEntries()) {
-        if (opt.value == null) continue
-        clashKey(opt.key, opt.value) {
-            when (opt.key.replace("_", "-")) {
-                "name" -> bean.name = opt.value.toString()
-                "server" -> bean.serverAddress = opt.value.toString()
-                "ip" -> ip = opt.value.toString()
-                "port" -> bean.serverPort = opt.value.toString().toInt()
+    proxy.forEachClashOpt { key, value ->
+        when (key) {
+            "name" -> bean.name = value.toString()
+            "server" -> bean.serverAddress = value.toString()
+            "ip" -> ip = value.toString()
+            "port" -> bean.serverPort = value.toString().toInt()
 
-                // mihomo treats a "token" node as TUIC v4, which the
-                // core dropped; importing it would only fail at connect
-                // time, so skip it like an unsupported ss plugin
-                "token" -> throw ClashNodeRejected(ClashNodeFailure.TUIC_V4, "token")
+            // mihomo 把带 token 的节点当作 TUIC v4，核心已不支持；导入后只会在连接时失败，
+            // 所以像不支持的 ss 插件一样跳过
+            "token" -> throw ClashNodeRejected(ClashNodeFailure.TUIC_V4, "token")
 
-                "uuid" -> bean.uuid = opt.value.toString()
+            "uuid" -> bean.uuid = value.toString()
 
-                "password" -> bean.token = opt.value.toString()
+            "password" -> bean.token = value.toString()
 
-                "skip-cert-verify" -> bean.allowInsecure =
-                    opt.value.clashBoolean()
+            "skip-cert-verify" -> bean.allowInsecure =
+                value.clashBoolean()
 
-                "disable-sni" -> bean.disableSNI =
-                    opt.value.clashBoolean()
+            "disable-sni" -> bean.disableSNI =
+                value.clashBoolean()
 
-                "reduce-rtt" -> bean.reduceRTT =
-                    opt.value.clashBoolean()
+            "reduce-rtt" -> bean.reduceRTT =
+                value.clashBoolean()
 
-                "sni" -> bean.sni = opt.value.toString()
+            "sni" -> bean.sni = value.toString()
 
-                "ca-str" -> bean.caText = opt.value.toString()
+            "ca-str" -> bean.caText = value.toString()
 
-                "fingerprint" -> bean.certificateFingerprint =
-                    parseCertificateFingerprint(opt.value)
+            "fingerprint" -> bean.certificateFingerprint =
+                parseCertificateFingerprint(value)
 
-                "fast-open" -> bean.fastConnect =
-                    opt.value.clashBoolean()
+            "fast-open" -> bean.fastConnect =
+                value.clashBoolean()
 
-                "alpn" -> {
-                    val alpn = (opt.value as? (List<String>))
-                    bean.alpn = alpn?.joinToString("\n")
-                }
-
-                "congestion-controller" -> bean.congestionController =
-                    opt.value.toString()
-
-                "udp-relay-mode" -> bean.udpRelayMode = opt.value.toString()
-
-                // mihomo milliseconds, sing-box seconds (rounded)
-                "heartbeat-interval" -> bean.heartbeatInterval =
-                    opt.value.toString().toLongOrNull()
-                        ?.let { ((it + 500) / 1000).toInt().coerceAtLeast(0) }
-                        ?: bean.heartbeatInterval
-
+            "alpn" -> {
+                val alpn = (value as? (List<String>))
+                bean.alpn = alpn?.joinToString("\n")
             }
+
+            "congestion-controller" -> bean.congestionController =
+                value.toString()
+
+            "udp-relay-mode" -> bean.udpRelayMode = value.toString()
+
+            // mihomo 用毫秒，sing-box 用秒（四舍五入）
+            "heartbeat-interval" -> bean.heartbeatInterval =
+                value.toString().toLongOrNull()
+                    ?.let { ((it + 500) / 1000).toInt().coerceAtLeast(0) }
+                    ?: bean.heartbeatInterval
+
         }
     }
     if (ip.isNotBlank()) {
@@ -999,21 +1000,18 @@ private fun parseClashWireGuard(proxy: Map<String, Any?>): WireGuardBean {
     // 不做 applyDefaultValues：serverPort 填了默认值后，缺 port 的节点会
     // 瞒过 requireValidEndpoint；归一化统一由调用处尾部完成
     val bean = WireGuardBean()
-    for (opt in proxy.mihomoNormalizedEntries()) {
-        if (opt.value == null) continue
-        clashKey(opt.key, opt.value) {
-            when (opt.key.replace("_", "-")) {
-                "name" -> bean.name = opt.value.toString()
-                "server" -> bean.serverAddress = opt.value.toString()
-                "port" -> bean.serverPort = opt.value.toString().toInt()
-                "mtu" -> bean.mtu =
-                    opt.value.toString().toIntOrNull() ?: bean.mtu
+    proxy.forEachClashOpt { key, value ->
+        when (key) {
+            "name" -> bean.name = value.toString()
+            "server" -> bean.serverAddress = value.toString()
+            "port" -> bean.serverPort = value.toString().toInt()
+            "mtu" -> bean.mtu =
+                value.toString().toIntOrNull() ?: bean.mtu
 
-                "persistent-keepalive" -> bean.peerKeepalive =
-                    opt.value.toString().toIntOrNull() ?: 0
+            "persistent-keepalive" -> bean.peerKeepalive =
+                value.toString().toIntOrNull() ?: 0
 
-                // remote-dns-resolve、amnezia-wg-option 不支持，由字段记录报告
-            }
+            // remote-dns-resolve、amnezia-wg-option 不支持，由字段记录报告
         }
     }
     bean.privateKey = proxy.mihomoEntry("private-key")?.value?.toString()
