@@ -11,7 +11,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_AUTO
 //   结论与 1.8.0-a3 的 certificatePinUnsupported / mldsa65VerifyUnsupported 相同（两者已删，冻结副本见
 //   LegacyCoreSelection.kt）。
 //
-// 用到判定的地方：构建（ProxyEntity.coreDecision → needExternal 决定内核 / 外核，requireBuildableHop 报拒绝）、
+// 用到判定的地方：构建（ChainPlan.kt 的 HopCoreChoice.of → needExternal 决定内核 / 外核，requireBuildableHop 报拒绝）、
 // 编辑器保存时的拦截、存量节点的升级标注（LegacyProfileUpgrade.kt 规则 d）
 
 // 能为该协议选的核心（不能选核的协议为空）；优先级统一由 preferenceOrder 决定。

@@ -35,19 +35,13 @@ class ExternalCoreCheckException(message: String) : IllegalArgumentException(mes
 class ExternalCoreCheck(
     /** 对不回节点时报错里写的核心名。 */
     val coreName: String,
-    private val buildCommand: (
+    val command: (
         pluginPath: String,
         config: String,
         writeCacheFile: (String, String, String) -> File,
     ) -> ExternalCoreLaunch,
     private val findErrors: (output: String) -> List<ExternalCheckError>,
 ) {
-
-    fun command(
-        pluginPath: String,
-        config: String,
-        writeCacheFile: (String, String, String) -> File,
-    ): ExternalCoreLaunch = buildCommand(pluginPath, config, writeCacheFile)
 
     // 守护进程也可能输出同一种拒绝行；其它运行日志由调用方按配置值脱敏。
     fun logLine(redacted: String): String {

@@ -6,7 +6,7 @@ package io.nekohasekai.sagernet.fmt
 // 路由规则目标由 planOrSkip 跳过并记 ProfileSkipped，选中的节点整次构建失败。外核跳不经这里（各核心有自己的名单）。
 //
 // 本文件持有 Shadowsocks 加密方式、Shadowsocks 插件名、VMess 加密方式、TUIC 拥塞控制四份名单；uTLS 指纹的名单在
-// CoreCapabilities.kt（SING_BOX_UTLS_FINGERPRINTS，选核阶段也用），这里只是预检的入口之一：TlsFields.kt 的
+// CoreCapabilityValues.kt（SING_BOX_UTLS_FINGERPRINTS，选核阶段也用），这里只是预检的入口之一：TlsFields.kt 的
 // buildSingBoxOutboundTLS 按它预检后同样抛 UnsupportedSingBoxValueException。
 //
 // 与 sing-box 试建（SingBoxTrial.kt）的分工：两者都在 planHop 的内部核心分支里，名单预检先跑（建出站时），试建是

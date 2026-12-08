@@ -11,7 +11,7 @@ fun Context.showPluginDownloadDialog(pluginEntry: PluginEntry) {
     MaterialAlertDialogBuilder(this).setTitle(pluginEntry.displayName)
         .setMessage(getString(R.string.plugin_download_page, pluginEntry.displayName))
         .setPositiveButton(R.string.download) { _, _ ->
-            launchCustomTab(pluginEntry.downloadSource.downloadLink)
+            launchCustomTab(pluginEntry.downloadLink)
         }
         .setNegativeButton(android.R.string.cancel, null)
         .show()

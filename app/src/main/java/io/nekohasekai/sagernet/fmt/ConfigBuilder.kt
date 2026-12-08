@@ -101,13 +101,13 @@ private fun makeDnsServer(address: String, tag: String, parseNumeric: (String) -
 }
 
 class ConfigBuildResult(
-    var config: String,
+    val config: String,
     // 构建登记的每条链上走外核的节点与它们的运行时数据，外核运行计划只从这里得到（ExternalRunPlan.from）
     val externalChains: List<ExternalChainRecord>,
-    var mainEntId: Long,
+    val mainEntId: Long,
     // 流量统计关联：登记统计的出站 tag → 节点 id、各节点的初始累计、规则出站；只读，见 TrafficBindings
     val traffic: TrafficBindings,
-    var profileTagMap: Map<Long, String>,
+    val profileTagMap: Map<Long, String>,
     val selectorGroupId: Long,
     // "outbound[2]" / "endpoint[0]" -> 节点名，按最终配置里的位置记录；见 withBoxErrorProfileName
     val boxIndexNames: Map<String, String> = emptyMap(),
@@ -284,13 +284,9 @@ fun selectorGroupIdOf(proxy: ProxyEntity): Long {
     return selectorGroupOf(SagerDatabase.groupDao.getById(proxy.groupId), ConfigBuildMode.RUN)?.id ?: -1L
 }
 
-// 一次配置构建。下面的状态由 build() 依次运行的各段共用；每段原是以前单个 buildConfig 函数里的一截，
-// 函数体保持原样，只是捕获的局部变量变成了属性。填 sing-box 选项的段写成 MyOptions 的扩展，读起来与在原来的
-// MyOptions().apply 里一样。输入只来自 input（设置、数据快照、包名 UID、平台能力），不读 DataStore、DAO、
-// PackageCache、插件，也不改调用方的对象；proxy 是从 input.main 新建的主节点，整次构建只此一份。
-// 不碰 Android 运行环境，有两处例外，在 Android 上的行为与以前相同，只是不在「JVM 上可执行」的保证之内：
-// 损坏数据的报错消息（类型是链而 bean 为空的行，requireBean 的消息经 displayType 取界面字符串）；
-// NekoBean 的反序列化（用 org.json，JSON 损坏时调 Logs）
+// 一次配置构建。下面的状态由 build() 依次运行的各段共用；填 sing-box 选项的段写成 MyOptions 的扩展。
+// 输入只来自 input（设置、数据快照、包名 UID、平台能力），不读 DataStore、DAO、PackageCache、插件，也不改调用方的
+// 对象；proxy 是从 input.main 新建的主节点，整次构建只此一份。
 private class ConfigBuild(
     input: ConfigInput,
     val proxy: ProxyEntity,
@@ -643,7 +639,15 @@ private class ConfigBuild(
     // 不映射、服务器写域名的外核跳，核心声明配置里写构建给的解析服务器（hysteria 1 插件）：插件自己的默认解析在 Android 上
     // 解析不了，改经 sing-box 的本机 DNS 入站（applyPluginDns）。导出不用：导出的插件配置拿到别处运行，用那里的系统解析
     private fun needsPluginDns(bean: AbstractBean, core: HopCore.External) =
-        !forExport && core.takesServerResolver && bean.serverAddress.isNotBlank() && !bean.serverAddress.isIpAddress()
+        !forExport && core.takesServerResolver && hasDomainServer(bean)
+
+    // 服务器写的是域名（不为空，也不是 IP）
+    private fun hasDomainServer(bean: AbstractBean) =
+        bean.serverAddress.isNotBlank() && !bean.serverAddress.isIpAddress()
+
+    // 本组自己的域名节点
+    private fun isGroupDomainHop(proxyEntity: ProxyEntity, bean: AbstractBean) =
+        proxyEntity.groupId == proxy.groupId && hasDomainServer(bean)
 
     // 写一跳：只有写入与不会失败的计算，会失败的都已在规划里做过，端口与凭据在 sockets 里
     private fun MyOptions.commitHop(chain: ChainState, index: Int, hop: HopPlan, sockets: HopSockets?) {
@@ -652,10 +656,7 @@ private class ConfigBuild(
 
         // 只收本组自己的节点：resolveChain() 还会带进分组的前置 / 落地与跨分组的链成员，
         // 这些节点的域名不该拿去问本组（常是私有、分区解析的）DNS
-        if (groupNameservers.isNotEmpty() &&
-            proxyEntity.groupId == proxy.groupId &&
-            bean.serverAddress.isNotBlank() && !bean.serverAddress.isIpAddress()
-        ) {
+        if (groupNameservers.isNotEmpty() && isGroupDomainHop(proxyEntity, bean)) {
             groupNsDomains += bean.serverAddress
         }
 
@@ -742,8 +743,7 @@ private class ConfigBuild(
     // route.default_domain_resolver。导出不用：neko-sequential 只有 libcore 有，原版 sing-box 1.14
     // 仍经保留下来的 dns-group-N 规则解析出站与映射入站的目标
     private fun resolvesThroughGroupDns(proxyEntity: ProxyEntity, bean: AbstractBean) =
-        !forExport && groupDnsServers.isNotEmpty() && proxyEntity.groupId == proxy.groupId &&
-            bean.serverAddress.isNotBlank() && !bean.serverAddress.isIpAddress()
+        !forExport && groupDnsServers.isNotEmpty() && isGroupDomainHop(proxyEntity, bean)
 
     // 经映射的外核跳的映射入站：外核的流量要经它出去，才能用已 protect 的 socket。返回入站的 tag
     private fun MyOptions.addMappingInbound(

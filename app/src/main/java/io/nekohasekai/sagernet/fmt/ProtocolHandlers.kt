@@ -355,8 +355,8 @@ fun buildSingBoxOutbound(bean: AbstractBean, globalAllowInsecure: Boolean): Sing
     else -> throw IllegalStateException("can't reach")
 }
 
-// HysteriaBean keeps the real port in serverPorts; serverPort is a stale default
-// (used by ConfigBuilder's mapping inbound)
+// HysteriaBean 的真实端口在 serverPorts 里，serverPort 是过时的默认值
+// （planHop 建外核映射 HopMapping 时用）
 fun effectiveServerPort(bean: AbstractBean): Int = when (bean) {
     is HysteriaBean -> getFirstPort(bean.serverPorts)
     else -> bean.serverPort
@@ -562,11 +562,12 @@ fun tlsFields(bean: AbstractBean): TlsFields? = when (bean) {
 // 设置经 settings 传入，没有默认值：生产上是构建时采集的那份（ConfigBuildResult.externalCoreSettings），测试传固定值
 sealed class ExternalCore(
     val pluginId: String,
-    private val buildLaunch: (
-        settings: ExternalCoreSettings,
+    // 启动命令；writeCacheFile(prefix, ext, content) 落盘配置及进程要读的其它文件
+    val launch: (
         pluginPath: String,
         config: String,
         writeCacheFile: (String, String, String) -> File,
+        settings: ExternalCoreSettings,
     ) -> ExternalCoreLaunch,
     // 启动前校验入口（见 ExternalCoreStartup.kt），只有 Xray 有。只在用的是 APK 内置的二进制时生效：
     // 内置的才核实过校验入口、报错格式与就绪时的 SOCKS5 握手，外部插件 app 提供的同名核心照旧不校验
@@ -584,58 +585,37 @@ sealed class ExternalCore(
     // 合并核心：同一个计划里这个插件的全部跳实例共用一份配置、一个进程
     val merged get() = this is Merged
 
-    // writeCacheFile(prefix, ext, content) 落盘配置及进程要读的其它文件
-    fun launch(
-        pluginPath: String,
-        config: String,
-        writeCacheFile: (String, String, String) -> File,
-        settings: ExternalCoreSettings,
-    ): ExternalCoreLaunch = buildLaunch(settings, pluginPath, config, writeCacheFile)
-
     // Xray：先逐个跳实例生成出站，再把一组合成一份配置，标识在合成时写入
     class Merged(
         pluginId: String,
-        private val buildEntry: (settings: ExternalCoreSettings, hop: ExternalHop) -> Map<String, Any?>,
-        private val buildConfig: (
-            settings: ExternalCoreSettings,
+        val entry: (hop: ExternalHop, settings: ExternalCoreSettings) -> Map<String, Any?>,
+        // entries 与 hops 一一对应
+        val config: (
             hops: List<ExternalHop>,
             entries: List<Map<String, Any?>>,
+            settings: ExternalCoreSettings,
         ) -> String,
-        buildLaunch: (ExternalCoreSettings, String, String, (String, String, String) -> File) -> ExternalCoreLaunch,
+        launch: (String, String, (String, String, String) -> File, ExternalCoreSettings) -> ExternalCoreLaunch,
         check: ExternalCoreCheck,
         inboundAuth: Boolean,
-    ) : ExternalCore(pluginId, buildLaunch, check, inboundAuth) {
-
-        fun entry(hop: ExternalHop, settings: ExternalCoreSettings): Map<String, Any?> = buildEntry(settings, hop)
-
-        // entries 与 hops 一一对应
-        fun config(
-            hops: List<ExternalHop>,
-            entries: List<Map<String, Any?>>,
-            settings: ExternalCoreSettings,
-        ): String = buildConfig(settings, hops, entries)
-    }
+    ) : ExternalCore(pluginId, launch, check, inboundAuth)
 
     // 要装插件 app 的核心：每个跳实例一份配置、一个进程，配置与 K0 之前相同。入站认证能力没有核实过，不声明。
     // 配置只取跳实例的本机端口、拨号目标与解析服务器（及它自己的 bean）
     class PerHop(
         pluginId: String,
-        private val buildConfig: (
-            settings: ExternalCoreSettings,
+        // cacheFile(prefix, ext) 分配配置可能引用的临时文件（hysteria 的 CA）
+        val config: (
             hop: ExternalHop,
             cacheFile: (String, String) -> File,
+            settings: ExternalCoreSettings,
         ) -> String,
-        buildLaunch: (ExternalCoreSettings, String, String, (String, String, String) -> File) -> ExternalCoreLaunch,
+        launch: (String, String, (String, String, String) -> File, ExternalCoreSettings) -> ExternalCoreLaunch,
         acceptsServerResolver: Boolean = false,
         protectsWhenFirst: Boolean = false,
     ) : ExternalCore(
-        pluginId, buildLaunch, acceptsServerResolver = acceptsServerResolver, protectsWhenFirst = protectsWhenFirst,
-    ) {
-
-        // cacheFile(prefix, ext) 分配配置可能引用的临时文件（hysteria 的 CA）
-        fun config(hop: ExternalHop, cacheFile: (String, String) -> File, settings: ExternalCoreSettings): String =
-            buildConfig(settings, hop, cacheFile)
-    }
+        pluginId, launch, acceptsServerResolver = acceptsServerResolver, protectsWhenFirst = protectsWhenFirst,
+    )
 }
 
 class ExternalCoreLaunch(val commands: List<String>, val env: Map<String, String> = emptyMap())
@@ -643,8 +623,8 @@ class ExternalCoreLaunch(val commands: List<String>, val env: Map<String, String
 fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
     is TrojanGoBean -> ExternalCore.PerHop(
         "trojan-go-plugin",
-        buildConfig = { settings, hop, _ -> bean.buildTrojanGoConfig(hop.localPort, hop.target, settings) },
-        buildLaunch = { _, pluginPath, config, writeCacheFile ->
+        config = { hop, _, settings -> bean.buildTrojanGoConfig(hop.localPort, hop.target, settings) },
+        launch = { pluginPath, config, writeCacheFile, _ ->
             val configFile = writeCacheFile("trojan_go", "json", config)
             ExternalCoreLaunch(listOf(pluginPath, "-config", configFile.absolutePath))
         },
@@ -652,8 +632,8 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
 
     is MieruBean -> ExternalCore.PerHop(
         "mieru-plugin",
-        buildConfig = { settings, hop, _ -> bean.buildMieruConfig(hop.localPort, hop.target, settings) },
-        buildLaunch = { _, pluginPath, config, writeCacheFile ->
+        config = { hop, _, settings -> bean.buildMieruConfig(hop.localPort, hop.target, settings) },
+        launch = { pluginPath, config, writeCacheFile, _ ->
             val configFile = writeCacheFile("mieru", "json", config)
             ExternalCoreLaunch(
                 listOf(pluginPath, "run"),
@@ -667,8 +647,8 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
 
     is NaiveBean -> ExternalCore.PerHop(
         "naive-plugin",
-        buildConfig = { settings, hop, _ -> bean.buildNaiveConfig(hop.localPort, hop.target, settings) },
-        buildLaunch = { _, pluginPath, config, writeCacheFile ->
+        config = { hop, _, settings -> bean.buildNaiveConfig(hop.localPort, hop.target, settings) },
+        launch = { pluginPath, config, writeCacheFile, _ ->
             val configFile = writeCacheFile("naive", "json", config)
             val env = mutableMapOf<String, String>()
             if (bean.certificates.isNotBlank()) {
@@ -681,12 +661,12 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
     is HysteriaBean -> ExternalCore.PerHop(
         "hysteria-plugin",
         // 配置读全局「允许不安全」与跳实例的解析服务器，启动参数读 logLevel
-        buildConfig = { settings, hop, cacheFile ->
+        config = { hop, cacheFile, settings ->
             bean.buildHysteria1Config(hop.localPort, hop.target, settings, hop.serverResolver) {
                 cacheFile("hysteria", "ca")
             }
         },
-        buildLaunch = { settings, pluginPath, config, writeCacheFile ->
+        launch = { pluginPath, config, writeCacheFile, settings ->
             val configFile = writeCacheFile("hysteria", "json", config)
             val commands = listOf(
                 pluginPath,
@@ -717,14 +697,14 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
         protectsWhenFirst = true,
     )
 
-    // 合并核心的 buildEntry 用的就是这个跳实例自己的 bean（ExternalHop.core 由它的 bean 取得），
-    // buildConfig 只合成，不读 bean。这里只回答「这种 bean 走外核时用哪个外核」，走不走外核由选核判定决定
+    // 合并核心的 entry 用的就是这个跳实例自己的 bean（ExternalHop.core 由它的 bean 取得），
+    // config 只合成，不读 bean。这里只回答「这种 bean 走外核时用哪个外核」，走不走外核由选核判定决定
     // （needExternal）：VMess / VLESS、Trojan（D10）都由 Xray 承载
-    is VMessBean -> xrayCore { settings, hop ->
+    is VMessBean -> xrayCore { hop, settings ->
         buildXrayOutbound(bean, hop.target.dialAddress(bean).orEmpty(), hop.target.dialPort(bean), settings)
     }
 
-    is TrojanBean -> xrayCore { settings, hop ->
+    is TrojanBean -> xrayCore { hop, settings ->
         buildXrayOutbound(bean, hop.target.dialAddress(bean).orEmpty(), hop.target.dialPort(bean), settings)
     }
 
@@ -732,12 +712,12 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
 }
 
 // Xray 的外核条目，各协议只有出站的生成不同（buildXrayOutbound 按 bean 类型重载）
-private fun xrayCore(buildEntry: (settings: ExternalCoreSettings, hop: ExternalHop) -> Map<String, Any?>) =
+private fun xrayCore(entry: (hop: ExternalHop, settings: ExternalCoreSettings) -> Map<String, Any?>) =
     ExternalCore.Merged(
         "xray-plugin",
-        buildEntry = buildEntry,
-        buildConfig = { settings, hops, outbounds -> buildXrayConfig(hops, outbounds, settings) },
-        buildLaunch = { _, pluginPath, config, writeCacheFile ->
+        entry = entry,
+        config = { hops, outbounds, settings -> buildXrayConfig(hops, outbounds, settings) },
+        launch = { pluginPath, config, writeCacheFile, _ ->
             val configFile = writeCacheFile("xray", "json", config)
             ExternalCoreLaunch(listOf(pluginPath, "run", "-c", configFile.absolutePath))
         },

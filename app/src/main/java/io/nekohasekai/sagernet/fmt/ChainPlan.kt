@@ -241,7 +241,7 @@ internal class HopPlan(
  * 表示这一跳是链上最先拨号的一跳（倒序列表的末项）：只有它可能免映射，免映射的判断要查外部插件 app（经 plugins，
  * 按插件记住结果）；也只有它的试建 JSON 不带 detour。muxApplied 表示链上在它之前的内部核心跳已带了多路复用。
  *
- * 不分配端口、不生成凭据、不定 tag，不写任何构建状态（插件查询与 sing-box 试建的记忆表、ConfigBuilder.probedHops 除外，三者只做记忆、不进输出；试建只解析与构造，不监听、不拨号）；出错时抛出的异常不带节点名，调用方
+ * 不分配端口、不生成凭据、不定 tag，不写任何构建状态（插件查询与 sing-box 试建的记忆表除外，两者只做记忆、不进输出；试建只解析与构造，不监听、不拨号）；出错时抛出的异常不带节点名，调用方
  * 经 withProfileName 包上。会抛出的检查依次是：选核判定的拒绝、完整配置节点、自定义出站 JSON（以上见
  * [requireBuildableHop]），然后内部核心建出站（[buildInternalOutbound] 的各种拒绝）、内部核心出站的 sing-box 试建
  * （[SingBoxTrials]，抛 [SingBoxTrialException]），或外核最先拨号的 hysteria 装的不是 Matsuri exe 的插件，或不经映射的外核跳
@@ -285,7 +285,7 @@ internal fun planHop(
 // 规划失败的链不留下任何输出；成员或规则目标的节点错误整条跳过，导出限制则使整次导出失败。
 // 提交用的就是通过的那份规划
 
-/** 规划一条链用的输入：都取自本次构建，规划只读它们（插件查询与 sing-box 试建的记忆表、probedHops 除外，三者只做记忆、不进输出）。 */
+/** 规划一条链用的输入：都取自本次构建，规划只读它们（插件查询与 sing-box 试建的记忆表除外，两者只做记忆、不进输出）。 */
 internal class ChainPlanContext(
     val data: ConfigSnapshot,
     /** 主节点所在分组的 id 与构建开头从快照读到的那一行（库里没有时为 null），见 [resolveChain]。 */

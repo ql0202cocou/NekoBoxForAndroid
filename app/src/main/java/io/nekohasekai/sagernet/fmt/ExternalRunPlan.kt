@@ -1,6 +1,5 @@
 package io.nekohasekai.sagernet.fmt
 
-import io.nekohasekai.sagernet.database.ProxyEntity
 import java.io.File
 
 // 外核运行计划：一次构建里全部的外核跳实例，以及它们按核心分成的组。
