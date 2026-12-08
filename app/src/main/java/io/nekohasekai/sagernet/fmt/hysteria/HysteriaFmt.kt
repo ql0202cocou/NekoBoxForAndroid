@@ -222,12 +222,14 @@ fun HysteriaBean.toUri(): String {
     return builder.toLink(if (protocolVersion == 2) "hy2" else "hysteria")
 }
 
+// 原生配置的带宽有两种写法：整数 up_mbps / down_mbps，或字符串 up / down（如 "100 Mbps"）。
+// 两个键都有时沿用 up_mbps / down_mbps；字符串解析不了的留空，之后走默认值
 fun JSONObject.parseHysteria1Json(): HysteriaBean {
     return HysteriaBean().apply {
         protocolVersion = 1
         applyJsonServer(getStr("server") ?: error("Missing hysteria1 server"))
-        uploadMbps = getIntNya("up_mbps")
-        downloadMbps = getIntNya("down_mbps")
+        uploadMbps = getIntNya("up_mbps") ?: hysteria1RateToMbps(getStr("up"))
+        downloadMbps = getIntNya("down_mbps") ?: hysteria1RateToMbps(getStr("down"))
         obfuscation = getStr("obfs")
         getStr("auth")?.also {
             authPayloadType = HysteriaBean.TYPE_BASE64
@@ -256,6 +258,35 @@ fun JSONObject.parseHysteria1Json(): HysteriaBean {
         connectionReceiveWindow = getIntNya("recv_window")
         disableMtuDiscovery = getBool("disable_mtu_discovery")
     }
+}
+
+// hysteria 1 的带宽字符串：「数字 + 可选空格 + 可选 K/M/G/T + b（比特）或 B（字节）+ ps」，大小写敏感，
+// K/M/G/T 按 1000 进位。依据：sing 的 common/byteformats/json.go（networkUnitValueTable），sing-box 的
+// hysteria 出站用它解析 up / down。本应用按整 Mbps 存：四舍五入，不足 1 Mbps 的正值取 1，
+// 解析不了、0 或溢出返回 null
+private val HYSTERIA1_RATE = Regex("^(\\d+)\\s*([KMGT]?)([Bb])ps$")
+
+private fun hysteria1RateToMbps(text: String?): Int? {
+    val match = HYSTERIA1_RATE.matchEntire(text?.trim() ?: return null) ?: return null
+    val unit = when (match.groupValues[2]) {
+        "K" -> 1_000L
+        "M" -> 1_000_000L
+        "G" -> 1_000_000_000L
+        "T" -> 1_000_000_000_000L
+        else -> 1L
+    }
+    // 全部按每秒比特数算，最后才除成 Mbps，免得先除以 8 丢精度
+    val mbps = try {
+        val bits = Math.multiplyExact(match.groupValues[1].toLong(), unit)
+        val bitsPerSecond = if (match.groupValues[3] == "B") Math.multiplyExact(bits, 8L) else bits
+        if (bitsPerSecond <= 0) return null
+        Math.addExact(bitsPerSecond, 500_000L) / 1_000_000L
+    } catch (_: ArithmeticException) {
+        return null
+    } catch (_: NumberFormatException) {
+        return null
+    }
+    return mbps.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
 }
 
 // sing-box hysteria2 outbound:
