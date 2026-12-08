@@ -1,4 +1,3 @@
--repackageclasses ''
 -allowaccessmodification
 
 -keep class io.nekohasekai.sagernet.** { *;}
