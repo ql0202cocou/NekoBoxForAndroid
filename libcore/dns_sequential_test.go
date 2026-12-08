@@ -64,14 +64,14 @@ func newSeqQuery() *mDNS.Msg {
 	return new(mDNS.Msg).SetQuestion("example.com.", mDNS.TypeA)
 }
 
-func newSequentialTestTransport(t *testing.T, manager *stubDNSTransportManager, tag string, members ...string) *SequentialTransport {
+func newSequentialTestTransport(t *testing.T, manager *stubDNSTransportManager, tag string, members ...string) *sequentialTransport {
 	t.Helper()
 	ctx := service.ContextWith(context.Background(), adapter.DNSTransportManager(manager))
-	transport, err := newSequentialTransport(ctx, log.NewNOPFactory().NewLogger("test"), tag, SequentialDNSServerOptions{Servers: members})
+	transport, err := newSequentialTransport(ctx, log.NewNOPFactory().NewLogger("test"), tag, sequentialDNSServerOptions{Servers: members})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return transport.(*SequentialTransport)
+	return transport.(*sequentialTransport)
 }
 
 func TestSequentialFirstMemberSuccess(t *testing.T) {
@@ -196,10 +196,10 @@ func TestSequentialConstructorValidation(t *testing.T) {
 	ctx := service.ContextWith(context.Background(), adapter.DNSTransportManager(manager))
 	logger := log.NewNOPFactory().NewLogger("test")
 
-	if _, err := newSequentialTransport(ctx, logger, "seq", SequentialDNSServerOptions{}); err == nil {
+	if _, err := newSequentialTransport(ctx, logger, "seq", sequentialDNSServerOptions{}); err == nil {
 		t.Fatal("empty member servers must be rejected")
 	}
-	if _, err := newSequentialTransport(ctx, logger, "seq", SequentialDNSServerOptions{Servers: []string{"a", "seq"}}); err == nil {
+	if _, err := newSequentialTransport(ctx, logger, "seq", sequentialDNSServerOptions{Servers: []string{"a", "seq"}}); err == nil {
 		t.Fatal("self member must be rejected")
 	}
 }
@@ -213,7 +213,7 @@ func TestSequentialStartValidation(t *testing.T) {
 	}
 
 	// nested sequential member
-	inner := &stubDNSTransport{tag: "inner", typeName: DNSTypeSequential}
+	inner := &stubDNSTransport{tag: "inner", typeName: dnsTypeSequential}
 	manager2 := &stubDNSTransportManager{transports: map[string]adapter.DNSTransport{"inner": inner}}
 	transport2 := newSequentialTestTransport(t, manager2, "seq", "inner")
 	if err := transport2.Start(adapter.StartStateStart, nil); err == nil {

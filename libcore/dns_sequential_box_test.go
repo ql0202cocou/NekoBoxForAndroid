@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"libcore/internal/anytlstest"
+
 	"github.com/matsuridayo/libneko/neko_log"
 	mDNS "github.com/miekg/dns"
 )
@@ -95,7 +97,7 @@ func TestSequentialBoxConfigNestedMember(t *testing.T) {
 	}
 	defer instance.Close()
 	err = instance.Start()
-	if err == nil || !strings.Contains(err.Error(), DNSTypeSequential) {
+	if err == nil || !strings.Contains(err.Error(), dnsTypeSequential) {
 		t.Fatalf("expected nested sequential rejection, got: %v", err)
 	}
 }
@@ -121,7 +123,7 @@ func TestMappingInboundResolvesThroughGroupDNS(t *testing.T) {
 			directPort := startTestDNSServer(t, &directCalls, false)
 			groupPort := startTestDNSServer(t, &groupCalls, true)
 			echoPort := startTestEchoServer(t)
-			mappingPort, nextHopPort := freeTCPPort(t), freeTCPPort(t)
+			mappingPort, nextHopPort := anytlstest.FreePort(t), anytlstest.FreePort(t)
 			target := "direct"
 			if chained {
 				target = "next-hop"
@@ -312,15 +314,5 @@ func startTestEchoServer(t *testing.T) int {
 			}()
 		}
 	}()
-	return listener.Addr().(*net.TCPAddr).Port
-}
-
-// 取一个当前空闲的 TCP 端口（关掉后交给 sing-box 监听）
-func freeTCPPort(t *testing.T) int {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
 	return listener.Addr().(*net.TCPAddr).Port
 }

@@ -3,7 +3,6 @@ package ech
 import (
 	"context"
 	"crypto/tls"
-	"encoding/base64"
 	"log"
 	"net"
 	"os"
@@ -38,10 +37,10 @@ func NewECHClientConfig(domain string, tlsConfig *tls.Config, dnsExchanger DNSEx
 	}
 }
 
-// Client wraps conn in a TLS client. Each call refreshes
-// s.Config.EncryptedClientHelloConfigList from a DNS HTTPS lookup, mutating the
-// shared tls.Config — callers must build a new ECHClientConfig per connection
-// (see libcore's http.go, which constructs one inside every DialTLSContext).
+// Client 把 conn 包成 TLS 客户端。每次调用都按 DNS HTTPS 查询结果刷新
+// s.Config.EncryptedClientHelloConfigList，会改写内嵌的 tls.Config，
+// 所以调用方必须为每条连接新建一个 ECHClientConfig
+// （见 http_h3.go 的 echTransport，它在每次 DialTLSContext 里新建一个）。
 func (s *ECHClientConfig) Client(ctx context.Context, conn net.Conn) (*tls.Conn, error) {
 	err := s.fetchEchKeys(ctx)
 	if err != nil {
@@ -79,16 +78,10 @@ func (s *ECHClientConfig) fetchEchKeys(ctx context.Context) error {
 	for _, rr := range response.Answer {
 		switch resource := rr.(type) {
 		case *mDNS.HTTPS:
-			// Last-wins: if multiple HTTPS answers carry an ech value, the
-			// last successfully decoded list overwrites earlier ones.
+			// 后者胜出：多条 HTTPS 应答都带 ech 值时，最后一条覆盖前面的。
 			for _, value := range resource.Value {
-				if value.Key() == mDNS.SVCB_ECHCONFIG {
-					echConfigList, err := base64.StdEncoding.DecodeString(value.String())
-					if err != nil {
-						log.Println("decode ECH config list:", err)
-						continue
-					}
-					s.Config.EncryptedClientHelloConfigList = echConfigList
+				if ech, ok := value.(*mDNS.SVCBECHConfig); ok {
+					s.Config.EncryptedClientHelloConfigList = ech.ECH
 				}
 			}
 		}

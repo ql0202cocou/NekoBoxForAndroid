@@ -219,26 +219,26 @@ func TestBoxInstanceSetAsMainAfterClose(t *testing.T) {
 	}
 }
 
-// ResetAllConnections must skip a closed main instance: ResetNetwork on a
-// torn-down box calls InterfaceUpdated on closed endpoints with no
-// guaranteed behavior.
-func TestBoxInstanceResetAllConnectionsAfterClose(t *testing.T) {
+// ResetAllConnections 靠 lockIfOpen 跳过已关闭的主实例：对已拆除的 box 调
+// ResetNetwork 会在已关闭的端点上执行 InterfaceUpdated，行为无保证。
+// 这里直接钉住状态检查本身：关闭后 lockIfOpen 必须返回 false 且不持锁。
+func TestBoxInstanceLockIfOpenAfterClose(t *testing.T) {
 	instance := newStartedTestBox(t)
+	if !instance.lockIfOpen() {
+		t.Fatal("lockIfOpen refused a started instance")
+	}
+	instance.access.Unlock()
+
 	if err := instance.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Close normally clears the reference; reinstall the closed instance so
-	// that the state check inside ResetAllConnections is the thing under test
-	mainInstanceAccess.Lock()
-	mainInstance = instance
-	mainInstanceAccess.Unlock()
-	defer func() {
-		mainInstanceAccess.Lock()
-		mainInstance = nil
-		mainInstanceAccess.Unlock()
-	}()
-
-	ResetAllConnections()
+	if instance.lockIfOpen() {
+		instance.access.Unlock()
+		t.Fatal("lockIfOpen accepted a closed instance")
+	}
+	// 返回 false 时不持锁：再取一次不能卡住
+	instance.access.Lock()
+	instance.access.Unlock()
 }
 
 // 钉住 libcore/sing-box/NEKO.md 里 needCacheFile 的补丁：libcore 总是传 PlatformLogWriter，

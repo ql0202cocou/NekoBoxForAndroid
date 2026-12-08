@@ -278,15 +278,13 @@ func noProxyTransport() *http.Transport {
 }
 
 // h3 为 true 时走 DNS over HTTP/3：地址写作 h3://host/path，按 https 发请求，
-// 每次查询用一个临时的 http3.Transport，查完关闭以释放 UDP socket
+// 每次查询用一个临时的 http3.Transport，查完关闭以释放 UDP socket。
+// 单台超时由 lookupHost 的 ctx 给出，读响应体也在其内
 func exchangeHTTPS(ctx context.Context, h3 bool, server string, query *mDNS.Msg) (*mDNS.Msg, error) {
 	body, err := query.Pack()
 	if err != nil {
 		return nil, err
 	}
-	// 读响应体也在这个 ctx 内
-	ctx, cancel := context.WithTimeout(ctx, perServerTimeout)
-	defer cancel()
 	client := dohClient
 	if h3 {
 		server = "https://" + strings.TrimPrefix(server, "h3://")
@@ -324,18 +322,16 @@ func exchangeHTTPS(ctx context.Context, h3 bool, server string, query *mDNS.Msg)
 
 // exchangeQUIC 按 RFC 9250（DNS over QUIC）发一次查询：每个查询独占一条双向流，
 // 报文前加 2 字节长度，Message ID 必须为 0。ctx 结束时直接关连接，让阻塞中的
-// 读写立刻返回（同 exchangeCancellable）
+// 读写立刻返回（同 exchangeCancellable）。单台超时由 lookupHost 的 ctx 给出，
+// 握手后不回应的服务器同样受它约束
 func exchangeQUIC(ctx context.Context, address string, query *mDNS.Msg) (*mDNS.Msg, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
 	}
-	// 握手后不回应的服务器也受单台超时约束
-	serverCtx, cancel := context.WithTimeout(ctx, perServerTimeout)
-	defer cancel()
 	// quic.DialAddr 用不带 ctx 的 net.ResolveUDPAddr 解析主机名，取消和预算都管
 	// 不住；先按 ctx 解析成 IP 再拨号，ServerName 仍用主机名
-	ips, err := net.DefaultResolver.LookupNetIP(serverCtx, "ip", host)
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		return nil, err
 	}
@@ -352,46 +348,40 @@ func exchangeQUIC(ctx context.Context, address string, query *mDNS.Msg) (*mDNS.M
 		}
 	}
 	remote := net.JoinHostPort(ip.Unmap().String(), port)
-	conn, err := quic.DialAddr(serverCtx, remote, &tls.Config{ServerName: host, NextProtos: []string{"doq"}}, nil)
+	conn, err := quic.DialAddr(ctx, remote, &tls.Config{ServerName: host, NextProtos: []string{"doq"}}, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer conn.CloseWithError(0, "")
-	stop := context.AfterFunc(serverCtx, func() { conn.CloseWithError(0, "") })
+	stop := context.AfterFunc(ctx, func() { conn.CloseWithError(0, "") })
 	defer stop()
 
-	response, err := func() (*mDNS.Msg, error) {
-		stream, err := conn.OpenStreamSync(serverCtx)
-		if err != nil {
-			return nil, err
-		}
-		query = query.Copy()
-		query.Id = 0
-		body, err := query.Pack()
-		if err != nil {
-			return nil, err
-		}
-		packet := binary.BigEndian.AppendUint16(make([]byte, 0, 2+len(body)), uint16(len(body)))
-		if _, err = stream.Write(append(packet, body...)); err != nil {
-			return nil, err
-		}
-		// 只关发送方向，告诉服务端查询已发完
-		if err = stream.Close(); err != nil {
-			return nil, err
-		}
-		var length uint16
-		if err = binary.Read(stream, binary.BigEndian, &length); err != nil {
-			return nil, err
-		}
-		data := make([]byte, length)
-		if _, err = io.ReadFull(stream, data); err != nil {
-			return nil, err
-		}
-		response := new(mDNS.Msg)
-		return response, response.Unpack(data)
-	}()
+	stream, err := conn.OpenStreamSync(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return response, nil
+	query = query.Copy()
+	query.Id = 0
+	body, err := query.Pack()
+	if err != nil {
+		return nil, err
+	}
+	packet := binary.BigEndian.AppendUint16(make([]byte, 0, 2+len(body)), uint16(len(body)))
+	if _, err = stream.Write(append(packet, body...)); err != nil {
+		return nil, err
+	}
+	// 只关发送方向，告诉服务端查询已发完
+	if err = stream.Close(); err != nil {
+		return nil, err
+	}
+	var length uint16
+	if err = binary.Read(stream, binary.BigEndian, &length); err != nil {
+		return nil, err
+	}
+	data := make([]byte, length)
+	if _, err = io.ReadFull(stream, data); err != nil {
+		return nil, err
+	}
+	response := new(mDNS.Msg)
+	return response, response.Unpack(data)
 }

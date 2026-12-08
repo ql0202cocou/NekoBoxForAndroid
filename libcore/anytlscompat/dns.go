@@ -8,7 +8,7 @@ import (
 )
 
 // DNS 缓存、TTL 和传输归属调用方；每次新会话查询，兼容层不保存陈旧 ECH 密钥。
-// sing-box 接入时可将 DNSRouter.Exchange(ctx, msg, queryOptions) 闭包传入。
+// boxadapter 把 sing-box 的 DNSRouter.Exchange 包成 exchange 闭包传入。
 func HTTPSLookup(exchange func(context.Context, *dns.Msg) (*dns.Msg, error)) func(context.Context, string) ([]byte, error) {
 	return func(ctx context.Context, name string) ([]byte, error) {
 		if exchange == nil || name == "" {

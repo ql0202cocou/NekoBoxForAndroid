@@ -1,17 +1,12 @@
 package libcore
 
 import (
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"math/big"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,6 +18,7 @@ import (
 	"time"
 
 	"libcore/anytlscompat/boxadapter"
+	"libcore/internal/anytlstest"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/sys/unix"
@@ -38,17 +34,7 @@ func trialKey(n int) string {
 
 func trialCert(t testing.TB) string {
 	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "trial.example"},
-		NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"trial.example"}}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	return anytlstest.NewCertificate(t, "trial.example", nil, false, false).CertPEM
 }
 
 // 一对 ed25519：不加密的私钥、用 trial-pass 加密的私钥、authorized_keys 形式的公钥（当 host key 用）

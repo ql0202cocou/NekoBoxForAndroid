@@ -15,32 +15,30 @@ import (
 	mDNS "github.com/miekg/dns"
 )
 
-// DNSTypeSequential is a libcore-only DNS transport type: it queries its
-// member servers in order and falls through on failure, replacing the
-// deprecated "dialer resolution walks DNS rules" path that sing-box may
-// remove on the next rebase. Group nameserver chains bind their domain
-// outbounds to one of these so the group fallback order survives without a
-// sing-box patch.
-const DNSTypeSequential = "neko-sequential"
+// dnsTypeSequential 是仅 libcore 有的 DNS 传输类型：按顺序查询成员服务器，
+// 失败则落到下一个。它取代已弃用、sing-box 下次变基可能删除的
+// 「拨号器解析遍历 DNS 规则」路径；分组 nameserver 链把各自的域名出站
+// 绑定到该类型，使分组回落顺序无需 sing-box 补丁即可保留。
+const dnsTypeSequential = "neko-sequential"
 
-type SequentialDNSServerOptions struct {
+type sequentialDNSServerOptions struct {
 	Servers badoption.Listable[string] `json:"servers"`
 }
 
 func registerSequentialTransport(registry *dns.TransportRegistry) {
-	dns.RegisterTransport(registry, DNSTypeSequential, newSequentialTransport)
+	dns.RegisterTransport(registry, dnsTypeSequential, newSequentialTransport)
 }
 
-var _ adapter.DNSTransport = (*SequentialTransport)(nil)
+var _ adapter.DNSTransport = (*sequentialTransport)(nil)
 
-type SequentialTransport struct {
+type sequentialTransport struct {
 	dns.TransportAdapter
 	logger  logger.ContextLogger
 	manager adapter.DNSTransportManager
 	members []string
 }
 
-func newSequentialTransport(ctx context.Context, logger log.ContextLogger, tag string, options SequentialDNSServerOptions) (ret adapter.DNSTransport, err error) {
+func newSequentialTransport(ctx context.Context, logger log.ContextLogger, tag string, options sequentialDNSServerOptions) (ret adapter.DNSTransport, err error) {
 	defer device.DeferPanicToError("newSequentialTransport", func(err_ error) { err = err_ })
 
 	if len(options.Servers) == 0 {
@@ -55,15 +53,15 @@ func newSequentialTransport(ctx context.Context, logger log.ContextLogger, tag s
 	if manager == nil {
 		return nil, E.New("missing DNS transport manager in context")
 	}
-	return &SequentialTransport{
-		TransportAdapter: dns.NewTransportAdapter(DNSTypeSequential, tag, options.Servers),
+	return &sequentialTransport{
+		TransportAdapter: dns.NewTransportAdapter(dnsTypeSequential, tag, options.Servers),
 		logger:           logger,
 		manager:          manager,
 		members:          options.Servers,
 	}, nil
 }
 
-func (t *SequentialTransport) Start(stage adapter.StartStage, scope *adapter.Scope) (err error) {
+func (t *sequentialTransport) Start(stage adapter.StartStage, scope *adapter.Scope) (err error) {
 	defer device.DeferPanicToError("SequentialTransport.Start", func(err_ error) { err = err_ })
 
 	if stage != adapter.StartStateStart {
@@ -76,17 +74,17 @@ func (t *SequentialTransport) Start(stage adapter.StartStage, scope *adapter.Sco
 		if !loaded {
 			return E.New("member server not found: ", member)
 		}
-		if transport.Type() == DNSTypeSequential {
-			return E.New("member server cannot be ", DNSTypeSequential, ": ", member)
+		if transport.Type() == dnsTypeSequential {
+			return E.New("member server cannot be ", dnsTypeSequential, ": ", member)
 		}
 	}
 	return nil
 }
 
-func (t *SequentialTransport) Reset() {
+func (t *sequentialTransport) Reset() {
 }
 
-func (t *SequentialTransport) Exchange(ctx context.Context, message *mDNS.Msg) (ret *mDNS.Msg, err error) {
+func (t *sequentialTransport) Exchange(ctx context.Context, message *mDNS.Msg) (ret *mDNS.Msg, err error) {
 	defer device.DeferPanicToError("SequentialTransport.Exchange", func(err_ error) { err = err_ })
 
 	var lastResponse *mDNS.Msg
@@ -121,6 +119,6 @@ func (t *SequentialTransport) Exchange(ctx context.Context, message *mDNS.Msg) (
 	return lastResponse, lastErr
 }
 
-func (t *SequentialTransport) ExchangeAsync(ctx context.Context, message *mDNS.Msg, callback func(response *mDNS.Msg, err error)) {
+func (t *sequentialTransport) ExchangeAsync(ctx context.Context, message *mDNS.Msg, callback func(response *mDNS.Msg, err error)) {
 	exchangeAsync(ctx, message, t.Exchange, callback)
 }
