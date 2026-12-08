@@ -37,9 +37,9 @@ class ListReloadOrderTest : UiTestBase() {
 
         fun next(): Runnable = tasks.poll(10, TimeUnit.SECONDS)?.also { taken.incrementAndGet() } ?: error(timeoutReport())
 
-        // 超时时区分两种情况：读库结果投到了 Robolectric 主 looper（主 looper 有待处理消息），
-        // 或读库任务根本没被调度（主 looper 空闲）。已收 / 已取对照用例步骤定位卡在第几次取任务；
-        // 线程栈看读库是否卡在锁、连接或 IO 调度器上
+        // 超时时区分：读库结果投到了 Robolectric 主 looper（主 looper 有待处理消息）；主 looper 空闲且
+        // 已收 = 已取，则是没有东西再派发过来——withContext 没挂起、续体已在上一个任务里跑完（见 startRead），
+        // 或读库任务没被调度。已收 / 已取对照用例步骤定位卡在第几次取任务；线程栈看读库是否卡在锁、连接或 IO 调度器上
         private fun timeoutReport(): String {
             val looper = shadowOf(Looper.getMainLooper())
             val next = looper.nextScheduledTaskTime
@@ -51,6 +51,14 @@ class ListReloadOrderTest : UiTestBase() {
                 }
         }
         fun runNext() = next().run()
+
+        /**
+         * 跑下一个任务：它是 reload 的协程体，会进 withContext(Dispatchers.IO) 读库。
+         * 先用 [IoGate] 占满 IO，读库块在协程体挂起之前跑不起来，读完后的续体一定派发回本调度器。
+         * 不占的话，IO 线程可能在调用方挂起前就读完（调用方线程被抢占时），withContext 不挂起、
+         * 续体直接在本线程接着跑完，本调度器收不到下一个任务，之后的 next() 等满 10 秒超时
+         */
+        fun startRead() = IoGate().use { runNext() }
     }
 
     private fun withQueuedMain(block: QueuedMain.() -> Unit) {
@@ -70,14 +78,14 @@ class ListReloadOrderTest : UiTestBase() {
             val groups = GroupViewModel(SavedStateHandle())
             val config = ConfigurationViewModel(SavedStateHandle())
             fun checkReload(reload: () -> Unit, names: () -> List<String?>, newName: String) {
-                runNext()
+                startRead()
                 val old = next()
                 ui.offMain {
                     group.name = newName
                     SagerDatabase.groupDao.updateGroup(group)
                 }
                 reload()
-                runNext()
+                startRead()
                 runNext()
                 val expected = ui.offMain { SagerDatabase.groupDao.allGroups() }.map { it.name }
                 assertEquals(expected, names())
@@ -109,19 +117,19 @@ class ListReloadOrderTest : UiTestBase() {
                 override fun groupRenamed(index: Int, group: ProxyGroup) = Unit
             })
             model.reload()
-            runNext()
+            startRead()
             runNext()
             ui.offMain {
                 group.name = "Updated before pager attach"
                 SagerDatabase.groupDao.updateGroup(group)
             }
             model.reload(now = true)
-            runNext()
+            startRead()
             runNext()
             deferred()
             assertEquals(group.name, model.groupList.single { it.id == group.id }.name)
             model.reload()
-            runNext()
+            startRead()
             runNext()
             model.selectedGroupId = fixtures.subscriptionGroup.id
             deferred()
@@ -154,16 +162,16 @@ class ListReloadOrderTest : UiTestBase() {
         UiFixtures.install()
         withQueuedMain {
             val model = RouteViewModel()
-            runNext()
+            startRead()
             runNext()
             model.reload()
-            runNext()
+            startRead()
             val old = next()
             val deleted = model.removeAt(0)
             ui.offMain { SagerDatabase.rulesDao.deleteById(deleted.id) }
             model.confirmRemoved(listOf(deleted))
             model.reload()
-            runNext()
+            startRead()
             runNext()
             val expected = UiFixtures.ruleIds()
             assertEquals(expected, model.ruleList.map { it.id })
