@@ -12,7 +12,6 @@ import org.yaml.snakeyaml.Yaml
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.zip.DataFormatException
@@ -179,13 +178,13 @@ object Util {
 
     fun decodeFilename(headerValue: String): String {
         // 只取到下一个参数分隔符为止；贪婪匹配会把后续参数一并吞掉
-        val regex = Regex("filename\\*=[^']*''([^;]+)")
+        val regex = Regex("filename\\*=[^']*''([^;]+)", RegexOption.IGNORE_CASE)
         val match = regex.find(headerValue)
         val encoded = match?.groupValues?.get(1) ?: ""
         // 畸形 % 序列会让 decode 抛 IllegalArgumentException，
         // 拿不到文件名不能拖垮整个订阅更新
         return try {
-            URLDecoder.decode(encoded, StandardCharsets.UTF_8.name())
+            decodeKeepingPlus(encoded)
         } catch (e: IllegalArgumentException) {
             ""
         }

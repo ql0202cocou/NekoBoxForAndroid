@@ -71,13 +71,8 @@ fun broadcastReceiver(callback: (Context, Intent) -> Unit): BroadcastReceiver =
         override fun onReceive(context: Context, intent: Intent) = callback(context, intent)
     }
 
-fun Context.listenForPackageChanges(onetime: Boolean = true, callback: () -> Unit) =
-    object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            callback()
-            if (onetime) context.unregisterReceiver(this)
-        }
-    }.apply {
+fun Context.listenForPackageChanges(callback: () -> Unit) =
+    broadcastReceiver { _, _ -> callback() }.apply {
         registerReceiver(this, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -260,7 +255,8 @@ suspend fun Fragment.writeToDocument(uri: Uri, content: String, note: String? = 
     val message = if (content.isBlank()) {
         app.getString(R.string.action_export_err)
     } else try {
-        val stream = app.contentResolver.openOutputStream(uri)
+        // 必须 "wt"：Android 10 起 "w" 不保证截断，覆盖更大的旧文件会留下尾部残渣
+        val stream = app.contentResolver.openOutputStream(uri, "wt")
             ?: throw FileNotFoundException(uri.toString())
         stream.use { it.bufferedWriter().use { writer -> writer.write(content) } }
         app.getString(R.string.action_export_msg)

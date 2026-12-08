@@ -146,6 +146,17 @@ class UtilTest {
     }
 
     @Test
+    fun `decodeFilename 保留 filename* 里的字面加号`() {
+        assertEquals("My+Sub", Util.decodeFilename("attachment; filename*=UTF-8''My+Sub"))
+        assertEquals("My Sub", Util.decodeFilename("attachment; filename*=UTF-8''My%20Sub; size=1"))
+    }
+
+    @Test
+    fun `decodeFilename 参数名不区分大小写`() {
+        assertEquals("sub", Util.decodeFilename("attachment; Filename*=UTF-8''sub"))
+    }
+
+    @Test
     fun `mergeMap 嵌套 map 深合并`() {
         val dst = mutableMapOf<String, Any?>("a" to mapOf("x" to 1, "y" to 2))
         Util.mergeMap(dst, mapOf("a" to mapOf("y" to 3, "z" to 4)))

@@ -9,6 +9,7 @@ import android.os.SystemClock
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ktx.listenForPackageChanges
+import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import moe.matsuri.nb4a.plugin.Plugins
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,9 +41,12 @@ object PackageCache {
         if (registerd.getAndSet(true)) return
         try {
             ensureLoaded()
-            app.listenForPackageChanges(false) {
-                reload()
-                labelMap.clear()
+            app.listenForPackageChanges {
+                // 广播在主线程回调，整机包扫描放到后台；失败时保留旧缓存
+                runOnDefaultDispatcher {
+                    runCatching { reload() }.onFailure { Logs.w(it) }
+                    labelMap.clear()
+                }
             }
         } catch (e: Throwable) {
             // 失败后允许下一次 register() 重试；awaitLoadSync() 也会按间隔重试加载
