@@ -3,8 +3,8 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RuleEntity
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -14,14 +14,6 @@ import org.junit.Test
 // 构建查了采集范围之外的输入（闭包算法的缺漏）时整次构建失败：不能被选择器成员 / 路由目标的预检当成坏节点跳过，
 // 也不能被包成某个节点的错误
 class ConfigInputScopeTest {
-
-    private fun socks(id: Long, groupId: Long) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
 
     // 选择器分组 1：主节点 1 与链 3（成员是分组 2 里的节点 5）
     private val main = socks(1, 1)

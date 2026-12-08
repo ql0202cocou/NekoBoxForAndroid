@@ -2,8 +2,8 @@ package io.nekohasekai.sagernet.fmt
 
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -90,21 +90,6 @@ class RealityHintTest {
                 realityShortId = CoreTestNodes.SHORT_ID
                 configure()
             })
-
-    private fun socks(id: Long) = ProxyEntity(id = id, groupId = 1, userOrder = id).putBean(SOCKSBean().apply {
-        name = "socks-$id"
-        serverAddress = "192.0.2.$id"
-        serverPort = 1080
-        initializeDefaultValues()
-    })
-
-    // members 按用户填写的顺序：首个是最先拨号的一跳
-    private fun chain(id: Long, vararg members: Long) =
-        ProxyEntity(id = id, groupId = 1, userOrder = id).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
 
     private fun build(main: ProxyEntity, profiles: List<ProxyEntity>, mode: ConfigBuildMode = ConfigBuildMode.RUN): ConfigBuildResult {
         val source = MemoryConfigDataSource(listOf(ProxyGroup(id = 1)), profiles, emptyList())

@@ -5,9 +5,9 @@ import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RuleEntity
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
-import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.trojanGo
+import io.nekohasekai.sagernet.fmt.EntityFixtures.vless
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,38 +23,7 @@ class MappingDnsHijackOrderTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun trojanGo(id: Long, port: Int) = ProxyEntity(id = id, groupId = 1, userOrder = id)
-        .putBean(TrojanGoBean().apply {
-            name = "trojan-go-$id"
-            serverAddress = "t$id.example.org"
-            serverPort = port
-            password = "fake-password"
-            initializeDefaultValues()
-        })
-
-    // VLESS + REALITY 自动选核走 Xray（外核，经映射）
-    private fun vless(id: Long, port: Int) = ProxyEntity(id = id, groupId = 1, userOrder = id)
-        .putBean(VMessBean().apply {
-            name = "vless-$id"
-            serverAddress = "x$id.example.com"
-            serverPort = port
-            uuid = "00000000-0000-0000-0000-0000000000%02x".format(id)
-            alterId = -1
-            initializeDefaultValues()
-            security = "tls"
-            sni = "x$id.example.com"
-            realityPubKey = CoreTestNodes.REALITY_KEY
-            realityShortId = CoreTestNodes.SHORT_ID
-        })
-
     private val userRule = RuleEntity(id = 1, name = "rule-1", userOrder = 1, enabled = true, domains = "r.example.com", outbound = -1)
-
-    private fun chain(id: Long, vararg members: Long) = ProxyEntity(id = id, groupId = 1, userOrder = id)
-        .putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
 
     private fun rules(
         main: ProxyEntity, profiles: List<ProxyEntity>, rules: List<RuleEntity>, resolveDestination: Boolean = false,
@@ -82,7 +51,7 @@ class MappingDnsHijackOrderTest {
     @Test
     fun `端口 53 的外核跳：映射入站规则排在 DNS 劫持之前，用户规则在其后`() {
         // 链 9：最先拨号的 Trojan-Go（53 端口）→ 出口 Xray（53 端口）；两跳都经映射
-        val profiles = listOf(trojanGo(1, 53), vless(2, 53), chain(9, 1, 2))
+        val profiles = listOf(trojanGo(1, port = 53), vless(2, port = 53), chain(9, 1, 2))
         val list = rules(profiles[2], profiles, listOf(userRule))
 
         val mapping = list.mappingIndices()
@@ -101,7 +70,7 @@ class MappingDnsHijackOrderTest {
 
     @Test
     fun `解析目标地址：全局 resolve 排在映射入站规则之后、DNS 劫持之前，sniff 仍在最前`() {
-        val profiles = listOf(trojanGo(1, 443), vless(2, 443), chain(9, 1, 2))
+        val profiles = listOf(trojanGo(1, port = 443), vless(2, port = 443), chain(9, 1, 2))
         val list = rules(profiles[2], profiles, listOf(userRule), resolveDestination = true)
 
         val mapping = list.mappingIndices()

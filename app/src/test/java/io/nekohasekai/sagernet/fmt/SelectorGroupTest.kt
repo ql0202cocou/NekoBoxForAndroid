@@ -4,7 +4,7 @@ import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RuleEntity
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,14 +15,6 @@ import org.junit.Test
 // 按选择器构建的判断（selectorGroupOf）：构建、快照采集与 selectorGroupIdOf 共用一个，这里核对判断本身，
 // 以及构建结果的 selectorGroupId、快照是否采集选择器成员都与它一致
 class SelectorGroupTest {
-
-    private fun socks(id: Long, groupId: Long) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
 
     @Test
     fun `只有运行模式且分组是选择器时按选择器构建`() {

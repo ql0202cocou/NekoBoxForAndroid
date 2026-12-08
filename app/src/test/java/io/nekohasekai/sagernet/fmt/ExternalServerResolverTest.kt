@@ -5,8 +5,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
 import io.nekohasekai.sagernet.golden.StrictNumericAddress
 import org.junit.Assert.assertEquals
@@ -40,13 +40,6 @@ class ExternalServerResolverTest {
             serverPorts = "8443"
             initializeDefaultValues()
             this.protocol = protocol
-        })
-
-    private fun chain(id: Long, vararg members: Long, groupId: Long = 1) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = id).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
         })
 
     private fun build(

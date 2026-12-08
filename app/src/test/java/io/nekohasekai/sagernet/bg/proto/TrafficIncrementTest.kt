@@ -13,10 +13,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-// 落库改成增量后的记账：基线、清零、失败回退、切换与并发。库用 SimDb 模拟（:bg 加增量，界面写绝对值）
+// 落库改成增量后的记账：基线、清零、失败回退、切换与并发。库用 SimDb 模拟（:bg 落增量，界面清零）
 class TrafficIncrementTest {
 
-    /** 模拟 proxy_entities 的 tx / rx 两列：addTraffic 加增量，updateTraffic 写绝对值。 */
+    /** 模拟 proxy_entities 的 tx / rx 两列：apply 落增量（清零之前认领的增量按版本丢弃），clearFromUi 清零并把版本加一。 */
     private class SimDb(initial: Map<Long, TrafficTotals>) {
         val rows = initial.mapValuesTo(LinkedHashMap()) { it.value }
 

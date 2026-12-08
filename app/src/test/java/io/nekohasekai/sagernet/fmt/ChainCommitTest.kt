@@ -4,13 +4,13 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.database.RuleEntity
-import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.hysteria
+import io.nekohasekai.sagernet.fmt.EntityFixtures.rule
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
+import io.nekohasekai.sagernet.fmt.EntityFixtures.trojanGo
+import io.nekohasekai.sagernet.fmt.EntityFixtures.vless
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
-import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
-import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import moe.matsuri.nb4a.SingBoxOptions.MyOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -30,48 +30,6 @@ class ChainCommitTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun socks(id: Long, groupId: Long = 1, userOrder: Long = id) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = userOrder).putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
-
-    // VLESS + REALITY，自动选核走 Xray（K1 起不带 REALITY 的 VLESS 自动走 sing-box）
-    private fun vless(id: Long, groupId: Long = 1, userOrder: Long = id) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = userOrder).putBean(VMessBean().apply {
-            name = "vless-$id"
-            serverAddress = "x$id.example.com"
-            serverPort = 443
-            uuid = "00000000-0000-0000-0000-0000000000%02x".format(id)
-            alterId = -1
-            initializeDefaultValues()
-            security = "tls"
-            sni = "x$id.example.com"
-            realityPubKey = CoreTestNodes.REALITY_KEY
-            realityShortId = CoreTestNodes.SHORT_ID
-        })
-
-    private fun hysteria(id: Long, groupId: Long = 1, ports: String = "8443") = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(HysteriaBean().apply {
-            name = "hy1-$id"
-            protocolVersion = 1
-            serverAddress = "hy$id.example.com"
-            serverPorts = ports
-            initializeDefaultValues()
-            protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO
-        })
-
-    private fun trojanGo(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(TrojanGoBean().apply {
-            name = "trojan-go-$id"
-            serverAddress = "t$id.example.org"
-            serverPort = 4443
-            password = "fake-password"
-            initializeDefaultValues()
-        })
-
     // pinned：带证书指纹且手动指定 sing-box，选核判定拒绝（sing-box 不能整证书固定）。K1 起 Trojan 带指纹自动走 Xray，
     // 要「这一跳检查不过」得手动选 sing-box
     private fun trojan(id: Long, pinned: Boolean, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
@@ -85,17 +43,6 @@ class ChainCommitTest {
             security = "tls"
             if (pinned) certificateFingerprint = "AA".repeat(32)
         })
-
-    // members 按用户填写的顺序：首个是最先拨号的一跳
-    private fun chain(id: Long, vararg members: Long, groupId: Long = 1, userOrder: Long = id) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = userOrder).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
-
-    private fun rule(id: Long, outbound: Long) =
-        RuleEntity(id = id, name = "rule-$id", userOrder = id, enabled = true, domains = "r$id.example.com", outbound = outbound)
 
     // 每次构建的凭据生成：固定种子，记下调用次数
     private class Auths {

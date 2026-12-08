@@ -4,10 +4,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.database.RuleEntity
-import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.hysteria
+import io.nekohasekai.sagernet.fmt.EntityFixtures.rule
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
+import io.nekohasekai.sagernet.fmt.EntityFixtures.vless
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -25,49 +26,6 @@ class ConfigPrecheckTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
-
-    private fun socks(id: Long, groupId: Long) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
-
-    // hysteria 1 走插件核心（微信视频伪装不能用 sing-box），带 CA：试生成配置时要写 CA 临时文件
-    private fun hysteria(id: Long, groupId: Long, ports: String = "8443") = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(HysteriaBean().apply {
-            name = "hy1-$id"
-            protocolVersion = 1
-            serverAddress = "hy$id.example.com"
-            serverPorts = ports
-            initializeDefaultValues()
-            protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO
-            caText = "-----BEGIN CERTIFICATE-----\nfake-$id\n-----END CERTIFICATE-----"
-        })
-
-    // VLESS + TLS，没有证书指纹；core 为 null 时自动选核。reality 为真时带 REALITY（自动选核走 Xray），
-    // 为假时是普通 TLS（K1 起自动选核走 sing-box）
-    private fun vless(id: Long, groupId: Long, core: Int? = null, reality: Boolean = true) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = id)
-            .apply { if (core != null) this.core = core }
-            .putBean(VMessBean().apply {
-                name = "vless-$id"
-                serverAddress = "x$id.example.com"
-                serverPort = 443
-                uuid = "00000000-0000-0000-0000-0000000000%02x".format(id)
-                alterId = -1
-                initializeDefaultValues()
-                security = "tls"
-                sni = "x$id.example.com"
-                if (reality) {
-                    realityPubKey = CoreTestNodes.REALITY_KEY
-                    realityShortId = CoreTestNodes.SHORT_ID
-                }
-            })
-
-    private fun rule(id: Long, outbound: Long) =
-        RuleEntity(id = id, name = "rule-$id", userOrder = id, enabled = true, domains = "r$id.example.com", outbound = outbound)
 
     private fun build(
         main: ProxyEntity,
@@ -87,7 +45,7 @@ class ConfigPrecheckTest {
     private val main = socks(1, 1)
     private fun source() = MemoryConfigDataSource(
         groups = listOf(ProxyGroup(id = 1, isSelector = true), ProxyGroup(id = 2)),
-        profiles = listOf(main, hysteria(2, 1), vless(3, 1), hysteria(7, 2), vless(8, 2)),
+        profiles = listOf(main, hysteria(2, 1, withCa = true), vless(3, 1), hysteria(7, 2, withCa = true), vless(8, 2)),
         rules = listOf(rule(1, outbound = 7), rule(2, outbound = 8)),
     )
 
@@ -222,7 +180,7 @@ class ConfigPrecheckTest {
         // 选择器分组 1：主节点 1、hysteria 1 成员 2，端口写成非法值，hysteria-plugin 也没装
         val source = MemoryConfigDataSource(
             groups = listOf(ProxyGroup(id = 1, isSelector = true)),
-            profiles = listOf(main, hysteria(2, 1, ports = "abc")),
+            profiles = listOf(main, hysteria(2, 1, ports = "abc", withCa = true)),
             rules = emptyList(),
         )
         val platform = FakeConfigPlatform(
@@ -277,7 +235,7 @@ class ConfigPrecheckTest {
             "hellochrome_100_psk", "hellochrome_112_psk_shuf",
             "hellochrome_114_padding_psk_shuf", "hellochrome_115_pq_psk",
         )) for (mode in ConfigBuildMode.entries) {
-            val selected = vless(1, 1, ProxyEntity.CORE_XRAY).apply {
+            val selected = vless(1, 1, core = ProxyEntity.CORE_XRAY).apply {
                 (requireBean() as VMessBean).utlsFingerprint = fingerprint
             }
             val source = MemoryConfigDataSource(
@@ -298,10 +256,10 @@ class ConfigPrecheckTest {
 
     @Test
     fun `REALITY PSK 坏成员与规则目标按模式跳过且不启动外核`() {
-        val member = vless(2, 1, ProxyEntity.CORE_XRAY).apply {
+        val member = vless(2, 1, core = ProxyEntity.CORE_XRAY).apply {
             (requireBean() as VMessBean).utlsFingerprint = "hellochrome_100_psk"
         }
-        val target = vless(7, 2, ProxyEntity.CORE_XRAY).apply {
+        val target = vless(7, 2, core = ProxyEntity.CORE_XRAY).apply {
             (requireBean() as VMessBean).utlsFingerprint = "hellochrome_115_pq_psk"
         }
         val source = MemoryConfigDataSource(
@@ -332,19 +290,11 @@ class ConfigPrecheckTest {
 
     // ---- sing-box 试建
 
-    // members 按用户填写的顺序：首个是最先拨号的一跳
-    private fun chain(id: Long, groupId: Long, vararg members: Long) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = id).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
-
     // 选择器分组 1：主节点 1、socks 成员 2、链成员 4（分组 3 里的 REALITY 节点 8 最先拨号，走 Xray 经映射；socks 5 是出口）；
     // 分组 2 里的 socks 7 是路由规则目标。只有 1、2、5、7 是内部核心跳
     private fun trialSource() = MemoryConfigDataSource(
         groups = listOf(ProxyGroup(id = 1, isSelector = true), ProxyGroup(id = 2), ProxyGroup(id = 3)),
-        profiles = listOf(main, socks(2, 1), chain(4, 1, 8, 5), socks(5, 3), socks(7, 2), vless(8, 3)),
+        profiles = listOf(main, socks(2, 1), chain(4, 8, 5), socks(5, 3), socks(7, 2), vless(8, 3)),
         rules = listOf(rule(1, outbound = 7)),
     )
 

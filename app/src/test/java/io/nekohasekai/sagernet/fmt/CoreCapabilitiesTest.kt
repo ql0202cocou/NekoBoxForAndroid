@@ -12,13 +12,6 @@ import java.io.File
 // 能力表本身：结构完整、核心版本与仓库里的固定版本一致、名单与编辑器对得上、已知差异清单钉住
 class CoreCapabilitiesTest {
 
-    // Gradle 跑单测时工作目录是 app/，IDE 里可能是仓库根目录；找不到就失败，不跳过
-    private fun repoFile(path: String): File =
-        listOf(File("../$path"), File(path)).firstOrNull { it.isFile } ?: error("找不到 $path（工作目录 ${File(".").absolutePath}）")
-
-    private fun appFile(path: String): File =
-        listOf(File(path), File("app/$path")).firstOrNull { it.isFile } ?: error("找不到 app/$path")
-
     @Test
     fun `节点导入的 manifest 协议覆盖分享链接解析表`() {
         val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()

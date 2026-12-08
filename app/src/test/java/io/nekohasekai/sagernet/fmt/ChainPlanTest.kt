@@ -3,9 +3,10 @@ package io.nekohasekai.sagernet.fmt
 import moe.matsuri.nb4a.plugin.PluginConflictReporter
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
-import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.hysteria
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
+import io.nekohasekai.sagernet.fmt.EntityFixtures.vless
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import org.junit.Assert.assertEquals
@@ -33,14 +34,6 @@ class ChainPlanTest {
 
     private val warnings = ArrayList<String>()
 
-    private fun socks(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
-
     private fun vmessMux(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
         .putBean(VMessBean().apply {
             name = "vmess-$id"
@@ -50,31 +43,6 @@ class ChainPlanTest {
             alterId = 0
             initializeDefaultValues()
             enableMux = true
-        })
-
-    // VLESS + REALITY，自动选核走 Xray（外核跳）
-    private fun vless(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(VMessBean().apply {
-            name = "vless-$id"
-            serverAddress = "x$id.example.com"
-            serverPort = 443
-            uuid = "00000000-0000-0000-0000-0000000000%02x".format(id)
-            alterId = -1
-            initializeDefaultValues()
-            security = "tls"
-            sni = "x$id.example.com"
-            realityPubKey = CoreTestNodes.REALITY_KEY
-            realityShortId = CoreTestNodes.SHORT_ID
-        })
-
-    private fun hysteria(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(HysteriaBean().apply {
-            name = "hy1-$id"
-            protocolVersion = 1
-            serverAddress = "hy$id.example.com"
-            serverPorts = "8443"
-            initializeDefaultValues()
-            protocol = HysteriaBean.PROTOCOL_WECHAT_VIDEO
         })
 
     // 带证书指纹又手动指定 sing-box：选核判定拒绝（K1 起 Trojan 带指纹自动走 Xray）
@@ -88,14 +56,6 @@ class ChainPlanTest {
             initializeDefaultValues()
             security = "tls"
             certificateFingerprint = "AA".repeat(32)
-        })
-
-    // members 按用户填写的顺序：首个是最先拨号的一跳
-    private fun chain(id: Long, vararg members: Long, groupId: Long = 1) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = id).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
         })
 
     // 按主节点（profiles 的首个）采集快照，规划主节点的链；主节点用它的记录新建，同构建

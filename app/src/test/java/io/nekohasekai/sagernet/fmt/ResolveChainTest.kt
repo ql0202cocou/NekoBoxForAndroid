@@ -3,8 +3,9 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RuleEntity
-import io.nekohasekai.sagernet.fmt.internal.ChainBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
+import io.nekohasekai.sagernet.fmt.EntityFixtures.rule
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertThrows
@@ -14,24 +15,6 @@ import org.junit.Test
 // 根节点的整条链（resolveChain，ChainPlan.kt）：直接对快照调用，不经过 ConfigBuild。
 // 结果是倒序的：首项是出口（落地在最前），末项是最先拨号的一跳（前置在最后）
 class ResolveChainTest {
-
-    private fun socks(id: Long, groupId: Long = 1) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(SOCKSBean().apply {
-            name = "socks-$id"
-            serverAddress = "192.0.2.$id"
-            serverPort = 1080
-            initializeDefaultValues()
-        })
-
-    private fun chain(id: Long, vararg members: Long, groupId: Long = 1) =
-        ProxyEntity(id = id, groupId = groupId, userOrder = id).putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
-
-    private fun rule(id: Long, outbound: Long) =
-        RuleEntity(id = id, name = "rule-$id", userOrder = id, enabled = true, domains = "r$id.example.com", outbound = outbound)
 
     private val warnings = ArrayList<String>()
 

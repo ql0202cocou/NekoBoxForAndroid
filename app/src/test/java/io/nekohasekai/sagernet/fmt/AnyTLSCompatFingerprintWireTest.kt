@@ -4,17 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 // AnyTLS 兼容测试的两份指纹名单两边一致：libcore/anytlscompat/fingerprint.go 的 echFingerprints，与 fingerprints 的键
 // 加上 fingerprint() 单独处理的 random、none，必须正好是 Kotlin 的 ANYTLS_COMPAT_ECH_FINGERPRINTS 与
 // ANYTLS_COMPAT_UTLS_FINGERPRINTS（都区分大小写）。编辑器保存只按 Kotlin 的名单判定、不试建，Go 改了名单而 Kotlin
 // 没跟上时，保存放行的节点要到试建才被拒，或者保存拒绝了 Go 能跑的节点，这里先红
 class AnyTLSCompatFingerprintWireTest {
-
-    // 单测的工作目录是 app/，从仓库根目录跑时也能找到
-    private fun repoFile(path: String): File =
-        listOf(File("../$path"), File(path)).firstOrNull { it.isFile } ?: error("找不到 $path（工作目录 ${File(".").absolutePath}）")
 
     private val goSource by lazy { repoFile("libcore/anytlscompat/fingerprint.go").readText() }
 

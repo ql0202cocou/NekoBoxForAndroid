@@ -29,7 +29,7 @@ class GoldenExternalCoreCheckTest {
         }.message.orEmpty()
 
     @Test
-    fun `六个外核的用例都能读出且覆盖基线里全部外核配置`() {
+    fun `五个外核的用例都能读出且覆盖基线里全部外核配置`() {
         val baseline = GoldenBaseline.load()
         val beans = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
         var total = 0

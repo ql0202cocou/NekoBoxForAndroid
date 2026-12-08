@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet.fmt
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RuleEntity
+import io.nekohasekai.sagernet.fmt.EntityFixtures.chain
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import moe.matsuri.nb4a.domainStrategyOf
@@ -25,13 +26,6 @@ class ConfigSnapshotTest {
             initializeDefaultValues()
         })
 
-    private fun chain(id: Long, groupId: Long, vararg members: Long) = ProxyEntity(id = id, groupId = groupId, userOrder = id)
-        .putBean(ChainBean().apply {
-            name = "chain-$id"
-            proxies = members.toList()
-            initializeDefaultValues()
-        })
-
     private fun group(id: Long, front: Long = -1, landing: Long = -1, selector: Boolean = false) =
         ProxyGroup(id = id, isSelector = selector, frontProxy = front, landingProxy = landing)
 
@@ -46,12 +40,12 @@ class ConfigSnapshotTest {
 
     // 嵌套链 + 主分组的前置（自己是链）与落地 + 跨组成员 + 缺失成员
     private fun chainsSource(): Pair<MemoryConfigDataSource, ProxyEntity> {
-        val main = chain(10, 1, 11, 50, 99)
+        val main = chain(10, 11, 50, 99)
         val source = MemoryConfigDataSource(
             groups = listOf(group(1, front = 20, landing = 30), group(2, front = 40)),
             profiles = listOf(
-                main, chain(11, 1, 12, 13), socks(12, 1), socks(13, 1),
-                chain(20, 1, 21, 22), socks(21, 1), socks(22, 1), socks(30, 1),
+                main, chain(11, 12, 13), socks(12, 1), socks(13, 1),
+                chain(20, 21, 22), socks(21, 1), socks(22, 1), socks(30, 1),
                 socks(40, 2), socks(50, 2),
             ),
             rules = emptyList(),
@@ -140,7 +134,7 @@ class ConfigSnapshotTest {
         val main = socks(1, 1)
         val source = MemoryConfigDataSource(
             groups = listOf(group(1, selector = true), group(5, front = 6)),
-            profiles = listOf(main, chain(2, 1, 3), socks(3, 3), socks(4, 1), socks(6, 5), socks(7, 5), socks(8, 5)),
+            profiles = listOf(main, chain(2, 3), socks(3, 3), socks(4, 1), socks(6, 5), socks(7, 5), socks(8, 5)),
             rules = listOf(
                 rule(1, outbound = 7), rule(2, outbound = 0), rule(3, outbound = 98),
                 rule(4, outbound = 8, enabled = false), rule(5, outbound = 1), rule(6, outbound = -1),
@@ -212,10 +206,10 @@ class ConfigSnapshotTest {
 
     @Test
     fun `循环引用照样采集，不报错`() {
-        val main = chain(1, 1, 2)
+        val main = chain(1, 2)
         val source = MemoryConfigDataSource(
             groups = listOf(group(1, front = 3)),
-            profiles = listOf(main, chain(2, 1, 1), chain(3, 1, 3)),
+            profiles = listOf(main, chain(2, 1), chain(3, 3)),
             rules = emptyList(),
         )
         val snapshot = collect(source, main, ConfigBuildMode.EXPORT)
@@ -226,7 +220,7 @@ class ConfigSnapshotTest {
 
     @Test
     fun `bean 为 null 或类型未知的损坏行原样记录，报错留给构建`() {
-        val main = chain(1, 1, 2, 3)
+        val main = chain(1, 2, 3)
         val nullBean = ProxyEntity(id = 2, groupId = 1, type = ProxyEntity.TYPE_VMESS)
         val unknownType = ProxyEntity(id = 3, groupId = 1, type = 12345)
         val source = MemoryConfigDataSource(listOf(group(1)), listOf(main, nullBean, unknownType), emptyList())

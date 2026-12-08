@@ -2,13 +2,12 @@ package io.nekohasekai.sagernet.fmt
 
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.fmt.EntityFixtures.socks
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.buildSingBoxOutboundShadowsocksBean
-import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
-import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import io.nekohasekai.sagernet.fmt.v2ray.buildSingBoxOutboundStandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.setTLS
 import moe.matsuri.nb4a.SingBoxOptions.Outbound_HTTPOptions
@@ -180,13 +179,6 @@ class SingBoxValueSetsTest {
     }
 
     // ---- 整次构建（仿 ConfigPrecheckTest）
-
-    private fun socks(id: Long) = ProxyEntity(id = id, groupId = 1, userOrder = id).putBean(SOCKSBean().apply {
-        name = "socks-$id"
-        serverAddress = "192.0.2.$id"
-        serverPort = 1080
-        initializeDefaultValues()
-    })
 
     private fun ssEntity(id: Long, method: String) = ProxyEntity(id = id, groupId = 1, userOrder = id)
         .putBean(ss(method).apply { name = "ss-$id" })

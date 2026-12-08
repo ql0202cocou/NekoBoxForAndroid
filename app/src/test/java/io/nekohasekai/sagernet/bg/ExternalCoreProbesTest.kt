@@ -547,25 +547,30 @@ class ExternalCoreProbesTest {
     fun `错误密码被接受后调度延迟不覆盖完整应答`() {
         val server = ServerSocket(0, 1, loopback)
         servers += server
+        val replied = AtomicBoolean(false)
         val clientClosed = CountDownLatch(1)
         thread(isDaemon = true) {
             server.accept().use { socket ->
                 val input = DataInputStream(socket.getInputStream())
                 input.readFully(ByteArray(expectedWrongHandshake.size))
-                socket.getOutputStream().write(accepted)
+                socket.getOutputStream().apply { write(accepted); flush() }
+                replied.set(true)
                 if (input.read() == -1) clientClosed.countDown()
             }
         }
+        val timeoutMs = 1500L
         var delayed = false
-        val reply = wrongPasswordProbe(server.localPort, timeoutMs = 1000) {
-            // 对端看到 EOF 时客户端已读完应答并关闭套接字，只推迟最后一次取消检查。
-            if (clientClosed.await(50, TimeUnit.MILLISECONDS)) {
-                Thread.sleep(1000)
+        val reply = wrongPasswordProbe(server.localPort, timeoutMs = timeoutMs) {
+            // 只在应答发出之后才等对端的 EOF：看到 EOF 时客户端已读完应答并关闭套接字，这是最后一次取消检查，
+            // 只推迟它并超过截止时间。等待窗口远大于线程调度抖动；应答发出后、客户端读到它之前的检查
+            // 最多多等一个窗口，仍在截止时间之内。
+            if (replied.get() && clientClosed.await(500, TimeUnit.MILLISECONDS)) {
+                Thread.sleep(timeoutMs + 100)
                 delayed = true
             }
             false
         }
-        assertTrue(delayed)
+        assertTrue("没有走到最后一次取消检查", delayed)
         assertSame(WrongPasswordReply.Accepted, reply)
     }
 
