@@ -73,3 +73,21 @@ class ChainMembersViewModel(private val handle: SavedStateHandle) : ViewModel() 
         const val KEY_REPLACING = "replacing"
     }
 }
+
+/**
+ * 把缓存里的成员 id 列表中第 [replacing] 个有效成员（1 起，列表行的顺序）换成 [newId]；[replacing] 越界
+ * （含 0）时追加到末尾。[missingIds] 是已删除成员的 id：缓存里它们仍留在原位置，但列表只显示有效成员，
+ * 所以换算下标时要跳过。成员尚未载入（[missingIds] 为空）时下标即缓存下标。
+ */
+internal fun replaceChainMember(
+    ids: List<Long>, missingIds: Collection<Long>, replacing: Int, newId: Long
+): List<Long> {
+    val result = ids.toMutableList()
+    val slot = result.indices.filter { result[it] !in missingIds }.getOrNull(replacing - 1)
+    if (slot != null) {
+        result[slot] = newId
+    } else {
+        result.add(newId)
+    }
+    return result
+}

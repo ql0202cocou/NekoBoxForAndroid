@@ -282,18 +282,12 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
                     // onMain 先复查会话再写：查库与环路检查期间缓存可能已被别的编辑器接管，迟到的结果丢弃；
                     // 查完到写完之间没有挂起点
                     onMain {
-                        // reload() rebuilds proxyList from EditorCache.serverProtocol
-                        // asynchronously, so after a process-death restore the
-                        // list may still be empty here. Write the selection
-                        // through the same cache instead of indexing proxyList
-                        // (replacing can also be out of range then); a pending
-                        // reload picks the change up via its stale-cache retry.
-                        val ids = cachedProxyIds().toMutableList()
-                        if (replacing in 1..ids.size) {
-                            ids[replacing - 1] = profile.id
-                        } else {
-                            ids.add(profile.id)
-                        }
+                        // reload() 按 EditorCache.serverProtocol 异步重建 proxyList，进程重建后这里列表可能
+                        // 还是空的。所以选择结果经同一份缓存写入，不按 proxyList 下标改（此时 replacing 也可能
+                        // 越界）；尚未完成的 reload 会通过「缓存已过期」的重试读到这次改动
+                        val ids = replaceChainMember(
+                            cachedProxyIds(), members.missingIds, replacing, profile.id
+                        )
                         EditorCache.serverProtocol = ids.joinToString(",")
                         EditorCache.dirty = true
                         editor.launchInSession { members.reload(this, ::cachedProxyIds) }
