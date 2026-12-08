@@ -122,6 +122,9 @@ suspend fun parseProxies(
     val entitiesByLine = ArrayList<AbstractBean>()
     // 第一条因传输方式不支持被拒的链接，一个节点都没解析出来时报给调用方
     var unsupportedTransport: UnsupportedTransportException? = null
+    // 第一条既不是代理链接的 http(s) 链接对应的 clash 导入链接。它只在整批没有任何节点时才报给调用方：
+    // 同一批里有节点时，一行订阅页链接 / 说明链接不能让已解析出的节点整批作废。两遍切分共用同一个变量，保留最先遇到的
+    var nonProxyHttpLink: String? = null
 
     val global by lazy(globalAllowInsecure)
     val linkParsers = profileLinkParsers { global }
@@ -143,7 +146,7 @@ suspend fun parseProxies(
                     .build()
                     .toString()
                     .replaceFirst("https://", "clash://")
-                throw (SubscriptionFoundException(clashUrl))
+                if (nonProxyHttpLink == null) nonProxyHttpLink = clashUrl
             }
             return
         }
@@ -179,8 +182,12 @@ suspend fun parseProxies(
         if (sameSplit) validEntities else entitiesByLine.filterValidEndpoint()
     val result =
         if (validEntities.size > validEntitiesByLine.size) validEntities else validEntitiesByLine
-    // 有节点时坏链接照旧跳过；一个都没有时报出传输方式不支持，不变成笼统的「没找到节点」
-    if (result.isEmpty()) unsupportedTransport?.let { throw it }
+    // 有节点时坏链接照旧跳过；一个都没有时，先报出非代理 http(s) 链接（按订阅链接导入，与逐行立即抛出时的优先级一致），
+    // 再报传输方式不支持，不变成笼统的「没找到节点」
+    if (result.isEmpty()) {
+        nonProxyHttpLink?.let { throw SubscriptionFoundException(it) }
+        unsupportedTransport?.let { throw it }
+    }
     result.forEach { it.initializeDefaultValues() }
     return result
 }

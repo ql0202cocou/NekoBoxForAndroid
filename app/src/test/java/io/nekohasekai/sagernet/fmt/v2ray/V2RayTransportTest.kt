@@ -2,6 +2,10 @@ package io.nekohasekai.sagernet.fmt.v2ray
 
 import io.nekohasekai.sagernet.SilencedLogs
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
+import io.nekohasekai.sagernet.ktx.SubscriptionFoundException
+import io.nekohasekai.sagernet.ktx.parseProxies
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -265,5 +269,88 @@ class V2RayTransportTest {
             }
         }
         assertTrue(onlyBad is UnsupportedSecurityException)
+    }
+
+    // ---- 一批链接里的非代理 http(s) 链接：有节点时忽略，没有节点时才按订阅链接报出
+
+    private fun parse(text: String) = runBlocking { parseProxies(text) { false } }
+
+    // 与解析器生成订阅导入链接的写法一致：把原链接放进 clash://install-config 的 url 参数
+    private fun clashInstallLink(url: String) = HttpUrl.Builder()
+        .scheme("https")
+        .host("install-config")
+        .addQueryParameter("url", url)
+        .build()
+        .toString()
+        .replaceFirst("https://", "clash://")
+
+    private val node = "vless://$uuid@a.example.com:443?security=tls#a"
+    private val pageLink = "https://example.com/sub/page?token=1"
+
+    @Test
+    fun `批量导入里的非代理 https 链接不让已有节点作废`() {
+        for (text in listOf("$node\n$pageLink", "$pageLink\n$node", "$node\n$pageLink\n", "$pageLink\n$node\n$pageLink")) {
+            assertEquals(text, listOf("a.example.com"), parse(text).map { it.serverAddress })
+        }
+    }
+
+    @Test
+    fun `同一行里空格隔开的节点与非代理链接只留节点`() {
+        assertEquals(listOf("a.example.com"), parse("$node $pageLink").map { it.serverAddress })
+        assertEquals(listOf("a.example.com"), parse("$pageLink $node").map { it.serverAddress })
+    }
+
+    @Test
+    fun `只有非代理 https 链接时报出订阅链接，内容与逐行立即抛出时一致`() {
+        val e = assertThrows(SubscriptionFoundException::class.java) { parse(pageLink) }
+        assertEquals(clashInstallLink(pageLink), e.link)
+        // 前后空白与空行不影响
+        val padded = assertThrows(SubscriptionFoundException::class.java) { parse("\n  $pageLink  \n") }
+        assertEquals(clashInstallLink(pageLink), padded.link)
+    }
+
+    @Test
+    fun `多条非代理链接只报第一条，同一行空格隔开时也是`() {
+        val second = "https://example.org/other"
+        val byLine = assertThrows(SubscriptionFoundException::class.java) { parse("$pageLink\n$second") }
+        assertEquals(clashInstallLink(pageLink), byLine.link)
+        val bySpace = assertThrows(SubscriptionFoundException::class.java) { parse("$pageLink $second") }
+        assertEquals(clashInstallLink(pageLink), bySpace.link)
+    }
+
+    @Test
+    fun `真正的 http 代理链接照常导入，不算非代理链接`() {
+        val proxy = "http://user:pw@proxy.example.com:3128"
+        assertEquals(listOf("proxy.example.com"), parse("$proxy\n$pageLink").map { it.serverAddress })
+        assertEquals(listOf("proxy.example.com"), parse(proxy).map { it.serverAddress })
+    }
+
+    @Test
+    fun `订阅导入链接前缀仍然立即抛出，不管同批有没有节点`() {
+        for (link in listOf(
+            "clash://install-config?url=https%3A%2F%2Fsub.example.com%2Fb",
+            "sn://subscription?url=https%3A%2F%2Fsub.example.com%2Fa",
+        )) {
+            for (text in listOf(link, "$node\n$link", "$link\n$node", "$node $link")) {
+                val e = assertThrows(text, SubscriptionFoundException::class.java) { parse(text) }
+                assertEquals(link, e.link)
+            }
+        }
+    }
+
+    @Test
+    fun `没有有效节点时非代理链接优先于传输方式不支持`() {
+        val unsupported = "vless://$uuid@b.example.com:443?security=xtls#b"
+        for (text in listOf("$unsupported\n$pageLink", "$pageLink\n$unsupported", "$unsupported $pageLink")) {
+            val e = assertThrows(text, SubscriptionFoundException::class.java) { parse(text) }
+            assertEquals(clashInstallLink(pageLink), e.link)
+        }
+        // 没有非代理链接时仍报传输方式不支持
+        assertThrows(UnsupportedTransportException::class.java) { parse(unsupported) }
+        // 有有效节点时两种坏链接都跳过
+        assertEquals(
+            listOf("a.example.com"),
+            parse("$unsupported\n$pageLink\n$node").map { it.serverAddress },
+        )
     }
 }
