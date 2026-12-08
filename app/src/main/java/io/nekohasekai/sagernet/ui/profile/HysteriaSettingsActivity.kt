@@ -145,8 +145,21 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
                 authPayload.title = resources.getString(R.string.hysteria_auth_payload)
             }
         }
+        // 用户把版本切到 1 时：上行 / 下行为 0 或空的补成 hysteria 1 的缺省值（hy2 的 0 表示自动，v1 至少为 1），
+        // 已有的非 0 值不动。只在切换时做，打开页面与切回 2 都不改值。经 preference 写入，输入框摘要与 EditorCache 同步；
+        // 直接设 text 不经输入校验的监听器，写的值本身已在 v1 的范围内
+        fun fillHysteria1Bandwidth(key: String, default: Int) {
+            val preference = findPreference<EditTextPreference>(key)!!
+            val current = preference.text
+            if (current.isNullOrBlank() || current.toIntOrNull() == 0) preference.text = "$default"
+        }
         findPreference<SimpleMenuPreference>(Key.PROTOCOL_VERSION)!!.setOnPreferenceChangeListener { _, newValue ->
-            updateVersion(newValue.toString().toIntOrNull() ?: 1)
+            val version = newValue.toString().toIntOrNull() ?: 1
+            updateVersion(version)
+            if (version == 1) {
+                fillHysteria1Bandwidth(Key.SERVER_UPLOAD_SPEED, HysteriaBean.HY1_DEFAULT_UPLOAD_MBPS)
+                fillHysteria1Bandwidth(Key.SERVER_DOWNLOAD_SPEED, HysteriaBean.HY1_DEFAULT_DOWNLOAD_MBPS)
+            }
             true
         }
         updateVersion(EditorCache.protocolVersion)

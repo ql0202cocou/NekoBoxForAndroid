@@ -43,6 +43,10 @@ public class HysteriaBean extends AbstractBean {
     public static final int PROTOCOL_WECHAT_VIDEO = 2;
     public Integer protocol;
 
+    // hysteria 1 的带宽缺省值（Mbps）：新节点缺省与编辑页切到版本 1 时补填共用
+    public static final int HY1_DEFAULT_UPLOAD_MBPS = 10;
+    public static final int HY1_DEFAULT_DOWNLOAD_MBPS = 50;
+
     // 服务端证书的 SHA-256（mihomo 的 fingerprint）。sing-box 与 hysteria 1 插件都没有可用的选项，
     // 所以选核按 PROTOCOL_CERTIFICATE_PIN 冲突拒绝，不会静默当成不校验
     public String certificateFingerprint;
@@ -67,8 +71,8 @@ public class HysteriaBean extends AbstractBean {
         if (allowInsecure == null) allowInsecure = false;
 
         if (protocolVersion == 1) {
-            if (uploadMbps == null) uploadMbps = 10;
-            if (downloadMbps == null) downloadMbps = 50;
+            if (uploadMbps == null) uploadMbps = HY1_DEFAULT_UPLOAD_MBPS;
+            if (downloadMbps == null) downloadMbps = HY1_DEFAULT_DOWNLOAD_MBPS;
         } else {
             if (uploadMbps == null) uploadMbps = 0;
             if (downloadMbps == null) downloadMbps = 0;
