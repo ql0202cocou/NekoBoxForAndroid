@@ -9,7 +9,7 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
 /**
- * U4c c2 路由列表：整表重读与撤销窗口的次序。重读在途（读库被门挡住）时滑掉一行，
+ * 路由列表：整表重读与撤销窗口的次序。重读在途（读库被门挡住）时滑掉一行，
  * 放行后读到的结果里仍有这一行（库里还没删）；应用结果必须走统一入口并滤掉它，之后点撤销也不能插出重复项。
  */
 class RouteReloadUndoTest : UiTestBase() {

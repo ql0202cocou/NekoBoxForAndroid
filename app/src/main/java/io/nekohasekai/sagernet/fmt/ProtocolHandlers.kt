@@ -600,7 +600,7 @@ sealed class ExternalCore(
         inboundAuth: Boolean,
     ) : ExternalCore(pluginId, launch, check, inboundAuth)
 
-    // 要装插件 app 的核心：每个跳实例一份配置、一个进程，配置与 K0 之前相同。入站认证能力没有核实过，不声明。
+    // 要装插件 app 的核心：每个跳实例一份配置、一个进程，配置与未加入站认证时相同。入站认证能力没有核实过，不声明。
     // 配置只取跳实例的本机端口、拨号目标与解析服务器（及它自己的 bean）
     class PerHop(
         pluginId: String,
@@ -699,7 +699,7 @@ fun externalCore(bean: AbstractBean): ExternalCore? = when (bean) {
 
     // 合并核心的 entry 用的就是这个跳实例自己的 bean（ExternalHop.core 由它的 bean 取得），
     // config 只合成，不读 bean。这里只回答「这种 bean 走外核时用哪个外核」，走不走外核由选核判定决定
-    // （needExternal）：VMess / VLESS、Trojan（D10）都由 Xray 承载
+    // （needExternal）：VMess / VLESS、Trojan 都由 Xray 承载
     is VMessBean -> xrayCore { hop, settings ->
         buildXrayOutbound(bean, hop.target.dialAddress(bean).orEmpty(), hop.target.dialPort(bean), settings)
     }

@@ -13,7 +13,7 @@ import java.io.File
 import java.util.Base64
 
 // 模拟器采集的基线（app/src/test/resources/golden/）里，input.json 存的 bean Kryo 字节
-// 必须能在 JVM 上用生产代码重建：R1b 的黄金测试要拿它当输入。基线已经入库，找不到时失败，不跳过
+// 必须能在 JVM 上用生产代码重建：黄金测试要拿它当输入。基线已经入库，找不到时失败，不跳过
 class GoldenInputTest {
 
     private fun inputFiles(): List<File> {

@@ -13,7 +13,7 @@ import kotlinx.coroutines.runBlocking
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U4c c1 撤销入口的场景：删一行，在撤销窗口内改列表（走真实的仓库监听回调），再点撤销；
+ * 撤销入口的场景：删一行，在撤销窗口内改列表（走真实的仓库监听回调），再点撤销；
  * 以及连删几行后撤销、撤销时列表已变短。判定函数返回 [Check]，不自己断言。
  */
 class UndoScenarios(private val ui: UiTestRule) {

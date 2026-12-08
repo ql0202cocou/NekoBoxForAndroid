@@ -66,7 +66,7 @@ class XrayConfigTest {
         assertJson("""{"id":"00000000-0000-0000-0000-000000000001","alterId":0,"security":"auto"}""", user)
     }
 
-    // K1b D16：有 mux 块就写 xudpProxyUDP443 = allow（Xray 缺省 reject 会丢掉 UDP/443）；只开 xudp 时 TCP 不复用
+    // 有 mux 块就写 xudpProxyUDP443 = allow（Xray 缺省 reject 会丢掉 UDP/443）；只开 xudp 时 TCP 不复用
     @Test
     fun `mux 块总写 xudpProxyUDP443 allow`() {
         assertJson(
@@ -264,7 +264,7 @@ class XrayConfigTest {
 
     @Test
     fun `xhttp 无 TLS 且 host 为空：host 用 serverAddress 补上，mode 默认 auto`() {
-        // 经映射外核拨的是 127.0.0.1，host 为空时 Xray 的 Host 头是 127.0.0.1（XL-01），服务端设了 host 校验就会被拒（XL-08）
+        // 经映射外核拨的是 127.0.0.1，host 为空时 Xray 的 Host 头是 127.0.0.1，服务端设了 host 校验就会被拒
         val stream = build(bean(vless = true) { type = "xhttp"; path = "/xh" }).stream()
         assertJson(
             """{"network":"xhttp","xhttpSettings":{"host":"server.example.com","path":"/xh","mode":"auto"}}""",
@@ -283,7 +283,7 @@ class XrayConfigTest {
 
     @Test
     fun `xhttp 无 TLS 且服务器是 IPv6 字面量：补的 host 带方括号`() {
-        // 裸写 Xray 会报 invalid port，一个请求都发不出去（XL-03）；带方括号与直连 IPv6 时 Xray 自己发的 Host 一致（XL-05）
+        // 裸写 Xray 会报 invalid port，一个请求都发不出去；带方括号与直连 IPv6 时 Xray 自己发的 Host 一致
         val xhttp = build(bean(vless = true) { type = "xhttp"; path = "/xh"; serverAddress = "2001:db8::1" }).stream()
             .getAsJsonObject("xhttpSettings")
         assertEquals("[2001:db8::1]", xhttp.get("host").asString)
@@ -418,7 +418,7 @@ class XrayConfigTest {
         }
     }
 
-    // 这两种组合能通过 Xray 的 run -test，运行时才每次连接失败（K2 回环 XL-45 / XL-49）；选核已排除，生成器再拦一道
+    // 这两种组合能通过 Xray 的 run -test，运行时才每次连接失败（K2 回环验证）；选核已排除，生成器再拦一道
     @Test
     fun `xhttp 配 Vision 流控或 Mux Cool 时生成报错，只开 XUDP 包编码可以`() {
         for (flow in listOf("xtls-rprx-vision", "xtls-rprx-vision-udp443")) {
@@ -472,7 +472,7 @@ class XrayConfigTest {
 
     @Test
     fun `xhttp 的 alpn 只写 h3 时照写`() {
-        // 单值 h3：Xray 客户端走 QUIC（UDP），映射入站同时转发 UDP 时可用（XL-35…39）
+        // 单值 h3：Xray 客户端走 QUIC（UDP），映射入站同时转发 UDP 时可用
         val tls = build(bean(vless = true) {
             type = "xhttp"; path = "/xh"; security = "tls"; sni = "sni.example.com"; alpn = "h3"
         }).stream().getAsJsonObject("tlsSettings")

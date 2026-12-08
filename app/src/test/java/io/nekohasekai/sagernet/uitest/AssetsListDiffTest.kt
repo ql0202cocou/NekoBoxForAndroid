@@ -10,7 +10,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * U4c c4 规则资源页：重读列表只发针对性通知（增 / 删 / 版本变化的那一行），无变化时不发任何通知；
+ * 规则资源页：重读列表只发针对性通知（增 / 删 / 版本变化的那一行），无变化时不发任何通知；
  * 撤销删除仍按位置插回。不截图，所有平台都跑。
  */
 class AssetsListDiffTest : UiTestBase() {

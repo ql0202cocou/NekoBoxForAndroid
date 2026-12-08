@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-// 选核被拒时编辑器对话框的文案映射（D14）：每个冲突标识都有原因、每个字段都有标题，分组与首句按判定结果
+// 选核被拒时编辑器对话框的文案映射：每个冲突标识都有原因、每个字段都有标题，分组与首句按判定结果
 class CoreConflictTextTest {
 
     private fun appFile(path: String): File =

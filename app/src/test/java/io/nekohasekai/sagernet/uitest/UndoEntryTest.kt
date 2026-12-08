@@ -6,7 +6,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 
 /**
- * U4c c1 撤销入口：撤销窗口内别处改列表（走统一入口 mutate）后再点撤销不崩、内容一致；
+ * 撤销入口：撤销窗口内别处改列表（走统一入口 mutate）后再点撤销不崩、内容一致；
  * 连删几行后撤销顺序不变；列表变短时撤销的插入下标被夹住。不截图，所有平台都跑。
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)

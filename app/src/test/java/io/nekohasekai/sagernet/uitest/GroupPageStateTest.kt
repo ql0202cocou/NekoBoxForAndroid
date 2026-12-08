@@ -23,7 +23,7 @@ import org.robolectric.android.controller.ActivityController
 import java.io.File
 
 /**
- * U4d d3 分组页 ViewModel：列表、撤销窗口提交的删除、仓库监听都由 [io.nekohasekai.sagernet.ui.GroupViewModel] 持有。
+ * 分组页 ViewModel：列表、撤销窗口提交的删除、仓库监听都由 [io.nekohasekai.sagernet.ui.GroupViewModel] 持有。
  * - 旋转后不重读库、滚动位置保留（做法：载入之后绕过 Repository 直接改库，旋转后页面仍是载入时的那一份）；
  * - 旋转后仍能收到真正的变更通知，且监听器不重复（旋转不多挂一个，离开页面摘干净）；
  * - 旋转时撤销窗口里待删的分组：旋转后不回来，库里也已删掉；

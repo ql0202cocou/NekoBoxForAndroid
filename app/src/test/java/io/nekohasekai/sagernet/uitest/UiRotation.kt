@@ -9,7 +9,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U4d 状态层用例共用的小工具（场景本身在各 *Test 里）。
+ * 状态层用例共用的小工具（场景本身在各 *Test 里）。
  * 旋转的做法与 UiScenarios.change(Change.ROTATE) 相同：configurationChange 重建出来的 Activity 不会自己 attach 到窗口，
  * 补一次 visible()。
  */

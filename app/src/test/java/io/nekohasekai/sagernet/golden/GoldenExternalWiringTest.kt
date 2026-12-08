@@ -12,7 +12,7 @@ import java.net.URI
 // 直接在基线上核对 sing-box 与外核两端接得上（手工构造的计划见 ExternalRunPlanTest）：每个场景每种模式里，sing-box 配置中
 // 每个指向本机的 socks 出站端口，都恰好是某份外核配置里一个入站的端口（反过来每个外核入站也恰好被一个 socks 出站用到）；
 // 该入站绑定的出站拨向的地址端口等于这个跳实例的映射目标；映射目标是本机时，sing-box 配置里有监听这个端口的映射入站。
-// 认证上也要一致（K0b）：Xray 的跳实例两端都有凭据且相同、非空，Xray 入站的 auth 是
+// 认证上也要一致：Xray 的跳实例两端都有凭据且相同、非空，Xray 入站的 auth 是
 // "password" 且 accounts 恰好一项；插件核心的跳实例两端都没有；同一份 sing-box 配置里
 // 本机凭据只有一组。运行 / 测速按 result.json 的 external 逐个跳实例核对（含记录的凭据）；导出没有这份记录，外核配置
 // 从 export.txt 的各段里取
@@ -180,7 +180,7 @@ class GoldenExternalWiringTest {
                 val target = own.firstOrNull()?.str("outboundTag")
                 val outbound = outbounds.singleOrNull { it.str("tag") == target }
                 expect(outbound != null && outbound.str("protocol") != "blackhole", where) { "入站 $tag 的规则指向 $target" }
-                // 拨号目标：VMess / VLESS 在 settings.vnext 里，Trojan（D10）在 settings.servers 里，都只有一项
+                // 拨号目标：VMess / VLESS 在 settings.vnext 里，Trojan 在 settings.servers 里，都只有一项
                 val settings = outbound?.getAsJsonObject("settings")
                 val server = when (val protocol = outbound?.str("protocol")) {
                     "vmess", "vless" -> settings?.getAsJsonArray("vnext")

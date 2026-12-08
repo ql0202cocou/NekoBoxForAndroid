@@ -21,7 +21,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// BUG-001 短期部分：sing-box 只在创建出站时才校验的几项枚举取值，构建内部核心出站时先按名单检查
+// Kotlin 侧预检：sing-box 只在创建出站时才校验的几项枚举取值，构建内部核心出站时先按名单检查
 // （SingBoxValueSets.kt）。名单里的值全部原样写出；名单外的值报错，消息里有字段与取值；外核跳不受影响；
 // 选择器里没选中的坏成员被跳过，选中的坏节点整次构建失败
 class SingBoxValueSetsTest {
@@ -82,7 +82,7 @@ class SingBoxValueSetsTest {
         for (method in SING_BOX_SHADOWSOCKS_METHODS) {
             assertEquals(method, buildSingBoxOutboundShadowsocksBean(ss(method)).method)
         }
-        // Clash 导入原样保留的写法（BUG-001 的例子），以及 sing-box 不认的大写
+        // Clash 导入原样保留的写法，以及 sing-box 不认的大写
         assertRejected("shadowsocks method", "not-a-cipher") { buildSingBoxOutboundShadowsocksBean(ss("not-a-cipher")) }
         assertRejected("shadowsocks method", "AES-256-GCM") { buildSingBoxOutboundShadowsocksBean(ss("AES-256-GCM")) }
         assertRejected("shadowsocks method", null) { buildSingBoxOutboundShadowsocksBean(ss(null)) }

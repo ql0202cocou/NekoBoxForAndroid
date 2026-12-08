@@ -16,7 +16,7 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 
 /**
- * U4b b5：DataStore 的变更监听在写入线程里同步回调。MainActivity 的界面动作（「需重载」提示、重连）
+ * DataStore 的变更监听在写入线程里同步回调。MainActivity 的界面动作（「需重载」提示、重连）
  * 必须落在主线程：从后台线程写分应用代理的设置不得崩（Snackbar 只能在主线程建），提示照常出现；
  * binder 线程上的 cbSelectorUpdate 同理。不截图，所有平台都跑。
  */

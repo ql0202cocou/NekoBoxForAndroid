@@ -25,7 +25,7 @@ import org.junit.Test
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U4c c3 分组列表（ListAdapter + DiffUtil）：订阅进度只走 payload 刷新受影响的那张卡；拖动排序落库且
+ * 分组列表（ListAdapter + DiffUtil）：订阅进度只走 payload 刷新受影响的那张卡；拖动排序落库且
  * 拖动期间不被整表重读拽回；groupAdd 的延迟窗口里整表重读不再多出一行；整表重读无变化时不发任何通知；
  * 删除 / 撤销 / 清空各自正确。不截图，所有平台都跑。
  */

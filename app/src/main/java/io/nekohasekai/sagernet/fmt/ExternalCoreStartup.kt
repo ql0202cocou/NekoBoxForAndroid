@@ -213,7 +213,7 @@ private const val READY_FAILURE_NAMES = 5
 
 private fun localInbound(hop: ExternalHop) = "$LOCALHOST:${hop.localPort}"
 
-// 启动时确认入站认证生效（K0b）：内置 Xray 的入站全部就绪之后、启动 box 之前，对每个这样的进程抽一个
+// 启动时确认入站认证生效：内置 Xray 的入站全部就绪之后、启动 box 之前，对每个这样的进程抽一个
 // 入站，用正确的用户名与错误的密码握手一次。认证生效时立即拒绝；错误的密码被接受，说明入站实际上
 // 不认证，不启动。只看握手的应答，不解析日志
 

@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// BUG-012：订阅更新结果只在订阅身份未变时才写库
+// 订阅更新结果只在订阅身份未变时才写库
 class SubscriptionIdentityTest {
 
     private fun group(

@@ -455,7 +455,7 @@ class GoldenCollector(private val args: CollectArgs) {
     }
 
     companion object {
-        // 3：result.json 的跳实例记录本机 socks 凭据，凭据登记进 dynamic.secrets（K0b）
+        // 3：result.json 的跳实例记录本机 socks 凭据，凭据登记进 dynamic.secrets
         const val FORMAT_VERSION = 3
         const val OUTPUT_DIR = "golden-out"
         const val OWNED_MARKER = "golden-collect.owned"

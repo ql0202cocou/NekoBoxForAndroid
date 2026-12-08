@@ -16,7 +16,7 @@ import org.junit.Test
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U4d d3 路由页 ViewModel：规则列表、出站节点名、滑掉的规则记录、仓库监听都由 [io.nekohasekai.sagernet.ui.RouteViewModel] 持有。
+ * 路由页 ViewModel：规则列表、出站节点名、滑掉的规则记录、仓库监听都由 [io.nekohasekai.sagernet.ui.RouteViewModel] 持有。
  * - 旋转后不重读库（规则、出站节点名都是载入时的那一份）、滚动位置保留；
  * - 旋转后仍能收到真正的变更通知，且监听器不重复；
  * - 旋转时撤销窗口里待删的规则：旋转后不回来，库里也已删掉；

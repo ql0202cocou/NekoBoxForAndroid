@@ -37,7 +37,7 @@ private val XR = DialCore.XRAY
 val CAPABILITY_TABLE: Map<Requirement, Map<DialCore, CapabilityCell>> = linkedMapOf(
     Requirement.PROTOCOL_VMESS to row(supported(SB), supported(XR)),
     Requirement.PROTOCOL_VLESS to row(supported(SB), supported(XR)),
-    // D10：Xray 的 Trojan 出站经 run -test 与回环验证；生成器是 buildXrayOutbound 的 Trojan 重载
+    // Xray 的 Trojan 出站经 run -test 与回环验证；生成器是 buildXrayOutbound 的 Trojan 重载
     Requirement.PROTOCOL_TROJAN to row(
         supported(SB), supported(XR, "Xray 的 Trojan 出站（servers 只放一项、不写 flow）"),
     ),

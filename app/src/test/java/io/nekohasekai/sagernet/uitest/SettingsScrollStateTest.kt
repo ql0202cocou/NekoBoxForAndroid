@@ -9,7 +9,7 @@ import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 
 /**
- * U4d d4 设置一级页的滚动状态：从一级页进入二级页面前记下，放在 [io.nekohasekai.sagernet.ui.MainViewModel]（SavedStateHandle）里，
+ * 设置一级页的滚动状态：从一级页进入二级页面前记下，放在 [io.nekohasekai.sagernet.ui.MainViewModel]（SavedStateHandle）里，
  * 不再是 Activity 字段。
  * - 设置 → 分类页 → 在分类页上旋转 → 返回：一级页的滚动位置仍在（原先登记在 KnownUiGaps 里）；
  * - 同样的流程换成进程重建：状态经 SavedStateHandle 带回；

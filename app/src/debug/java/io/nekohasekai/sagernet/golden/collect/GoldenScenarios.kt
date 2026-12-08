@@ -1222,7 +1222,7 @@ private fun ScenarioTable.groupNameservers() {
     }
 }
 
-// 同一次构建里多个 Xray 与内部 AnyTLS 节点的各种来路（K0 合并外核进程前的旧场景）。
+// 同一次构建里多个 Xray 与内部 AnyTLS 节点的各种来路（合并外核进程前的旧场景）。
 // 每个节点用各自的服务器域名与 SNI，方便在配置里分辨；Xray 走 VLESS + REALITY，
 // 其他内核节点走 AnyTLS / Shadowsocks，Trojan-Go / Naive / Mieru 是要装插件 app 的节点
 private fun xrayNode(name: String, n: Int) =
@@ -1377,7 +1377,7 @@ private fun ScenarioTable.multiExternal() {
 
 // K1 的选核（能力表，fmt/CoreSelection.kt）。描述写明预期：选中的核心，或拒绝。「对照表 N」指选核变更对照表的第 N 行
 // （按 K1 之前的冻结规则与 K1 的判定对比，行按顺序匹配），每行至少一个场景；另有手动值与协议不匹配、mux 协议族与核心、
-// Trojan 走 Xray（D10）与几种组合。没写全局「允许不安全」的场景都是关着的
+// Trojan 走 Xray 与几种组合。没写全局「允许不安全」的场景都是关着的
 private fun ScenarioTable.k1Selection() {
     // ---- 对照表各行（自动选核，除第 5 行按定义是手动 Xray）
     single("k1-vmess-utls-xray-only", "对照表 1：VMess TLS 的 uTLS 指纹只有 Xray 认（randomizednoalpn），走 Xray") {
@@ -1504,7 +1504,7 @@ private fun ScenarioTable.k1Selection() {
     }
 }
 
-// BUG-001 短期预检（fmt/SingBoxValueSets.kt）：内部核心跳的枚举取值不在 sing-box 名单里时，构建前报错。
+// Kotlin 侧预检（fmt/SingBoxValueSets.kt）：内部核心跳的枚举取值不在 sing-box 名单里时，构建前报错。
 // 钉住两种语义：选择器里没选中的坏成员被 planOrSkip 跳过（只在运行模式按选择器构建），选中的坏节点整次构建失败
 private fun ScenarioTable.bug001Precheck() {
     scenario("bug001-selector-bad-ss-member", "选择器：选中合法的 Shadowsocks，另一个成员的 method 不在 sing-box 名单里，被跳过") {
@@ -1517,7 +1517,7 @@ private fun ScenarioTable.bug001Precheck() {
     }
 }
 
-// BUG-001 彻底方案（逐出站试建，SingBoxTrial.kt）：夹具都过得了 Kotlin 一侧的预检，只在 sing-box 加载期才被拒。
+// 逐出站试建（SingBoxTrial.kt）：夹具都过得了 Kotlin 一侧的预检，只在 sing-box 加载期才被拒。
 // 钉住三件事：选择器成员 / 规则目标试建失败被跳过（类别写在 golden-jvm/expected-diagnostics.json）、选中的节点或它链上
 // 的共享跳试建失败整次构建失败、libcore 对 domain_resolver 的占位改写不误杀。每个坏节点用独立、唯一的服务器域名，
 // golden-jvm/singbox-trial-corpus.json 靠它找到这个节点的试建 JSON。VMess / Trojan 的坏节点手动指定 sing-box，免得自动选核换到外核（试建只管内部核心跳）；其余协议只有 sing-box 能跑

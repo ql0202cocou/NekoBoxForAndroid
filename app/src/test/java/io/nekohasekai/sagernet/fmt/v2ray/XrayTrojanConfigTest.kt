@@ -21,7 +21,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.util.Base64
 
-// Trojan 的 Xray 出站（D10 的生成器部分）：出站的完整形状、与 VMess / VLESS 共用的传输与 TLS 生成、
+// Trojan 的 Xray 出站（生成器部分）：出站的完整形状、与 VMess / VLESS 共用的传输与 TLS 生成、
 // Trojan 自己的 mux 规则与报错。预期值按 Xray 接受的写法（settings.servers 一项，v26.3.27 与 v26.9.30 配置检查相同）手写
 class XrayTrojanConfigTest {
 
@@ -302,7 +302,7 @@ class XrayTrojanConfigTest {
             muxType = MUX_COOL
         }
         val beans = listOf(vmessWs, vlessReality, trojanGrpc, trojanMux)
-        // 跳实例的外核按 bean 取（externalCore）：Trojan 与 VMess / VLESS 都是 Xray（D10），合成一组
+        // 跳实例的外核按 bean 取（externalCore）：Trojan 与 VMess / VLESS 都是 Xray，合成一组
         val hops = beans.mapIndexed { i, bean ->
             ExternalHop(i, i, i + 1L, bean, 21000 + i, ExternalDialTarget.Mapped(30000 + i), localAuth = auth)
         }

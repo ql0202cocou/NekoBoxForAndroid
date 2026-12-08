@@ -149,7 +149,7 @@ fun buildSingBoxOutboundShadowsocksBean(bean: ShadowsocksBean): SingBoxOptions.O
         server = bean.serverAddress
         server_port = bean.serverPort
         password = bean.password
-        // sing-box 只在创建出站时才校验这两项，名单外的值先在这里报错（BUG-001，SingBoxValueSets.kt）
+        // sing-box 只在创建出站时才校验这两项，名单外的值先在这里报错（SingBoxValueSets.kt）
         method = requireSingBoxValue("shadowsocks method", bean.method, SING_BOX_SHADOWSOCKS_METHODS)
         if (bean.plugin.isNotBlank()) {
             plugin = bean.plugin.substringBefore(";")

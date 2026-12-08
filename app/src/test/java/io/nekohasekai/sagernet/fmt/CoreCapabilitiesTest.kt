@@ -41,7 +41,7 @@ class CoreCapabilitiesTest {
             .find(repoFile("libcore/sing-box/constant/version.go").readText())!!.groupValues[1]
         assertTrue(goVersion, Regex("""\d+\.\d+\.\d+-neko-\d+""").matches(goVersion))
         assertEquals(goVersion.substringBefore("-neko-"), DialCore.SING_BOX.version)
-        // BUG-001 的 sing-box 取值名单（SingBoxValueSets.kt）按同一个 vendored sing-box 核实
+        // sing-box 取值名单（SingBoxValueSets.kt）按同一个 vendored sing-box 核实
         assertEquals(goVersion.substringBefore("-neko-"), SING_BOX_VALUE_SETS_VERSION)
     }
 
@@ -213,7 +213,7 @@ class CoreCapabilitiesTest {
         }
     }
 
-    // 编辑器下拉框里的取值都在 sing-box 的名单里（BUG-001 的预检不会拒绝编辑器能选到的值）
+    // 编辑器下拉框里的取值都在 sing-box 的名单里（预检不会拒绝编辑器能选到的值）
     @Test
     fun `编辑器下拉框的 sing-box 枚举取值都在名单里`() {
         assertEquals(SING_BOX_SHADOWSOCKS_METHODS, stringArray("ss_enc_method_value").toSet())

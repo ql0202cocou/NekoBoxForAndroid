@@ -240,7 +240,7 @@ class UiScenarios(private val ui: UiTestRule) {
 
     enum class CloseTarget { MAIN_CONFIG, MAIN_GROUPS, MAIN_ROUTES, MAIN_SETTINGS, EDITOR_VMESS, EDITOR_SHADOWSOCKS }
 
-    // ------------------------------------------------------ 页面作用域（U4b b2）
+    // ------------------------------------------------------ 页面作用域
 
     /** 读私有的 Job 字段（行内协程的句柄）：只为断言「销毁后协程已取消」 */
     private fun Any.jobField(name: String): Job? =
@@ -408,7 +408,7 @@ class UiScenarios(private val ui: UiTestRule) {
         }
     }
 
-    // ------------------------------------------------------ 控件与零散读取（U4b b3）
+    // ------------------------------------------------------ 控件与零散读取
 
     /** 规则资源页：整表重读在途时销毁页面，销毁后列表不被回填；[destroyFirst] 为假时作对照，必须回填 */
     fun assetsReloadCancelledOnDestroy(destroyFirst: Boolean): Check {
@@ -586,7 +586,7 @@ class UiScenarios(private val ui: UiTestRule) {
         else Check(false, "缓存里是 ${cached?.let { "\"$it\"" }}，子编辑器显示 \"$shown\"，应为 \"$SAVED_JSON\"")
     }
 
-    // ------------------------------------------------------ 编辑器旋转不重读库（U4d d5）
+    // ------------------------------------------------------ 编辑器旋转不重读库
     //
     // 做法：编辑器载入之后，在库里把对应的行改掉（或删掉），再旋转。旋转若重读了库，改动就会出现在编辑器里；
     // 状态留在 ViewModel 里的话，旋转后看到的仍是载入时的那一份（节点用对象同一性断言）。
@@ -706,7 +706,7 @@ class UiScenarios(private val ui: UiTestRule) {
         return same("replacing", 1, restored.get().replacing)
     }
 
-    // ------------------------------------------------------ 入场动画（M5）
+    // ------------------------------------------------------ 入场动画
 
     /** 配置页节点列表此刻有没有在播（或排好了）入场的 layoutAnimation；入场动画要在虚拟时钟不动时才看得到 */
     private fun MainActivity.listEntering(): Boolean =
@@ -730,7 +730,7 @@ class UiScenarios(private val ui: UiTestRule) {
         return if (!main.get().listEntering()) Check(true) else Check(false, "旋转后又播了一次入场动画")
     }
 
-    // ------------------------------------------------------ 进程级写入不碰已销毁的页面（U4b b4）
+    // ------------------------------------------------------ 进程级写入不碰已销毁的页面
 
     /**
      * 备份导入：点「导入」之后页面销毁，恢复仍要写完，且全程不碰 View。

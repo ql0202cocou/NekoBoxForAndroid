@@ -400,7 +400,7 @@ class ExternalCoreStartupTest {
         )
     }
 
-    // ---- 认证检查（K0b）
+    // ---- 认证检查
 
     private fun naive(name: String) = NaiveBean().apply {
         this.name = name

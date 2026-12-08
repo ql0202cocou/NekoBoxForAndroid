@@ -1,6 +1,6 @@
 package io.nekohasekai.sagernet.fmt
 
-// BUG-001 短期部分：sing-box 只在创建出站（box.New）时才校验的几项枚举类取值。导入链接、订阅会原样保留这些值，
+// Kotlin 侧预检：sing-box 只在创建出站（box.New）时才校验的几项枚举类取值。导入链接、订阅会原样保留这些值，
 // 一个不认识的值让整份配置起不来，连带同组没选中的节点。这里在构建内部核心出站时（planHop → buildInternalOutbound
 // → 各协议的 sing-box 构建函数）先按名单检查，取值不在名单里就抛 UnsupportedSingBoxValueException：选择器成员与
 // 路由规则目标由 planOrSkip 跳过并记 ProfileSkipped，选中的节点整次构建失败。外核跳不经这里（各核心有自己的名单）。

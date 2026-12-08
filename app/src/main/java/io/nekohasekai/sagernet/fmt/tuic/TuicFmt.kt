@@ -99,7 +99,7 @@ fun buildSingBoxOutboundTuicBean(bean: TuicBean, globalAllowInsecure: Boolean): 
         server_port = bean.serverPort
         uuid = bean.uuid
         password = bean.token
-        // 不写时 sing-box 按 cubic；写了名单外的值先在这里报错（BUG-001，SingBoxValueSets.kt）
+        // 不写时 sing-box 按 cubic；写了名单外的值先在这里报错（SingBoxValueSets.kt）
         congestion_control = bean.congestionController?.let {
             requireSingBoxValue("tuic congestion control", it, SING_BOX_TUIC_CONGESTION_CONTROLS)
         }

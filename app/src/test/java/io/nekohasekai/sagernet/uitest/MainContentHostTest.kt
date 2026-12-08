@@ -29,7 +29,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U5e E1：主界面托管页面的滚动视图只走 hostMainScrollable（widget/MainContentHost.kt）。
+ * 主界面托管页面的滚动视图只走 hostMainScrollable（widget/MainContentHost.kt）。
  * - 每个托管页面的滚动视图都登记在 MainActivity 的 contentHost 里，底部留白 = 布局声明的留白 +
  *   系统栏插入区 + Dock / 状态卡片的让位（与改造前 padForSystemBars(bottomExtra = …) 的算法一致）；
  * - 顶部栏抬升跟着滚动走（单页直接绑顶部栏、从祖先找顶部栏、分页宿主的控制器按当前页判断三种）；

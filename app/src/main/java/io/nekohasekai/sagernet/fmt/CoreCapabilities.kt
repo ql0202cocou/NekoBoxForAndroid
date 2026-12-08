@@ -54,7 +54,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 //     run -test 报错。v26.10.31 起 IP 字面量只看 IsPrivate / IsLoopback / IsLinkLocalUnicast（127/8、::1、RFC 1918、
 //     fc00::/7、链路本地），203.0.113.0/24、198.51.100.0/24 等文档地址段与 100.64.0.0/10 都算公网；域名仍查私有域名名单
 //     （localhost、无点域名、.internal）。本应用的 Xray 跳一律拨 127.0.0.1，确认仍不触发。
-// 14. socks 入站的 UDP ASSOCIATE 语义（K0b）：入站端口本身是否收 UDP；每次通过认证的 ASSOCIATE 是否另开临时端口、
+// 14. socks 入站的 UDP ASSOCIATE 语义：入站端口本身是否收 UDP；每次通过认证的 ASSOCIATE 是否另开临时端口、
 //     只收声明的来源 IP、由第一个包锁定来源端口、随 TCP 控制连接关闭（v26.9.30 都是）。用回环逐项验证，并对照
 //     sing 的 SOCKS5 客户端在 ASSOCIATE 里写的地址。
 // 15. 顶层新键（env 改进程环境变量、geodata 会定时下载文件）：生成器不写，ExternalCoreInvariants 的 XRAY_TOP 把
@@ -72,7 +72,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 //     sing-box 或 sing-shadowsocks2 / sing-vmess / sing-quic 时逐项对照上游源码复核（取值、大小写、空串的处理），
 //     改名单与 SING_BOX_VALUE_SETS_VERSION / SING_BOX_VALUE_SET_MODULES。CoreCapabilitiesTest 的版本绑定会先红。
 //
-// Clash 订阅导入（K3a）：
+// Clash 订阅导入：
 // 19. 对照 mihomo 更新时核对 group/ClashImportFields.kt 的键表（adapter/outbound/*.go 的 proxy 标签）、clashRejection 的
 //     生效条件（各 *Options.Parse 返回 nil 的条件）与 CLASH_NO_EFFECT_KEYS。
 //
@@ -83,8 +83,8 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 //     XHTTP 与 Vision 流控（proxy/vless/outbound 要求 TLS / REALITY 直连）、与 Mux.Cool（新版服务端只接受纯 XUDP）的
 //     冲突是否仍成立；REALITY 是否仍能配 xhttp；单值 ALPN h3 的行为。sing-box 一侧：vendored 版本有了 XHTTP 传输时，
 //     改 TRANSPORT_XHTTP 一行与 SING_BOX_TRANSPORT_XHTTP。
-//     v26.10.31 新增的 h2Params 只有服务端的 ListenXH 读，客户端写了不生效（XL-98 / 99），白名单不收，extra 里写了按未知键拒绝；
-//     同版本服务端把不带 Access-Control-Request-Method 的 OPTIONS 当上行（XL-96 / 97），uplinkHTTPMethod 的校验本来就放行。
+//     v26.10.31 新增的 h2Params 只有服务端的 ListenXH 读，客户端写了不生效，白名单不收，extra 里写了按未知键拒绝；
+//     同版本服务端把不带 Access-Control-Request-Method 的 OPTIONS 当上行，uplinkHTTPMethod 的校验本来就放行。
 //     v26.11.9 已按源码复核并补齐这四条回环；TLS / REALITY 客户端连错误类型的 h2Params 也忽略，OPTIONS 上行在明文 / TLS 下可用。
 //     v26.10.17 的回环实测（experiments/core-probe/xray/xhttp/，v26.10.21、v26.10.31、v26.11.9 重跑相同）：Vision 每次连接都报「XTLS only supports TLS and
 //     REALITY directly for now」；Mux.Cool 的 TCP 子连接被服务端拒（common/mux: unexpected network TCP），XUDP 承载的

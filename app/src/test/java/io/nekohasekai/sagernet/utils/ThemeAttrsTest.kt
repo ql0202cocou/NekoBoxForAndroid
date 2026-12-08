@@ -58,7 +58,7 @@ class ThemeAttrsTest {
         }
     }
 
-    // 两个基础主题覆盖 M3 固定基线色的文字与控件属性（U2 N2）：必须都写、取值相同，且指向主题角色的状态列表
+    // 两个基础主题覆盖 M3 固定基线色的文字与控件属性：必须都写、取值相同，且指向主题角色的状态列表
     private val themedTextAttrs = listOf(
         "android:textColorPrimary",
         "android:textColorSecondary",

@@ -25,7 +25,7 @@ enum class GoldenCompareScope(val label: String) {
 
     /**
      * 比较全部产物，但两侧都先去掉本机 socks 认证（见 [GoldenLocalAuth]）并容忍格式版本号不同（input.json 与
-     * address/corpus.json 顶层的 formatVersion）。用来证明加认证的改动（K0b）除了认证本身没有改动别的输出。
+     * address/corpus.json 顶层的 formatVersion）。用来证明加认证的改动除了认证本身没有改动别的输出。
      */
     IGNORE_LOCAL_AUTH("忽略本机认证"),
 }

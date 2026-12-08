@@ -1,6 +1,6 @@
 package libcore
 
-// 逐出站试建（BUG-001）：整份配置交给 box.New 时，第一个构造失败的出站就让整份配置起不来；
+// 逐出站试建：整份配置交给 box.New 时，第一个构造失败的出站就让整份配置起不来；
 // 构建在规划每一跳时先把内部核心的出站 / 端点单独交给这里试建，坏节点在规划阶段就被跳过或报错。
 // 试建只解析与构造：不监听、不拨号、不起后台任务。sing-box 的报错原文会带出证书、密钥、路径等
 // 取值，所以原文不出 Go，只回传封闭的类别（见 trialCategory）。
@@ -92,7 +92,7 @@ func (r trialResult) wire() string {
 	return string(r.category)
 }
 
-// TrialSingBoxOutbound 试建一个内部核心的 sing-box 出站或端点（BUG-001）。
+// TrialSingBoxOutbound 试建一个内部核心的 sing-box 出站或端点。
 // kind 为 "outbound" 或 "endpoint"（由调用方按它在配置里放进 outbounds 还是 endpoints 决定），
 // config 是它的 sing-box JSON（单个对象）。只解析与构造：不监听、不拨号、不起后台任务。
 // 返回空串表示通过；否则是失败类别（trialCategory 的 wire 名），解析类错误可能为 "DECODE\t<字段路径>"。

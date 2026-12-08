@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * U4c c2 路由列表 ListAdapter + DiffUtil：增 / 改 / 删 / 重置经差量事件反映到列表，没变的行不被重绑；
+ * 路由列表 ListAdapter + DiffUtil：增 / 改 / 删 / 重置经差量事件反映到列表，没变的行不被重绑；
  * 开关就地更新；拖动排序落库后重开顺序不变；删除后撤销位置正确；出站节点改名后行文字更新；空状态占位。
  * 不截图，所有平台都跑。每个用例自己一个 Activity（Robolectric 同一用例内资源缓存会串）。
  */

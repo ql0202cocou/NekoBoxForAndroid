@@ -35,8 +35,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 
 /**
- * U4c c5 节点列表（ListAdapter + DiffUtil）：测速结果只产生那一行的 payload 变更（M6，就地重绑、状态行淡入）；
- * 搜索过滤再清空还原列表、不重播入场动画（M5），过滤中禁用拖动，无匹配时的空状态；拖动排序落库、拖动中不被整组重读
+ * 节点列表（ListAdapter + DiffUtil）：测速结果只产生那一行的 payload 变更（就地重绑、状态行淡入）；
+ * 搜索过滤再清空还原列表、不重播入场动画，过滤中禁用拖动，无匹配时的空状态；拖动排序落库、拖动中不被整组重读
  * 拽回；删除与撤销；三种排序方式；整组重读不再把滚动位置拽回选中项，只有首次载入才定位；空分组载入完成也显示空状态；
  * 流量实时更新不发通知；选中项切换仍走定点通知；差量认为没变的行，动作取到的仍是最新实例。不截图，所有平台都跑。
  */
@@ -107,7 +107,7 @@ class ConfigListDiffTest : UiTestBase() {
 
     private fun Setup.undoAction(): View = main.get().undoAction()
 
-    // ---------------------------------------------------------------- M6：测速结果就地重绑
+    // ---------------------------------------------------------------- 测速结果就地重绑
 
     @Test
     fun testResultUpdatesOnlyTheAffectedRowsInPlace() {
@@ -238,7 +238,7 @@ class ConfigListDiffTest : UiTestBase() {
         assertEquals(savedOther, ui.offMain { dao.getById(other)!!.tx })
     }
 
-    // ---------------------------------------------------------------- 搜索过滤（M5：不重播入场动画）
+    // ---------------------------------------------------------------- 搜索过滤（不重播入场动画）
 
     @Test
     fun filterThenClearRestoresListAndDoesNotReplayEnterAnimation() {

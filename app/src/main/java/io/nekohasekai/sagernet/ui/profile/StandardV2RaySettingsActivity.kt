@@ -242,7 +242,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
             }
         }
 
-        // 核心选项：只在能选核的协议上显示（VMess / VLESS / Trojan，D10），HTTP 不能选核
+        // 核心选项：只在能选核的协议上显示（VMess / VLESS / Trojan），HTTP 不能选核
         findPreference<ListPreference>(Key.PROFILE_CORE)!!.apply {
             isVisible = coreSelectable(ProxyEntity().putBean(bean).type, bean)
             setOnPreferenceChangeListener { _, newValue ->

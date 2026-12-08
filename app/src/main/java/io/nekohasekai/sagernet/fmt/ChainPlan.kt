@@ -272,7 +272,7 @@ internal fun planHop(
         val outbound = buildInternalOutbound(bean, globalAllowInsecure)
         // 链上已有内部核心跳带了多路复用时不再取这一跳的选项；singMux 只在这一跳开了 mux 时才不为 null
         val multiplex = (if (muxApplied) null else entity.singMux())?.asMap()
-        // sing-box 加载期才做的格式类校验（BUG-001）：试建与提交后写进配置的同一份出站（只差占位的 tag / detour 与
+        // sing-box 加载期才做的格式类校验：试建与提交后写进配置的同一份出站（只差占位的 tag / detour 与
         // 构建绑的 domain_resolver，见 singBoxTrialJson），不过就抛 SingBoxTrialException
         trials.require(SingBoxTrialKind.of(outbound), singBoxTrialJson(outbound, multiplex, bean, firstDialing))
         HopCore.Internal(outbound, multiplex)

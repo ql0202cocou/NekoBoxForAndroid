@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * U4c c6 分组 tab 页（GroupPagerAdapter，按分组 id 差量刷新）：
+ * 分组 tab 页（GroupPagerAdapter，按分组 id 差量刷新）：
  * 整表重读（reload）后，新增 / 删除 / 挪动 / 改名只动对应的页，当前选中的 tab 与页跟着分组走，
  * 没变的页还是同一个 Fragment 实例；导入落到新分组时自动切过去；空的 ungrouped 分组的 tab 隐藏与显示。
  * 不截图，所有平台都跑。

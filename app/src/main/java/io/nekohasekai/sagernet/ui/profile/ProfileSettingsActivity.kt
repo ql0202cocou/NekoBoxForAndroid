@@ -153,7 +153,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         return bean.apply { serialize() }.applyDefaultValues()
     }
 
-    // 按能力表判定这个 bean 配上 core 的结果（D14）；全局「允许不安全」取 DataStore 当前值
+    // 按能力表判定这个 bean 配上 core 的结果；全局「允许不安全」取 DataStore 当前值
     protected fun decideEditorCore(bean: T, core: Int): CoreDecision =
         decideCore(ProxyEntity().putBean(bean).type, core, bean, DataStore.globalAllowInsecure)
 
@@ -181,7 +181,7 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
         }
         if (!canSave) return
 
-        // 保存时按能力表拦截（D14）：手动选的核心有冲突、或自动选核找不到能完整承载的核心，就列出冲突字段，
+        // 保存时按能力表拦截：手动选的核心有冲突、或自动选核找不到能完整承载的核心，就列出冲突字段，
         // 不保存。用编辑器当前内容拼临时 bean 判断，放在整数校验之后、主线程之外（serialize 逐字段读库）
         val probe = editorBean()
         // 能选核的协议才用核心选项的值；不能选的（HTTP 与其它协议）一律保存为自动，

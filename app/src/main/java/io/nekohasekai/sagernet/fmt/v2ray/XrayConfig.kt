@@ -98,7 +98,7 @@ fun buildXrayConfig(hops: List<ExternalHop>, outbounds: List<Map<String, Any?>>,
 }
 
 // Xray 配置里一个跳实例的出站（tag 由 buildXrayConfig 写入）：拨向 dialAddress:dialPort（跳实例的拨号目标），
-// 其余与 K0 之前的单节点配置相同，节点本身的校验也在这里报错
+// 其余与未加入站认证的单节点配置相同，节点本身的校验也在这里报错
 fun buildXrayOutbound(
     bean: VMessBean,
     dialAddress: String,
@@ -147,7 +147,7 @@ fun buildXrayOutbound(
     }
 }
 
-// Trojan 节点的 Xray 出站（D10），tag 与拨号目标同 VMess / VLESS。settings.servers 只放一项（Xray 只许一个），
+// Trojan 节点的 Xray 出站，tag 与拨号目标同 VMess / VLESS。settings.servers 只放一项（Xray 只许一个），
 // 不写 flow（Xray 对 Trojan 的 flow 一律报已移除）；传输与 TLS / REALITY 与 VMess / VLESS 共用一套生成。
 // Xray 对每个 Trojan 出站都打一条弃用警告，run -test 的退出码仍是 0，校验照常通过
 fun buildXrayOutbound(
@@ -205,9 +205,9 @@ private fun StandardV2RayBean.xrayHostFallback(): String =
 // xhttpSettings 的键集固定为 host（可省）、path、mode、extra（可省），不写别的键：
 //  - path：参数残缺的旧节点（path 为空，见 xhttpParametersLost）直接报错，不猜测；
 //  - mode：requireXhttpMode 规范成小写，Xray 区分大小写，写 Stream-One 会让整份配置起不来（K2 回环 XT-10）；
-//  - host：用户写了就原样用（带端口也行，Xray 原样发出）。没写时按 xrayHostFallback 兜底（K2 回环 XL-08 / XL-09）。
-//    IPv6 字面量必须带方括号：裸写 Xray 会报 invalid port、一个请求都发不出去（XL-03），带方括号发出的 Host 与直连 IPv6
-//    时 Xray 自己发的一致（XL-05）；
+//  - host：用户写了就原样用（带端口也行，Xray 原样发出）。没写时按 xrayHostFallback 兜底（K2 回环验证）。
+//    IPv6 字面量必须带方括号：裸写 Xray 会报 invalid port、一个请求都发不出去，带方括号发出的 Host 与直连 IPv6
+//    时 Xray 自己发的一致；
 //  - extra：重新跑一遍白名单重建（requireXhttpParams），直接作为 JSON 对象写入。写成字符串 Xray 会报错（XT-02），
 //    未知键 Xray 会静默忽略（XT-03），所以一切把关都靠这里的白名单；downloadSettings 会让 Xray 另拨一个目标（XT-15），
 //    sockopt / dialerProxy 从不出现。错误信息只带键名，不带值（header 的值可能是凭据）
@@ -228,7 +228,7 @@ private fun StandardV2RayBean.xrayMuxConcurrency(): Int = if (muxConcurrency > 0
 // 有 mux 块时 UDP/443 怎么走（VMess / VLESS / Trojan 一致）：写 allow，与其它 UDP 一样经 mux（XUDP），与 sing-box 一致。
 // Xray 缺省（不写）是 reject：只开 Mux.Cool 时 UDP/443 被丢，拒绝记录只在 info 级，应用缺省的 warning 级下看不到
 // （回环实测 v26.3.27 与 v26.9.30 相同；reject / allow / skip 的解析见 Xray infra/conf/xray.go 的 MuxConfig）。
-// 要不要挡 QUIC 由路由规则（缺省的「屏蔽 QUIC」）决定，不该由外核替用户决定。维护者 2026-10-06 定（K1b D16）
+// 要不要挡 QUIC 由路由规则（缺省的「屏蔽 QUIC」）决定，不该由外核替用户决定。维护者 2026-10-06 定
 private fun LinkedHashMap<String, Any?>.xrayMuxUdp443() {
     put("xudpProxyUDP443", "allow")
 }

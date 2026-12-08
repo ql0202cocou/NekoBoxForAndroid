@@ -240,7 +240,7 @@ abstract class BoxInstance(
         Logs.i(localReadinessSummary(statuses, elapsed))
     }
 
-    // 认证检查（K0b）：入站全部就绪之后，对每个内置 Xray 进程抽第一个跳实例，用正确的用户名与错误的
+    // 认证检查：入站全部就绪之后，对每个内置 Xray 进程抽第一个跳实例，用正确的用户名与错误的
     // 密码握手一次。错误的密码被接受就不启动（入站的认证没有生效）；没有明确拒绝的记警告照常启动。
     // 实例被关闭或协程被取消时立即停止（抛 CancellationException）
     private suspend fun checkExternalAuth() {

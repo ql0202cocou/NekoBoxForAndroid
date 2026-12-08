@@ -12,7 +12,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * 跨进程端口保留表（K5）：主进程测速与 :bg 运行服务共用一张表。纯 JVM：时钟与挑端口的函数注入；
+ * 跨进程端口保留表：主进程测速与 :bg 运行服务共用一张表。纯 JVM：时钟与挑端口的函数注入；
  * 「两个进程」在前几条用例里用两个实例共享同一个文件模拟，最后一条起一个真实的子 JVM 并发分配。
  */
 class PortReservationsTest {

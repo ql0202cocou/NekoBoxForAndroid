@@ -5,7 +5,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 
 /**
- * 编辑器页面级状态在 ViewModel 里（U4d d5）：旋转后不重读库。每个场景都是「载入之后在库里改掉对应的行，再旋转，
+ * 编辑器页面级状态在 ViewModel 里：旋转后不重读库。每个场景都是「载入之后在库里改掉对应的行，再旋转，
  * 编辑器里看到的仍是载入时的那一份」；链式代理编辑器的待处理替换位置另验证进程重建后经 SavedStateHandle 带回。
  * 不截图，所有平台都跑。
  */

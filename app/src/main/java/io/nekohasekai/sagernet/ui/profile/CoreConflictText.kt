@@ -12,7 +12,7 @@ import io.nekohasekai.sagernet.fmt.DialCore
 import io.nekohasekai.sagernet.fmt.ProfileField
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 
-// 选核被拒（D14，编辑器保存时）在对话框里的文案：每条冲突一行「字段名：原因」，自动选核按核心分组。
+// 选核被拒（编辑器保存时）在对话框里的文案：每条冲突一行「字段名：原因」，自动选核按核心分组。
 // 字段名取编辑器里该字段的标题，原因按冲突标识映射；两个 when 都穷尽、不写 else，能力表新增冲突标识或
 // 字段时这里编译期就报缺（CoreConflictTextTest 再查一遍每项都有文案）
 

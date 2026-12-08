@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 // - collect：旧配置输出的采集（buildScript/golden/collect.sh）。call() 同步跑完整次采集再返回；
 //   shell 持有 provider 期间进程按前台优先级对待，不会被冻结或回收。不启动 VPN / 代理服务，
 //   不启动任何外核进程，不发起网络连接
-// - measure*：K0 实测（buildScript/golden/measure.sh，见 GoldenMeasure）。会启动、停止服务，
+// - measure*：实测（buildScript/golden/measure.sh，见 GoldenMeasure）。会启动、停止服务，
 //   结果是 Base64 编码的 JSON（键 b64）
 class GoldenCollectProvider : ContentProvider() {
 

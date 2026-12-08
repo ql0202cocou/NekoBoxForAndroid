@@ -5,7 +5,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 
 /**
- * U4b b4「进程级写入写完后不碰已销毁的页面」（备份导入、配置页导入、规则资源页删除）与 b2 / b3「页面内的读取与界面刷新跟着页面作用域」（b3：规则资源页、出站 / 应用列表摘要、状态卡片）的验收：行内协程、整表重读、读库后弹框在页面销毁时随之取消，
+ * 「进程级写入写完后不碰已销毁的页面」（备份导入、配置页导入、规则资源页删除）与「页面内的读取与界面刷新跟着页面作用域」（规则资源页、出站 / 应用列表摘要、状态卡片）的验收：行内协程、整表重读、读库后弹框在页面销毁时随之取消，
  * 销毁之后不再回填 View；没有分组的列表页走到 onResume 不崩。不截图，所有平台都跑。
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)

@@ -10,7 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// K1b 待决定项 A（维护者 2026-10-06 定）：sing-box 的 VMess 出站带 TLS 时把 auto（或空）写成 aes-128-gcm，
+// 维护者 2026-10-06 定：sing-box 的 VMess 出站带 TLS 时把 auto（或空）写成 aes-128-gcm，
 // 因为 vendored sing-box 会把 auto 换成 Xray v26.7.11 起的服务端不再接受的 zero；不带 TLS 的 auto 与用户显式选的
 // 加密方式照写；走 Xray 的 VMess 不受影响（Xray 自己把 auto 按平台选）
 class SingBoxVMessSecurityTest {

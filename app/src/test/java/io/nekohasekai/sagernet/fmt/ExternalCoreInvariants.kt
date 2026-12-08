@@ -136,7 +136,7 @@ object ExternalCoreInvariants {
     )
     val XRAY_CERTIFICATE = keys("usage", "certificate")
     val XRAY_REALITY = keys("publicKey", optional = setOf("serverName", "shortId", "mldsa65Verify", "fingerprint"))
-    // xudpProxyUDP443 必须写且为 allow：不写时 Xray 缺省 reject，外核自己丢掉 UDP/443（K1b D16），哑管道不许替路由做决定
+    // xudpProxyUDP443 必须写且为 allow：不写时 Xray 缺省 reject，外核自己丢掉 UDP/443，哑管道不许替路由做决定
     val XRAY_MUX = keys("enabled", "concurrency", "xudpProxyUDP443", optional = setOf("xudpConcurrency"))
 
     // ================= 入口 =================
