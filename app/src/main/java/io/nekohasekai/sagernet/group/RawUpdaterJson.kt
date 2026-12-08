@@ -23,7 +23,9 @@ fun parseJSON(json: Any, depth: Int = 0): List<AbstractBean> {
                 proxies.add(json.parseHysteria2Json())
             }
 
-            json.has("server") && (json.has("up") || json.has("up_mbps")) -> {
+            // hysteria 1 原生客户端配置没有 "type" 键；带 "type" 的是 sing-box 出站
+            // （端口在 server_port、TLS 在 tls 对象里），落到后面的自定义出站分支原样保留
+            json.getStr("type") == null && json.has("server") && (json.has("up") || json.has("up_mbps")) -> {
                 proxies.add(json.parseHysteria1Json())
             }
 

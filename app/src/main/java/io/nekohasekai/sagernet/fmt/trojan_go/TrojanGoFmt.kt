@@ -8,6 +8,7 @@ import io.nekohasekai.sagernet.fmt.dialAddress
 import io.nekohasekai.sagernet.fmt.dialPort
 import io.nekohasekai.sagernet.fmt.effectiveAllowInsecure
 import io.nekohasekai.sagernet.fmt.isLinkFlagTrue
+import io.nekohasekai.sagernet.fmt.v2ray.UnsupportedTransportException
 import io.nekohasekai.sagernet.ktx.*
 import moe.matsuri.nb4a.utils.JavaUtil
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -29,18 +30,19 @@ fun parseTrojanGo(server: String): TrojanGoBean {
             if (it.isLinkFlagTrue()) allowInsecure = true
         }
         link.queryParameter("type")?.let { lType ->
-            type = lType
+            // 只认 original / ws（空值与 none 同 original）；其它取值插件会按裸 TLS 运行，必须拒绝
+            type = when (lType) {
+                "", "none", "original" -> "original"
+                "ws" -> "ws"
+                else -> throw UnsupportedTransportException(lType)
+            }
 
-            when (type) {
-                "ws" -> {
-                    link.queryParameter("host")?.let {
-                        host = it
-                    }
-                    link.queryParameter("path")?.let {
-                        path = it
-                    }
+            if (type == "ws") {
+                link.queryParameter("host")?.let {
+                    host = it
                 }
-                else -> {
+                link.queryParameter("path")?.let {
+                    path = it
                 }
             }
         }
@@ -120,6 +122,8 @@ fun TrojanGoBean.buildTrojanGoConfig(port: Int, target: ExternalDialTarget, sett
             "host" to host.ifBlank { if (target is ExternalDialTarget.Mapped) serverAddress.wrapIPV6Host() else "" },
             "path" to path,
         )
+        // 存量节点里的未知取值不能静默按 original 运行
+        else -> throw UnsupportedTransportException(type)
     }
 
     // 经映射时拨的是本机，SNI 回退到服务器域名。回退值只留在局部变量里；写回 bean 会让用户没设过的 sni

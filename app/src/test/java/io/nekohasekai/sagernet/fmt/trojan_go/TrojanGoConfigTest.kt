@@ -7,8 +7,10 @@ import io.nekohasekai.sagernet.fmt.ExternalCoreSettings
 import io.nekohasekai.sagernet.fmt.ExternalDialTarget
 import io.nekohasekai.sagernet.fmt.ExternalDialTarget.Direct
 import io.nekohasekai.sagernet.fmt.ExternalDialTarget.Mapped
+import io.nekohasekai.sagernet.fmt.v2ray.UnsupportedTransportException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -154,8 +156,8 @@ class TrojanGoConfigTest {
     }
 
     @Test
-    fun `其它 encryption 与 type 不产生对应段`() {
-        val c = build(bean(type = "h2", encryption = "plain"))
+    fun `original 与其它 encryption 不产生对应段`() {
+        val c = build(bean(type = "original", encryption = "plain"))
         assertFalse(c.has("websocket"))
         assertFalse(c.has("shadowsocks"))
         val d = build(bean(encryption = ""))
@@ -172,5 +174,13 @@ class TrojanGoConfigTest {
         assertEquals("[2001:db8::1]", build(v6)["websocket"].asJsonObject["host"].asString)
         // 用户写了 host 就原样用
         assertEquals("h.example.com", build(bean(type = "ws"))["websocket"].asJsonObject["host"].asString)
+    }
+
+    @Test
+    fun `存量节点的未知 type 生成配置时报错，不静默按 original 运行`() {
+        for (type in listOf("h2", "grpc", "h2+ws")) {
+            val e = assertThrows(type, UnsupportedTransportException::class.java) { build(bean(type = type)) }
+            assertEquals(type, e.transport)
+        }
     }
 }
