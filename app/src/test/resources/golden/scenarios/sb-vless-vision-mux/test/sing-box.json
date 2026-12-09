@@ -26,7 +26,7 @@
   "outbounds": [
     {
       "flow": "xtls-rprx-vision",
-      "packet_encoding": "",
+      "packet_encoding": "xudp",
       "server": "vless.example.com",
       "server_port": 443,
       "tls": {

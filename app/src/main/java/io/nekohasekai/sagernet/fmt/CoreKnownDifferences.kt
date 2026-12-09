@@ -91,7 +91,7 @@ enum class KnownDifference(
     PACKET_ENCODING_NONE(
         listOf(ProfileField.PACKET_ENCODING),
         mapOf(
-            DialCore.SING_BOX to "packet_encoding 写空串，UDP 用协议原生方式",
+            DialCore.SING_BOX to "packet_encoding 写空串，UDP 用协议原生方式（VLESS 的 vision 流控除外，见 XUDP_UNDER_VISION）",
             DialCore.XRAY to "不写编码；VMess / VLESS 的 UDP（53、443 端口除外）默认走 XUDP（cone）",
         ),
         "UDP 封装不同但都能用，不涉及安全校验（Xray 一侧已在回环实测：不开 mux 时 5353 端口走 XUDP、53 端口走原生，" +
@@ -210,10 +210,11 @@ enum class KnownDifference(
     XUDP_UNDER_VISION(
         listOf(ProfileField.PACKET_ENCODING, ProfileField.ENCRYPTION),
         mapOf(
-            DialCore.SING_BOX to "写 packet_encoding: xudp",
+            DialCore.SING_BOX to "写 packet_encoding: xudp；没选包编码时也写 xudp（原生 UDP 命令不带流控，sing-box 服务端拒绝）",
             DialCore.XRAY to "vision 时不写 mux 与 xudp；Xray 的 vision 本身把 UDP 改走 XUDP",
         ),
-        "效果相同（Xray 一侧据源码推断）",
+        "效果相同。2026-12-09 实测 RAW + TLS + vision 的 UDP：sing-box 1.14.8 客户端写 xudp 时，Xray v26.11.9 与 sing-box 1.14.8 " +
+            "服务端都回包；写空串时只有 Xray 服务端回包。Xray 客户端对 Xray 服务端回包",
         DifferenceDecision.BY_PRINCIPLE,
     ),
     UTLS_IMPLEMENTATION(
