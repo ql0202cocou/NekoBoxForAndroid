@@ -484,40 +484,86 @@ The fork tests and both `libcore.yml` race steps pass, and
 databases. `1.14.8-neko-1` is the `1.14.7-neko-4` set plus that fork test; the
 artifact was renamed with it (`sing-box-v1.14.7-neko-4.diff` →
 `sing-box-v1.14.8-neko-1.diff`).
+On 2026-12-09, before any release shipped `1.14.8-neko-1`, the maintainer asked
+for every dependency to be brought up to date: `go.mod` / `go.sum` were
+re-derived as described in the go.mod section below. No source file changed;
+the version was kept and the artifact regenerated in place.
 
 ## go.mod divergence from upstream
 
 `check_versions` requires every module shared with `libcore/go.mod` to sit at
-the same version in both files, so dependency bumps land here too. As of
-2026-12-09 this go.mod diverges from the upstream v1.14.8 one only by the
-security updates and libcore's direct requirements below (the same entries as
-for v1.14.7: upstream v1.14.8 moves none of these modules); upstream itself
-raises `x/sys` to v0.49.0 and the go directive to 1.26.0. Drop each bump once
-upstream's go.mod reaches it:
+the same version in both files, so dependency bumps land here too.
 
-- `go` directive `1.26.11` (upstream `1.26.0`) — minimum patched standard
-  library (GO-2026-6859)
+Since 2026-12-09, by maintainer decision ("update all dependencies", indirect
+ones included), every module this go.mod requires sits at its latest release,
+with two exceptions:
+
+- every `github.com/sagernet/*` module stays at the version upstream v1.14.8
+  pins. Newer versions of these forks belong to other sing-box branches (for
+  example `quic-go v0.66.0-sing-box-mod.1`), and the patch set is only checked
+  against the combination upstream ships
+- `github.com/anthropics/anthropic-sdk-go` stays at upstream's v1.26.0: with
+  v1.84.0 `go mod tidy` fails on an ambiguous import
+  (`cloud.google.com/go/compute/metadata`, reached through the SDK's tests).
+  Only `service/ccm` uses it, which is outside libcore's build
+
+Against upstream v1.14.8's go.mod this gives: the `go` directive at `1.26.12`
+(upstream `1.26.0`; 1.26.12 has security fixes to `mime`, `mime/multipart` and
+`net/http`), 71 module versions raised, two indirect lines added by the newer
+versions (`github.com/kamstrup/intmap`, `github.com/pion/transport/v5`) and
+three dropped by `go mod tidy` (`github.com/google/gopacket`,
+`github.com/pion/transport/v4`, `golang.org/x/tools`). With the result the
+whole module compiles for linux/amd64, android/arm64, windows/amd64 and
+darwin/arm64 under `release/DEFAULT_BUILD_TAGS_OTHERS` (plus
+`-ldflags=-checklinkname=0`), with the same `go vet` output as before the
+upgrade, and the test packages of `adapter`, `common`, `dns`, `option`,
+`protocol`, `route`, `transport`, `boxapi`, `nekoutils`, `log`,
+`experimental/clashapi` and `experimental/cachefile` give the same per-package
+result.
+
+Only 24 of the raised modules are compiled into libcore's Android build (tags
+from `libcore/build_tags.sh`): `miekg/dns`, `x/crypto`, `x/sys`, `x/net`,
+`x/exp`, `x/mod`, `x/sync`, `x/text`, `x/time`, `ajg/form`,
+`andybalholm/brotli`, `anytls/sing-anytls` (v0.0.11 → v0.0.13: writes larger
+than 65535 bytes are split into several frames, `Session.Close` sets a
+deadline on the connection), `go-chi/chi/v5`, `godbus/dbus/v5`, `huin/goupnp`,
+`jackpal/go-nat-pmp`, `jsimonetti/rtnetlink`, `klauspost/compress`,
+`koron/go-ssdp`, `libp2p/go-netroute`, `mdlayher/socket`, `go.uber.org/zap`,
+`go4.org/netipx` and `lukechampine.com/blake3`. The rest are not linked into
+it; most of them serve features libcore does not build (Tailscale, ACME, the
+CCM / OCM services, OpenVPN, OpenConnect, Cloudflared, DHCP).
+
+If the "everything latest" policy is ever dropped, these minimums still have
+to hold until upstream's go.mod reaches them:
+
+- `go` directive `1.26.11` — minimum patched standard library (GO-2026-6859)
 - `github.com/andybalholm/brotli v1.2.7` (upstream v1.1.0) and
   `github.com/klauspost/compress v1.20.2` (upstream v1.19.1) — GO-2026-6888 /
   GO-2026-6865, see neko-3 above
-- `github.com/miekg/dns v1.1.73` (upstream v1.1.72) — libcore requires it
-  directly
+- `github.com/miekg/dns` at the version libcore requires directly
 - `golang.org/x/net v0.60.0` (upstream v0.58.0) — security: GO-2026-6603,
   -6610, -6611, -6612 and -6617 (HTTP/2; -6610, malformed framing headers
   accepted by the transport, is the client-side one; the others mainly hit
   HTTP/2 servers, which the app does not run)
-- `golang.org/x/crypto v0.57.0` (upstream v0.55.0) — security: GO-2026-6354
-  and -6355 (SSH channel deadlock DoS; fixed in v0.56.0), and `x/net v0.60.0`
-  requires v0.57.0
-- `golang.org/x/mod v0.41.0` (upstream v0.38.0), `golang.org/x/term v0.46.0`
-  (upstream v0.45.0), `golang.org/x/text v0.42.0` (upstream v0.41.0) and
-  `golang.org/x/sync v0.23.0` (upstream v0.22.0) — pulled up by the modules
-  above
-- `golang.org/x/tools // indirect` dropped (upstream lists v0.48.0; `go mod
-  tidy` removes it as unused)
+- `golang.org/x/crypto v0.56.0` (upstream v0.55.0) — security: GO-2026-6354
+  and -6355 (SSH channel deadlock DoS)
 
-Apply such bumps with `go mod tidy` in this directory (it also drops stale
-indirect entries), and re-run `./run lib check_versions` afterwards.
+To re-derive after a rebase, start from upstream's `go.mod` / `go.sum` and run
+in this directory (Go 1.26.x; `jq` needed):
+
+```bash
+go mod edit -go=1.26.12   # the current 1.26 patch release
+go list -m -u -f '{{if and .Update (not .Replace)}}{{.Path}}@{{.Update.Version}}{{end}}' \
+    $(go mod edit -json | jq -r '.Require[].Path') \
+  | grep -v -e '^$' -e '^github.com/sagernet/' -e 'anthropics/anthropic-sdk-go' \
+  | xargs go get
+go mod tidy
+```
+
+Then do the same in `libcore/` (`github.com/sagernet/sing-anytls` there is
+libcore's own requirement and is raised by hand), check that no
+`github.com/sagernet/*` line moved in this file, and re-run
+`./run lib check_versions`.
 
 ## 2026-11-04 AnyTLS 兼容测试接入
 
