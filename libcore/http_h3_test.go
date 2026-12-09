@@ -261,6 +261,44 @@ func TestDoH3DirectHTTPSStatusIsFinal(t *testing.T) {
 	}
 }
 
+// https 被重定向到 http 而被拒同样是确定答案：不再等 h3，错误里只有这一路的原因
+func TestDoH3DirectHTTPSDowngradeIsFinal(t *testing.T) {
+	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:9/sub", http.StatusFound)
+	})
+	for name, newURL := range map[string]func(t *testing.T) string{
+		"udp refused": func(t *testing.T) string {
+			server := httptest.NewTLSServer(redirect)
+			t.Cleanup(server.Close)
+			return server.URL
+		},
+		"udp blackhole": func(t *testing.T) string {
+			return startSamePortServers(t, redirect, nil)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			url := newURL(t)
+			start := time.Now()
+			err := executeH3Err(t, url+"/sub")
+			if elapsed := time.Since(start); elapsed > 3*time.Second {
+				t.Fatalf("took %v, the race should end on the refused redirect", elapsed)
+			}
+			if !errors.Is(err, errHTTPSDowngrade) {
+				t.Fatalf("expected the downgrade refusal, got: %v", err)
+			}
+			if !strings.HasPrefix(err.Error(), "http(s): ") || strings.Contains(err.Error(), "h3:") {
+				t.Fatalf("expected only the https error, got: %v", err)
+			}
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("the refusal must not carry the wait deadline: %v", err)
+			}
+			if strings.Contains(err.Error(), "/sub") {
+				t.Fatalf("error leaks the request path: %v", err)
+			}
+		})
+	}
+}
+
 // h3 盲试的 UDP 端口上可能是用 HTTP/3 伪装的 Hysteria 2 服务端，对普通请求回 404；
 // 这个 404 不算答案，订阅仍以 TCP 那一路稍后的 200 为准
 func TestDoH3DirectH3StatusIsNotFinal(t *testing.T) {

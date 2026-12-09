@@ -23,8 +23,8 @@ type requestFunc func(ctx context.Context) (response *http.Response, err error)
 type racer struct {
 	name string
 	fn   requestFunc
-	// statusIsFinal：这一路拿到非 200 状态码即为确定答案，立即结束竞速、只报这一路的状态错误。
-	// 只有 http(s) 一路如此。h3 一路不看 Alt-Svc，直接对同一主机的 UDP 443 盲试，那个端口上应答的
+	// statusIsFinal：这一路拿到非 200 状态码、或 https 被重定向到非 https 而被拒（errHTTPSDowngrade）
+	// 即为确定答案，立即结束竞速、只报这一路的错误。只有 http(s) 一路如此。h3 一路不看 Alt-Svc，直接对同一主机的 UDP 443 盲试，那个端口上应答的
 	// 可能根本不是订阅服务，最常见的是用 HTTP/3 伪装、对普通请求回 404 的 Hysteria 2 服务端；
 	// 若把 h3 的状态码也当最终答案，这类主机上 TCP 443 本可返回 200 的订阅会被 h3 的 404 抢先判成失败
 	statusIsFinal bool
@@ -78,7 +78,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 	// the channel buffer with nobody left to close its body.
 	successCh := make(chan raceResult)
 	var finalErr error
-	// statusErr 是 statusIsFinal 一路的状态错误，非空即为竞速的确定答案
+	// statusErr 是 statusIsFinal 一路的状态错误或降级跳转被拒的错误，非空即为竞速的确定答案
 	var statusErr error
 	var failedCount atomic.Uint32
 	var successCount atomic.Uint32
@@ -139,11 +139,22 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			// 执行HTTP请求
 			rsp, err := f.fn(reqCtx)
 			if rsp == nil || err != nil {
+				// 服务器已经用一次跳转作答，只是目标不被接受：与状态码一样是确定答案，不必再等 h3
+				decided := f.statusIsFinal && errors.Is(err, errHTTPSDowngrade)
+				err = fmt.Errorf("%s: %w", t, redactURLError(err))
 				mu.Lock()
-				finalErr = errors.Join(finalErr, fmt.Errorf("%s: %w", t, redactURLError(err)))
+				if decided {
+					statusErr = err
+				} else {
+					finalErr = errors.Join(finalErr, err)
+				}
 				mu.Unlock()
 				if rsp != nil && rsp.Body != nil {
 					rsp.Body.Close()
+				}
+				if decided {
+					// 先记下 statusErr 再唤醒下方等待的 select，它被唤醒时一定读得到
+					waitCancel()
 				}
 				return
 			}
@@ -180,7 +191,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 			case successCh <- raceResult{i, rsp}:
 				// Body ownership passes to the receiver.
 			case <-waitCtx.Done():
-				// 等待已结束（超时、全部失败或 http(s) 已拿到确定的状态码），之后不会再有人接收；
+				// 等待已结束（超时、全部失败或 http(s) 已拿到确定答案），之后不会再有人接收；
 				// 就地关闭 body，否则与之绑定的 h3 transport 会泄漏
 				rsp.Body.Close()
 			}
@@ -222,7 +233,7 @@ func (r *httpRequest) doH3Direct() (HTTPResponse, error) {
 		err := finalErr
 		decided := statusErr
 		mu.Unlock()
-		// http(s) 的状态码是确定答案，只报这一条；h3 的原因与超时都不拼进来
+		// http(s) 的状态码与降级跳转被拒是确定答案，只报这一条；h3 的原因与超时都不拼进来
 		if decided != nil {
 			return nil, decided
 		}
