@@ -29,7 +29,7 @@ jobs:
           key: libcore-go1.26.12-ndk25.0.8775105-${{ hashFiles('.github/workflows/libcore.yml', 'run', 'buildScript/lib/core.sh', 'buildScript/lib/core/**', 'buildScript/init/env.sh', 'buildScript/init/env_ndk.sh', 'buildScript/init/env_gobin.sh', 'libcore/**', '!libcore/.build/**', '!libcore/libcore.aar') }}
       - name: Install Golang
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # 固定到 1.26 线的具体补丁版本（与 libcore/go.mod 的 1.26 线、上面缓存 key 里的版本一致）；
           # 出新补丁时三处一起改。只写 1.26 不会自动取最新，浮动的 ^1.26 又会漂到 1.27.x
@@ -64,7 +64,7 @@ jobs:
         # compileSdk/build-tools) against drifting apart; no toolchain needed
         run: ./run lib check_versions
       - name: Install Golang
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # 与上面构建任务的版本相同
           go-version: '1.26.12'
