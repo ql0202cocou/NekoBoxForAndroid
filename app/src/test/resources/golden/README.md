@@ -75,8 +75,9 @@
 - Gson 2.14.0 → 2.15.0（2026-10-24）：解析器在读完键名后更新 JSON 路径（google/gson#3098），自定义出站 JSON 写坏时的
   报错路径由 `path $.` 变成 `path $.golden-broken`。`custom-outbound-json-invalid` 三种模式的 `result.json` 与
   `selector-bad-members` 成员 6 的预期按此修改，与早就带键名的 `custom-node-outbound-json-invalid` 一致；报错只多出键名，不含取值。
-- VLESS 的 vision 流控下没选包编码时写 xudp（2026-12-09）：以前写空串，sing-box 按原生 UDP 命令发，这条命令不带流控，
-  sing-box 服务端以 `flow mismatch` 拒绝（Xray 服务端放行）；改写 `xudp` 后两种服务端都通，显式选的编码照写。
+- VLESS 的 vision 流控下一律写 xudp（2026-12-09）：以前没选包编码时写空串，sing-box 按原生 UDP 命令发，这条命令不带流控，
+  sing-box 服务端以 `flow mismatch` 拒绝（Xray 服务端放行）；改写 `xudp` 后两种服务端都通。显式选了 packetaddr 的也写 xudp
+  （它走同一条命令，两种服务端都不通；基线里没有这种场景）。
   只有 `sb-vless-vision-mux` 的三份产物（运行、测速、导出第 0 段）里这个出站的 `"packet_encoding": ""` 改为 `"xudp"`，
   按此改写、其余字节不变。在全新临时 Android 37.2 ARM64 / 16 KB 模拟器上重采后，368 个场景三种模式与修改后的基线一致
   （sing-box 1.14.8-neko-1、Xray v26.11.9）。

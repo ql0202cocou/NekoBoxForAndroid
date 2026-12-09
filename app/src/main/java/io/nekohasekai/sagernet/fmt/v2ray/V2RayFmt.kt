@@ -819,12 +819,13 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean, globalAllowIn
                 if (bean.encryption.isNotBlank() && bean.encryption != "auto") {
                     flow = bean.encryption
                 }
-                // vision 流控下没选包编码时写 xudp：原生的 UDP 命令不带流控（sing-vmess 的 WritePacketRequest 不写 flow），
-                // sing-box 服务端按 flow mismatch 拒绝（sing-vmess vless/service.go），Xray 服务端放行；走 Mux 命令的
-                // XUDP 两种服务端都接受，Xray 客户端在 vision 下也是这样做的。显式选的编码照写
+                // vision 流控下一律写 xudp，不看包编码的设置：原生的 UDP 命令不带流控（sing-vmess 的 WritePacketRequest
+                // 不写 flow），sing-box 服务端按 flow mismatch 拒绝（sing-vmess vless/service.go），packetaddr 走的也是这条
+                // 命令，Xray 服务端又没有 packetaddr；走 Mux 命令的 XUDP 两种服务端都接受。Xray 客户端在 vision 下同样
+                // 忽略这项设置、UDP 一律 XUDP。选核不受影响：选了 packetaddr 的节点仍由 sing-box 承载（CoreRequirements）
                 packet_encoding = when {
-                    bean.packetEncoding != 0 -> packetEncodingName(bean.packetEncoding)
                     bean.isVisionFlow -> "xudp"
+                    bean.packetEncoding != 0 -> packetEncodingName(bean.packetEncoding)
                     else -> ""
                 }
                 tls = buildSingBoxOutboundTLS(bean, globalAllowInsecure)

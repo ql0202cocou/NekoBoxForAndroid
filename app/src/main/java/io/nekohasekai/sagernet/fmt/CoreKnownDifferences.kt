@@ -210,11 +210,12 @@ enum class KnownDifference(
     XUDP_UNDER_VISION(
         listOf(ProfileField.PACKET_ENCODING, ProfileField.ENCRYPTION),
         mapOf(
-            DialCore.SING_BOX to "写 packet_encoding: xudp；没选包编码时也写 xudp（原生 UDP 命令不带流控，sing-box 服务端拒绝）",
+            DialCore.SING_BOX to "一律写 packet_encoding: xudp，不看包编码的设置（原生 UDP 命令不带流控，sing-box 服务端拒绝；" +
+                "packetaddr 走的也是这条命令）",
             DialCore.XRAY to "vision 时不写 mux 与 xudp；Xray 的 vision 本身把 UDP 改走 XUDP",
         ),
         "效果相同。2026-12-09 实测 RAW + TLS + vision 的 UDP：sing-box 1.14.8 客户端写 xudp 时，Xray v26.11.9 与 sing-box 1.14.8 " +
-            "服务端都回包；写空串时只有 Xray 服务端回包。Xray 客户端对 Xray 服务端回包",
+            "服务端都回包；写空串时只有 Xray 服务端回包；写 packetaddr 时两种服务端都不回包。Xray 客户端对 Xray 服务端回包",
         DifferenceDecision.BY_PRINCIPLE,
     ),
     UTLS_IMPLEMENTATION(
