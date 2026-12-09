@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// 服务启动遇到恢复日志时的提示：恢复正在进行时让用户等，没有恢复在进行时让用户去备份页重试
+// 服务启动被备份恢复挡住时的提示：恢复正在进行时让用户等，没有恢复在进行而日志还在时让用户去备份页重试
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class RestoreBlockReasonTest {
@@ -40,7 +40,11 @@ class RestoreBlockReasonTest {
             assertEquals(R.string.restore_replay_failed, restoreBlockReason(journal, lock))
         }
 
+        // 日志已清、恢复还持着锁（等用户看完跳过记录的告知）：仍然让用户等
         journal.clear()
-        checkNotNull(lock.tryAcquire(forService = false)).use { assertNull(restoreBlockReason(journal, lock)) }
+        checkNotNull(lock.tryAcquire(forService = false)).use {
+            assertEquals(R.string.restore_pending, restoreBlockReason(journal, lock))
+        }
+        assertNull(restoreBlockReason(journal, lock))
     }
 }

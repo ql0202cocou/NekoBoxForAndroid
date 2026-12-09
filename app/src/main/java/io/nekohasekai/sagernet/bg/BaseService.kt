@@ -680,12 +680,13 @@ class BaseService {
 
 }
 
-// 恢复日志挡住启动时的提示，没有日志返回 null。备份页的恢复正在进行（独占 ServiceRestoreLock）时
-// 等它完成即可；没有恢复在进行的日志是启动重放没能完成的，要到备份页重试
+// 备份恢复挡住启动时的提示，没有挡住返回 null。备份页的恢复正在进行（独占 ServiceRestoreLock）时等它完成即可：
+// 日志已清、还在等用户看完「有记录被跳过」的告知时锁也没放，同样提示。没有恢复在进行而日志还在，
+// 是启动重放没能完成的，要到备份页重试
 internal fun restoreBlockReason(journal: RestoreJournal, lock: ServiceRestoreLock): Int? = when {
-    !journal.isPending() -> null
     lock.restoreRunning() -> R.string.restore_pending
-    else -> R.string.restore_replay_failed
+    journal.isPending() -> R.string.restore_replay_failed
+    else -> null
 }
 
 // 启动失败提示的前缀取 service_failed（各语言的值都以冒号结尾，Android 已去掉首尾空白）。

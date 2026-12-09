@@ -93,7 +93,8 @@ class SagerNet : Application(),
             val restoreReplayed = try {
                 val journal = RestoreJournal.default
                 val result = if (!journal.isPending()) RestoreJournal.Result.NONE else runBlocking(Dispatchers.IO) {
-                    BackupRestore.replayPending()
+                    // 启动时没有界面可提示，跳过的无效记录只记日志
+                    BackupRestore.replayPending { if (it > 0) Logs.w("Restore replay skipped $it invalid record(s)") }
                 }
                 if (result == RestoreJournal.Result.PENDING && isMainProcess) {
                     Toast.makeText(this, R.string.restore_replay_failed, Toast.LENGTH_LONG).show()

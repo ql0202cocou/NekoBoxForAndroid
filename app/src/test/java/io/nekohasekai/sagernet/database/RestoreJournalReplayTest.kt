@@ -126,6 +126,32 @@ class RestoreJournalReplayTest : UiTestBase() {
     }
 
     @Test
+    fun replayReportsSkippedRecordsOnlyWhenItCompletes() = ui.bg {
+        val journal = RestoreJournal.default
+        val rule = RuleEntity(id = 1, name = "Imported", domains = "example.org")
+        SagerDatabase.rulesDao.insert(listOf(rule))
+        val backup = JSONObject(BackupFragment().doBackup(false, true, false))
+        // 一条解不出来的记录：重放照常完成，只是跳过它
+        backup.getJSONArray("rules").put("not a record")
+        val db = SagerDatabase.instance.openHelper.writableDatabase
+        try {
+            journal.withLock { journal.stage(backup, profile = false, rule = true, setting = false) }
+            val reported = mutableListOf<Int>()
+            db.execSQL("""CREATE TRIGGER reject_rules BEFORE INSERT ON rules
+                BEGIN SELECT RAISE(ABORT, 'test'); END""")
+            assertEquals(Result.PENDING, BackupRestore.replayPending(retry = true) { reported += it })
+            assertEquals("重放没完成时不回调", emptyList<Int>(), reported)
+            db.execSQL("DROP TRIGGER reject_rules")
+            assertEquals(Result.REPLAYED, BackupRestore.replayPending(retry = true) { reported += it })
+            assertEquals(listOf(1), reported)
+            assertEquals(listOf(rule), SagerDatabase.rulesDao.allRules())
+        } finally {
+            db.execSQL("DROP TRIGGER IF EXISTS reject_rules")
+            journal.withLock { journal.clear() }
+        }
+    }
+
+    @Test
     fun repeatedSettingsFailureKeepsRecoveryAvailableToTheNextProcess() = ui.bg {
         val journal = RestoreJournal.default
         val settings = PublicDatabase.kvPairDao

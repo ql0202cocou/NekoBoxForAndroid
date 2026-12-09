@@ -187,10 +187,17 @@ object BackupRestore {
             local()
         }
 
-    fun replayPending(retry: Boolean = false): RestoreJournal.Result =
-        RestoreJournal.default.completePending(retry) { content, profile, rule, setting ->
-            commit(decode(content, profile, rule, setting), null)
+    // skipped：重放完成（REPLAYED）时回调一次，给出这次重放跳过的无效记录数；没完成时不回调
+    fun replayPending(retry: Boolean = false, skipped: (Int) -> Unit = {}): RestoreJournal.Result {
+        var count = 0
+        val result = RestoreJournal.default.completePending(retry) { content, profile, rule, setting ->
+            val decoded = decode(content, profile, rule, setting)
+            commit(decoded, null)
+            count = decoded.skipped
         }
+        if (result == RestoreJournal.Result.REPLAYED) skipped(count)
+        return result
+    }
 
     // Debug-only fault injection for the window between the two commits:
     // `adb shell run-as <package> touch files/debug.restore-crash`.

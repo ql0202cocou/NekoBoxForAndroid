@@ -134,17 +134,17 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
         }
 
         binding.retryRestore.setOnClickListener {
-            runImport {
+            runImport { notice ->
                 withStoppedService {
-                    when (BackupRestore.replayPending(retry = true)) {
+                    var skipped = 0
+                    when (BackupRestore.replayPending(retry = true) { skipped = it }) {
                         RestoreJournal.Result.PENDING -> throw ReplayPendingException()
                         // 没有写库，不必重启；提示用户另行导入完整备份
                         RestoreJournal.Result.DISCARDED -> throw ReplayDiscardedException()
                         else -> Unit
                     }
+                    notice(skipped)
                 }
-                // 重放不返回跳过的记录数，按没有跳过处理
-                0
             }
         }
         binding.actionImportFile.setOnClickListener {
@@ -279,10 +279,10 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
                     val rule = import.backupRules.isChecked
                     val setting = import.backupSettings.isChecked
                     if (!profile && !rule && !setting) return@setPositiveButton
-                    runImport {
+                    runImport { notice ->
                         // 先校验，文件无效时不打断正在运行的服务。
                         val decoded = BackupRestore.decode(content, profile, rule, setting)
-                        withStoppedService { finishImport(content, decoded) }
+                        withStoppedService { notice(finishImport(content, decoded)) }
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -331,19 +331,22 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
     }
 
     // 恢复一旦开始就跨过页面重建执行；只有反馈与进度框依附于原窗口。
-    // restore 返回跳过的无效记录数：大于 0 时先关进度框、弹框告知，用户关掉之后才重启
-    private fun runImport(restore: suspend () -> Int) {
+    // restore 写完库之后、仍持有服务锁（withStoppedService）时用跳过的无效记录数调用 notice：大于 0 时先关进度框、
+    // 弹框告知，用户关掉之后 restore 才返回、放锁、重启。告知期间锁不放，快捷开关等界面外的入口启动不了服务，
+    // 免得服务刚起来又被随后的整体重启停掉
+    private fun runImport(restore: suspend (notice: suspend (Int) -> Unit) -> Unit) {
         val host = requireActivity()
         val binding = LayoutProgressBinding.inflate(layoutInflater)
         binding.content.text = getString(R.string.backup_importing)
         val dialog = AlertDialog.Builder(host).setView(binding.root).setCancelable(false).show()
         runOnDefaultDispatcher {
             runCatching {
-                val skipped = restore()
-                if (skipped > 0) {
-                    Logs.w("Backup import skipped $skipped invalid record(s)")
-                    host.onLiveActivity { dialog.dismiss() }
-                    awaitSkippedNotice(skipped)
+                restore { skipped ->
+                    if (skipped > 0) {
+                        Logs.w("Backup import skipped $skipped invalid record(s)")
+                        host.onLiveActivity { dialog.dismiss() }
+                        awaitSkippedNotice(skipped)
+                    }
                 }
                 SubscriptionUpdater.reconfigureUpdater()
                 triggerFullRestart(app)
@@ -406,7 +409,7 @@ class BackupFragment : NamedFragment(R.layout.layout_backup) {
 
     // 状态回调可能滞后，停止后也可能立刻有新启动。拿到独占锁才允许写库，
     // 超时只取消等待；一旦开始提交，两库提交与补偿仍按原有日志流程执行。
-    private suspend fun <T> withStoppedService(restore: () -> T): T {
+    private suspend fun <T> withStoppedService(restore: suspend () -> T): T {
         val deadline = SystemClock.elapsedRealtime() + SERVICE_STOP_TIMEOUT_MS
         do {
             SagerNet.stopService()
