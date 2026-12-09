@@ -553,16 +553,18 @@ class ExternalCoreProbesTest {
             server.accept().use { socket ->
                 val input = DataInputStream(socket.getInputStream())
                 input.readFully(ByteArray(expectedWrongHandshake.size))
-                socket.getOutputStream().apply { write(accepted); flush() }
+                // 先置标记再写应答：写完才置的话，客户端可能在这个线程被调度回来之前就读完应答、
+                // 关闭套接字并做完最后一次取消检查，那次检查看不到标记
                 replied.set(true)
+                socket.getOutputStream().apply { write(accepted); flush() }
                 if (input.read() == -1) clientClosed.countDown()
             }
         }
         val timeoutMs = 1500L
         var delayed = false
         val reply = wrongPasswordProbe(server.localPort, timeoutMs = timeoutMs) {
-            // 只在应答发出之后才等对端的 EOF：看到 EOF 时客户端已读完应答并关闭套接字，这是最后一次取消检查，
-            // 只推迟它并超过截止时间。等待窗口远大于线程调度抖动；应答发出后、客户端读到它之前的检查
+            // 只在服务端准备发应答之后才等对端的 EOF：看到 EOF 时客户端已读完应答并关闭套接字，这是最后一次取消检查，
+            // 只推迟它并超过截止时间。等待窗口远大于线程调度抖动；标记置位后、客户端读到应答之前的检查
             // 最多多等一个窗口，仍在截止时间之内。
             if (replied.get() && clientClosed.await(500, TimeUnit.MILLISECONDS)) {
                 Thread.sleep(timeoutMs + 100)
