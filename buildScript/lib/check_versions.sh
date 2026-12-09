@@ -163,12 +163,12 @@ fi
 
 #### g. Gradle wrapper jar 的 sha256
 
-# 当前固定值 3b8a2577… 等于官方 9.8.2 发布的 wrapper jar 校验和
+# 当前固定值 621008af… 等于官方 9.9.3 发布的 wrapper jar 校验和
 # （https://services.gradle.org/distributions/gradle-<版本>-wrapper.jar.sha256，官方站只发 .sha256）。
 # 升级 Gradle：先用旧版本跑一次 wrapper 任务改指向，再用新版本跑一次生成 jar 与 gradlew 脚本
 # （新版本自带的 kotlin-dsl 插件要先补进 verification-metadata），核对 jar 的 sha256 等于官方 .sha256
 # 后更新下面的值。不要从 github.com/gradle/gradle 取 gradlew：那是 Gradle 自己仓库定制过的脚本
-WRAPPER_JAR_SHA256=3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+WRAPPER_JAR_SHA256=621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
 WRAPPER_JAR_ACTUAL=$(shasum -a 256 gradle/wrapper/gradle-wrapper.jar | cut -d' ' -f1)
 if [ "$WRAPPER_JAR_ACTUAL" != "$WRAPPER_JAR_SHA256" ]; then
   fail "gradle-wrapper.jar sha256 is $WRAPPER_JAR_ACTUAL but check_versions.sh pins $WRAPPER_JAR_SHA256"

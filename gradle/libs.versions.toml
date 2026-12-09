@@ -1,6 +1,6 @@
 [versions]
 # Gradle plugin (root build.gradle.kts); AGP / Kotlin plugin versions stay in buildSrc
-ksp = "2.3.12"
+ksp = "2.3.15"
 
 kotlinx-coroutines = "1.11.0"
 androidx-core = "1.19.1"
