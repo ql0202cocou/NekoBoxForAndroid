@@ -9,7 +9,8 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 // 核实依据是固定版本源码、run -test 与真实核心回环；可复用工具在 experiments/core-probe/。
 // 当前行为及源码位置直接写在本表、组合规则、已知差异和相关测试中。
 // 测试配置生成成功不等于核心回环通过；MISMATCH / ANY 的判读边界见工具 README。
-// sing-box 1.14.7-neko-4：上游 1.14.5 起 REALITY 不再去掉 X25519MLKEM768，randomized uTLS 首包同时提供混合组与密钥，协议名单沿用 1.14.4。版本以 vendored libcore/sing-box、NEKO.md 与 libcore/go.mod 为准；生成器以 buildSingBoxOutbound*、
+// sing-box 1.14.8-neko-1：上游 1.14.5 起 REALITY 不再去掉 X25519MLKEM768，randomized uTLS 首包同时提供混合组与密钥，协议名单沿用 1.14.4；
+// 1.14.8 未改 REALITY 客户端、uTLS 指纹名单与各协议出站，取值名单依赖的模块中只有 sing-quic 变动（仅 QUIC 错误包装）。版本以 vendored libcore/sing-box、NEKO.md 与 libcore/go.mod 为准；生成器以 buildSingBoxOutbound*、
 // buildXrayOutbound 及其测试为准。uTLS 指纹名单、VLESS flow、ws early data 的上游源码位置写在各常量上。
 //
 // 升级任何一个核心都要回到这里逐条复核：DialCore.version 与 buildScript/lib/plugins.sh、vendored sing-box 的版本
@@ -106,7 +107,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity.Companion.CORE_XRAY
 
 // 能替节点拨号的核心。value 与 ProxyEntity.CORE_* 相同；version 是这张表核实时的版本
 enum class DialCore(val value: Int, val displayName: String, val version: String) {
-    SING_BOX(CORE_SING_BOX, "sing-box", "1.14.7"),
+    SING_BOX(CORE_SING_BOX, "sing-box", "1.14.8"),
     XRAY(CORE_XRAY, "Xray", "v26.11.9");
 
     companion object {
