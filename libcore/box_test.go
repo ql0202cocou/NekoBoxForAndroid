@@ -10,6 +10,7 @@ import (
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/trafficcontrol"
+	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/pause"
 )
@@ -116,14 +117,20 @@ func TestBoxInstanceStartSwallowsNetworkPause(t *testing.T) {
 }
 
 // interfaceMonitorStub 从不报告默认接口，这是常态：启动时不该有 missing default interface 的错误日志
-// （sing-box/route/network.go 的补丁；去掉 NoDefaultInterface 或那处判断，这条日志每次启动都会出现）
+// （sing-box/route/network.go 的补丁；去掉 NoDefaultInterface 或那处判断，这条日志每次启动都会出现）。
+// 只认错误级别：装了 systemd-resolved 的 Linux 上，dns/local 探测不到默认接口时会记一条同样字样的调试日志，
+// 那是另一处、Android 上不会走到的代码
 func TestBoxInstanceStartDoesNotReportMissingDefaultInterface(t *testing.T) {
 	var access sync.Mutex
-	var messages []string
+	var captured int
+	var errorLogs []string
 	original := boxPlatformLogWriter
-	boxPlatformLogWriter = logCaptureWriter(func(message string) {
+	boxPlatformLogWriter = logCaptureWriter(func(level uint8, message string) {
 		access.Lock()
-		messages = append(messages, message)
+		captured++
+		if level <= log.LevelError {
+			errorLogs = append(errorLogs, message)
+		}
 		access.Unlock()
 	})
 	defer func() { boxPlatformLogWriter = original }()
@@ -137,21 +144,21 @@ func TestBoxInstanceStartDoesNotReportMissingDefaultInterface(t *testing.T) {
 	}
 	access.Lock()
 	defer access.Unlock()
-	if len(messages) == 0 {
+	if captured == 0 {
 		t.Fatal("no log captured: the capture writer is not wired in")
 	}
-	for _, message := range messages {
+	for _, message := range errorLogs {
 		if strings.Contains(message, "missing default interface") {
 			t.Fatalf("start logged: %s", message)
 		}
 	}
 }
 
-type logCaptureWriter func(message string)
+type logCaptureWriter func(level uint8, message string)
 
 func (w logCaptureWriter) DisableColors() bool { return true }
 
-func (w logCaptureWriter) WriteMessage(_ uint8, message string) { w(message) }
+func (w logCaptureWriter) WriteMessage(level uint8, message string) { w(level, message) }
 
 func TestBoxInstanceCloseBeforeStart(t *testing.T) {
 	instance := newTestBox(t)
