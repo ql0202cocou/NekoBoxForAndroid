@@ -115,6 +115,44 @@ func TestBoxInstanceStartSwallowsNetworkPause(t *testing.T) {
 	}
 }
 
+// interfaceMonitorStub 从不报告默认接口，这是常态：启动时不该有 missing default interface 的错误日志
+// （sing-box/route/network.go 的补丁；去掉 NoDefaultInterface 或那处判断，这条日志每次启动都会出现）
+func TestBoxInstanceStartDoesNotReportMissingDefaultInterface(t *testing.T) {
+	var access sync.Mutex
+	var messages []string
+	original := boxPlatformLogWriter
+	boxPlatformLogWriter = logCaptureWriter(func(message string) {
+		access.Lock()
+		messages = append(messages, message)
+		access.Unlock()
+	})
+	defer func() { boxPlatformLogWriter = original }()
+	instance, err := NewSingBoxInstance(`{"log": {"level": "info"}, "outbounds": [{"type": "direct", "tag": "direct"}]}`, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer instance.Close()
+	if err = instance.Start(); err != nil {
+		t.Fatal(err)
+	}
+	access.Lock()
+	defer access.Unlock()
+	if len(messages) == 0 {
+		t.Fatal("no log captured: the capture writer is not wired in")
+	}
+	for _, message := range messages {
+		if strings.Contains(message, "missing default interface") {
+			t.Fatalf("start logged: %s", message)
+		}
+	}
+}
+
+type logCaptureWriter func(message string)
+
+func (w logCaptureWriter) DisableColors() bool { return true }
+
+func (w logCaptureWriter) WriteMessage(_ uint8, message string) { w(message) }
+
 func TestBoxInstanceCloseBeforeStart(t *testing.T) {
 	instance := newTestBox(t)
 	if err := instance.Close(); err != nil {

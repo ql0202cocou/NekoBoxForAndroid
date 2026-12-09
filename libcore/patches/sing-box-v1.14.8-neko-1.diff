@@ -1,6 +1,6 @@
 diff -ruN --exclude=.git --exclude=NEKO.md a/box.go b/box.go
---- a/box.go	2026-12-09 16:30:36
-+++ b/box.go	2026-12-09 16:42:28
+--- a/box.go	2026-12-09 19:41:34
++++ b/box.go	2026-12-09 19:41:34
 @@ -151,7 +151,7 @@
  	var needCacheFile bool
  	var needClashAPI bool
@@ -23,7 +23,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/box.go b/box.go
  		router.AppendTracker(trafficManager)
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_http.go b/boxapi/go_http.go
 --- a/boxapi/go_http.go	1970-01-01 07:30:00
-+++ b/boxapi/go_http.go	2026-12-09 16:42:29
++++ b/boxapi/go_http.go	2026-12-09 19:41:35
 @@ -0,0 +1,30 @@
 +package boxapi
 +
@@ -57,7 +57,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_http.go b/boxapi/go_http.
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_net.go b/boxapi/go_net.go
 --- a/boxapi/go_net.go	1970-01-01 07:30:00
-+++ b/boxapi/go_net.go	2026-12-09 16:42:29
++++ b/boxapi/go_net.go	2026-12-09 19:41:35
 @@ -0,0 +1,23 @@
 +package boxapi
 +
@@ -84,7 +84,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/go_net.go b/boxapi/go_net.go
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server.go b/boxapi/v2ray_server.go
 --- a/boxapi/v2ray_server.go	1970-01-01 07:30:00
-+++ b/boxapi/v2ray_server.go	2026-12-09 16:42:29
++++ b/boxapi/v2ray_server.go	2026-12-09 19:41:35
 @@ -0,0 +1,45 @@
 +package boxapi
 +
@@ -133,7 +133,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server.go b/boxapi/v2r
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server_neko_test.go b/boxapi/v2ray_server_neko_test.go
 --- a/boxapi/v2ray_server_neko_test.go	1970-01-01 07:30:00
-+++ b/boxapi/v2ray_server_neko_test.go	2026-12-09 16:42:29
++++ b/boxapi/v2ray_server_neko_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,19 @@
 +// 本仓库新增的测试（boxapi 是 neko 补丁新增的包，见 libcore/sing-box/NEKO.md）
 +package boxapi
@@ -156,7 +156,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_server_neko_test.go b/
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_stats_service.go b/boxapi/v2ray_stats_service.go
 --- a/boxapi/v2ray_stats_service.go	1970-01-01 07:30:00
-+++ b/boxapi/v2ray_stats_service.go	2026-12-09 16:42:29
++++ b/boxapi/v2ray_stats_service.go	2026-12-09 19:41:35
 @@ -0,0 +1,205 @@
 +package boxapi
 +
@@ -364,8 +364,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/boxapi/v2ray_stats_service.go b/box
 +	return counter
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default.go b/common/dialer/default.go
---- a/common/dialer/default.go	2026-12-09 16:30:36
-+++ b/common/dialer/default.go	2026-12-09 16:42:28
+--- a/common/dialer/default.go	2026-12-09 19:41:34
++++ b/common/dialer/default.go	2026-12-09 19:41:35
 @@ -27,6 +27,8 @@
  	"github.com/database64128/tfo-go/v2"
  )
@@ -429,7 +429,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default.go b/common/d
  		strategy = d.networkStrategy
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go b/common/dialer/default_neko_test.go
 --- a/common/dialer/default_neko_test.go	1970-01-01 07:30:00
-+++ b/common/dialer/default_neko_test.go	2026-12-09 16:42:28
++++ b/common/dialer/default_neko_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,113 @@
 +package dialer
 +
@@ -546,7 +546,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/dialer/default_neko_test.go 
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/common/tls/utls_randomized_neko_test.go b/common/tls/utls_randomized_neko_test.go
 --- a/common/tls/utls_randomized_neko_test.go	1970-01-01 07:30:00
-+++ b/common/tls/utls_randomized_neko_test.go	2026-12-09 16:42:28
++++ b/common/tls/utls_randomized_neko_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,36 @@
 +//go:build with_utls
 +
@@ -585,16 +585,16 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/common/tls/utls_randomized_neko_tes
 +	}
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/constant/version.go b/constant/version.go
---- a/constant/version.go	2026-12-09 16:30:36
-+++ b/constant/version.go	2026-12-09 16:42:29
+--- a/constant/version.go	2026-12-09 19:41:34
++++ b/constant/version.go	2026-12-09 19:41:35
 @@ -1,3 +1,3 @@
  package constant
  
 -var Version = "unknown"
 +var Version = "1.14.8-neko-1"
 diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
---- a/dns/router.go	2026-12-09 16:30:36
-+++ b/dns/router.go	2026-12-09 16:42:29
+--- a/dns/router.go	2026-12-09 19:41:34
++++ b/dns/router.go	2026-12-09 19:41:35
 @@ -500,6 +500,8 @@
  	transport adapter.DNSTransport
  	options   adapter.DNSQueryOptions
@@ -717,7 +717,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router.go b/dns/router.go
  func addressLimitResponseCheck(rule adapter.DNSRule, metadata *adapter.InboundContext) func(response *mDNS.Msg) bool {
 diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fakeip_neko_test.go b/dns/router_fakeip_neko_test.go
 --- a/dns/router_fakeip_neko_test.go	1970-01-01 07:30:00
-+++ b/dns/router_fakeip_neko_test.go	2026-12-09 16:42:29
++++ b/dns/router_fakeip_neko_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,110 @@
 +package dns
 +
@@ -831,7 +831,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fakeip_neko_test.go b/dn
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fallback_test.go b/dns/router_fallback_test.go
 --- a/dns/router_fallback_test.go	1970-01-01 07:30:00
-+++ b/dns/router_fallback_test.go	2026-12-09 16:42:29
++++ b/dns/router_fallback_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,302 @@
 +package dns
 +
@@ -1136,8 +1136,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/dns/router_fallback_test.go b/dns/r
 +	require.Equal(t, int32(0), final.queryCount.Load())
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/go.mod b/go.mod
---- a/go.mod	2026-12-09 16:30:36
-+++ b/go.mod	2026-12-09 16:42:28
+--- a/go.mod	2026-12-09 19:41:34
++++ b/go.mod	2026-12-09 19:41:34
 @@ -1,38 +1,38 @@
  module github.com/sagernet/sing-box
  
@@ -1366,8 +1366,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.mod b/go.mod
  	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
  )
 diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
---- a/go.sum	2026-12-09 16:30:36
-+++ b/go.sum	2026-12-09 16:42:28
+--- a/go.sum	2026-12-09 19:41:34
++++ b/go.sum	2026-12-09 19:41:34
 @@ -1,58 +1,61 @@
 -c2sp.org/CCTV/age v0.0.0-20251208015420-e9274a7bdbfd h1:ZLsPO6WdZ5zatV4UfVpr7oAwLGRZ+sebTUruuM4Ra3M=
 -c2sp.org/CCTV/age v0.0.0-20251208015420-e9274a7bdbfd/go.mod h1:SrHC2C7r5GkDk8R+NFVzYy/sdj0Ypg9htaPXQq5Cqeo=
@@ -2001,14 +2001,14 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/go.sum b/go.sum
  zombiezen.com/go/capnproto2 v2.18.2+incompatible h1:v3BD1zbruvffn7zjJUU5Pn8nZAB11bhZSQC4W+YnnKo=
 diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/callback.go b/nekoutils/callback.go
 --- a/nekoutils/callback.go	1970-01-01 07:30:00
-+++ b/nekoutils/callback.go	2026-12-09 16:42:29
++++ b/nekoutils/callback.go	2026-12-09 19:41:35
 @@ -0,0 +1,3 @@
 +package nekoutils
 +
 +var Selector_OnProxySelected func(selectorTag string, tag string)
 diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/srs.go b/nekoutils/srs.go
 --- a/nekoutils/srs.go	1970-01-01 07:30:00
-+++ b/nekoutils/srs.go	2026-12-09 16:42:29
++++ b/nekoutils/srs.go	2026-12-09 19:41:35
 @@ -0,0 +1,7 @@
 +package nekoutils
 +
@@ -2018,8 +2018,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/nekoutils/srs.go b/nekoutils/srs.go
 +
 +var GetGeoSiteHeadlessRules func(name string) ([]option.HeadlessRule, error)
 diff -ruN --exclude=.git --exclude=NEKO.md a/option/rule_action.go b/option/rule_action.go
---- a/option/rule_action.go	2026-12-09 16:30:36
-+++ b/option/rule_action.go	2026-12-09 16:42:28
+--- a/option/rule_action.go	2026-12-09 19:41:34
++++ b/option/rule_action.go	2026-12-09 19:41:34
 @@ -226,6 +226,8 @@
  type DNSRouteActionOptions struct {
  	Server      string `json:"server,omitempty" reference:"dns_server"`
@@ -2030,8 +2030,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/option/rule_action.go b/option/rule
  }
  
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector.go b/protocol/group/selector.go
---- a/protocol/group/selector.go	2026-12-09 16:30:36
-+++ b/protocol/group/selector.go	2026-12-09 16:42:28
+--- a/protocol/group/selector.go	2026-12-09 19:41:34
++++ b/protocol/group/selector.go	2026-12-09 19:41:34
 @@ -4,6 +4,7 @@
  	"context"
  	"io"
@@ -2080,7 +2080,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector.go b/protoc
  	}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector_neko_test.go b/protocol/group/selector_neko_test.go
 --- a/protocol/group/selector_neko_test.go	1970-01-01 07:30:00
-+++ b/protocol/group/selector_neko_test.go	2026-12-09 16:42:28
++++ b/protocol/group/selector_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,164 @@
 +// 本仓库新增的测试（1.14.7-neko-3 补丁「Selector.SelectOutbound 串行化」，见 libcore/sing-box/NEKO.md）。
 +// 应用按 nekoutils.Selector_OnProxySelected 回调的先后结算标题与流量，最后一次回调的 tag 必须是实际选中的出站。
@@ -2247,8 +2247,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/group/selector_neko_test.g
 +	}
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/http/outbound.go b/protocol/http/outbound.go
---- a/protocol/http/outbound.go	2026-12-09 16:30:36
-+++ b/protocol/http/outbound.go	2026-12-09 16:42:28
+--- a/protocol/http/outbound.go	2026-12-09 19:41:34
++++ b/protocol/http/outbound.go	2026-12-09 19:41:34
 @@ -63,8 +63,15 @@
  	metadata.Outbound = h.Tag()
  	metadata.Destination = destination
@@ -2267,7 +2267,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/http/outbound.go b/protoco
  	return nil, os.ErrInvalid
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/http/outbound_neko_test.go b/protocol/http/outbound_neko_test.go
 --- a/protocol/http/outbound_neko_test.go	1970-01-01 07:30:00
-+++ b/protocol/http/outbound_neko_test.go	2026-12-09 16:42:28
++++ b/protocol/http/outbound_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,113 @@
 +// 本仓库新增的测试（neko 补丁「SOCKS / HTTP 出站恢复握手超时」，见 libcore/sing-box/NEKO.md）。
 +// 服务端接了 TCP 却不回 CONNECT 的响应时，DialContext 要在期限到时返回 context.DeadlineExceeded；
@@ -2383,8 +2383,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/http/outbound_neko_test.go
 +	}
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protocol/socks/outbound.go
---- a/protocol/socks/outbound.go	2026-12-09 16:30:36
-+++ b/protocol/socks/outbound.go	2026-12-09 16:42:28
+--- a/protocol/socks/outbound.go	2026-12-09 19:41:34
++++ b/protocol/socks/outbound.go	2026-12-09 19:41:35
 @@ -3,6 +3,7 @@
  import (
  	"context"
@@ -2523,7 +2523,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound.go b/protoc
  }
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound_neko_test.go b/protocol/socks/outbound_neko_test.go
 --- a/protocol/socks/outbound_neko_test.go	1970-01-01 07:30:00
-+++ b/protocol/socks/outbound_neko_test.go	2026-12-09 16:42:28
++++ b/protocol/socks/outbound_neko_test.go	2026-12-09 19:41:35
 @@ -0,0 +1,464 @@
 +// 本仓库新增的测试（neko-2 补丁「SOCKS5 出站在 UDP ASSOCIATE 里声明未指定来源」，见 libcore/sing-box/NEKO.md）。
 +// 用假 SOCKS5 服务端抓 UDP ASSOCIATE 请求的原始字节，断言声明的 DST 一律是 [::]:0，且数据报头仍是原目标；
@@ -2990,8 +2990,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/socks/outbound_neko_test.g
 +	return outbound.(*Outbound)
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/vless/outbound.go b/protocol/vless/outbound.go
---- a/protocol/vless/outbound.go	2026-12-09 16:30:36
-+++ b/protocol/vless/outbound.go	2026-12-09 16:42:28
+--- a/protocol/vless/outbound.go	2026-12-09 19:41:34
++++ b/protocol/vless/outbound.go	2026-12-09 19:41:35
 @@ -95,11 +95,15 @@
  			return nil, E.New("unknown packet encoding: ", *options.PacketEncoding)
  		}
@@ -3009,9 +3009,27 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/protocol/vless/outbound.go b/protoc
  	if err != nil {
  		return nil, err
  	}
+diff -ruN --exclude=.git --exclude=NEKO.md a/route/network.go b/route/network.go
+--- a/route/network.go	2026-12-09 19:41:34
++++ b/route/network.go	2026-12-09 19:41:34
+@@ -549,6 +549,14 @@
+ 		defaultInterface = r.bindInterface.Load()
+ 	} else {
+ 		defaultInterface = r.interfaceMonitor.DefaultInterface()
++		// neko: 平台自己跟踪默认网络、不向核心报告接口的监视器（libcore 的 interfaceMonitorStub）
++		// 没有默认接口是常态：不暂停网络，也不记错误
++		if defaultInterface == nil {
++			silent, isSilent := r.interfaceMonitor.(interface{ NoDefaultInterface() bool })
++			if isSilent && silent.NoDefaultInterface() {
++				return
++			}
++		}
+ 	}
+ 	if defaultInterface == nil {
+ 		r.pauseManager.NetworkPause()
 diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_action.go b/route/rule/rule_action.go
---- a/route/rule/rule_action.go	2026-12-09 16:30:36
-+++ b/route/rule/rule_action.go	2026-12-09 16:42:28
+--- a/route/rule/rule_action.go	2026-12-09 19:41:34
++++ b/route/rule/rule_action.go	2026-12-09 19:41:34
 @@ -108,6 +108,8 @@
  		return &RuleActionDNSRoute{
  			Server:      action.RouteOptions.Server,
@@ -3031,8 +3049,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_action.go b/route/r
  }
  
 diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local.go b/route/rule/rule_set_local.go
---- a/route/rule/rule_set_local.go	2026-12-09 16:30:36
-+++ b/route/rule/rule_set_local.go	2026-12-09 16:42:28
+--- a/route/rule/rule_set_local.go	2026-12-09 19:41:34
++++ b/route/rule/rule_set_local.go	2026-12-09 19:41:34
 @@ -10,6 +10,7 @@
  	"github.com/sagernet/sing-box/adapter"
  	"github.com/sagernet/sing-box/common/srs"
@@ -3072,7 +3090,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local.go b/rout
  		ruleSet.path = filePath
 diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local_neko_test.go b/route/rule/rule_set_local_neko_test.go
 --- a/route/rule/rule_set_local_neko_test.go	1970-01-01 07:30:00
-+++ b/route/rule/rule_set_local_neko_test.go	2026-12-09 16:42:28
++++ b/route/rule/rule_set_local_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,68 @@
 +// 本仓库新增的测试（「nekoutils: add geoip geosite」补丁，见 libcore/sing-box/NEKO.md）。
 +// geoip: / geosite: 路径的本地 rule-set 由 nekoutils 从 libcore 的 geo 数据库生成规则，没有文件可监视。
@@ -3144,7 +3162,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/route/rule/rule_set_local_neko_test
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.go b/transport/wireguard/bind_neko_test.go
 --- a/transport/wireguard/bind_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/bind_neko_test.go	2026-12-09 16:42:28
++++ b/transport/wireguard/bind_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,249 @@
 +// 本仓库新增的测试（1.14.3-neko-3 补丁「WireGuard 只在固定 listen_port 时用 StdNetBind」与「ClientBind 的
 +// 退避与竞争」，见 libcore/sing-box/NEKO.md）。
@@ -3397,7 +3415,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_neko_test.
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_neko_test.go b/transport/wireguard/bind_reopen_neko_test.go
 --- a/transport/wireguard/bind_reopen_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/bind_reopen_neko_test.go	2026-12-09 16:42:28
++++ b/transport/wireguard/bind_reopen_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,258 @@
 +package wireguard
 +
@@ -3658,8 +3676,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/bind_reopen_nek
 +	return err
 +}
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/client_bind.go b/transport/wireguard/client_bind.go
---- a/transport/wireguard/client_bind.go	2026-12-09 16:30:36
-+++ b/transport/wireguard/client_bind.go	2026-12-09 16:42:28
+--- a/transport/wireguard/client_bind.go	2026-12-09 19:41:34
++++ b/transport/wireguard/client_bind.go	2026-12-09 19:41:34
 @@ -83,6 +83,10 @@
  }
  
@@ -3682,8 +3700,8 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/client_bind.go 
  	}
  	destination := netip.AddrPort(ep.(remoteEndpoint))
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/transport/wireguard/endpoint.go
---- a/transport/wireguard/endpoint.go	2026-12-09 16:30:36
-+++ b/transport/wireguard/endpoint.go	2026-12-09 16:42:28
+--- a/transport/wireguard/endpoint.go	2026-12-09 19:41:34
++++ b/transport/wireguard/endpoint.go	2026-12-09 19:41:34
 @@ -18,6 +18,7 @@
  	E "github.com/sagernet/sing/common/exceptions"
  	F "github.com/sagernet/sing/common/format"
@@ -3732,7 +3750,7 @@ diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint.go b/t
  func (e *Endpoint) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
 diff -ruN --exclude=.git --exclude=NEKO.md a/transport/wireguard/endpoint_neko_test.go b/transport/wireguard/endpoint_neko_test.go
 --- a/transport/wireguard/endpoint_neko_test.go	1970-01-01 07:30:00
-+++ b/transport/wireguard/endpoint_neko_test.go	2026-12-09 16:42:28
++++ b/transport/wireguard/endpoint_neko_test.go	2026-12-09 19:41:34
 @@ -0,0 +1,178 @@
 +// 本仓库新增的测试（1.14.3-neko-2 补丁「WireGuard 启动报错不带密钥」，见 libcore/sing-box/NEKO.md）。
 +// 端点 Start 时 IpcSet 失败，上游把整段 ipcConf（私钥、公钥、预共享密钥的十六进制）拼进报错；这条报错会经

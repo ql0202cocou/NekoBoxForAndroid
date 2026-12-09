@@ -549,6 +549,14 @@ func (r *NetworkManager) dispatchInterfaceUpdateLocked() {
 		defaultInterface = r.bindInterface.Load()
 	} else {
 		defaultInterface = r.interfaceMonitor.DefaultInterface()
+		// neko: 平台自己跟踪默认网络、不向核心报告接口的监视器（libcore 的 interfaceMonitorStub）
+		// 没有默认接口是常态：不暂停网络，也不记错误
+		if defaultInterface == nil {
+			silent, isSilent := r.interfaceMonitor.(interface{ NoDefaultInterface() bool })
+			if isSilent && silent.NoDefaultInterface() {
+				return
+			}
+		}
 	}
 	if defaultInterface == nil {
 		r.pauseManager.NetworkPause()
