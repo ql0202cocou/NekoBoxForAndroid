@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 private const val REPO_URL = "https://github.com/ql0202cocou/NekoBoxForAndroid"
 
 // 应用图标来自 OpenMoji（CC BY-SA 4.0），关于页按许可署名
-private const val OPENMOJI_URL = "https://openmoji.org/"
+private const val APP_ICON_URL = "https://www.flaticon.com/free-icons/black-cat"
 
 class AboutFragment : ToolbarFragment(R.layout.layout_about) {
 
@@ -175,7 +175,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.app_icon)
                                 .subText(R.string.app_icon_credit)
                                 .setOnClickAction {
-                                    requireContext().launchCustomTab(OPENMOJI_URL)
+                                    requireContext().launchCustomTab(APP_ICON_URL)
                                 }
                                 .build())
                         .build())

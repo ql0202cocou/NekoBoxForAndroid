@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 应用图标：坐在弯月上的黑猫。前景、主题图标单色层与旧版启动器图标（mipmap-*dpi/ic_launcher.png）、
+     状态栏与快捷设置磁贴图标（drawable-*dpi/ic_box*.png）都是位图，由下面两张原图缩放而来：
+     前景与旧版图标取彩色手绘版 https://www.flaticon.com/free-icon/black-cat_8592304
+     单色层（drawable-*dpi/ic_cat_line.png）与状态栏图标取线框版 https://www.flaticon.com/free-icon/black-cat_8592333（只留形状，线条略加粗；
+     ic_box_off 另加一道斜杠）
+     作者 juicy_fish，来自 Flaticon（www.flaticon.com），按 Flaticon 免费许可使用、须署名。
+     这些图标文件不随本仓库的 GPL-3.0 授权，版权归原作者。 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background"/>
     <foreground android:drawable="@drawable/ic_launcher_foreground"/>

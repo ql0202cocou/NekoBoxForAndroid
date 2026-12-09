@@ -62,7 +62,7 @@ AnyTLS 支持整证书固定、独立证书信任策略、uTLS 和 ECH。升级�
 * Android 界面：[shadowsocks/shadowsocks-android](https://github.com/shadowsocks/shadowsocks-android)、[SagerNet/SagerNet](https://github.com/SagerNet/SagerNet)。
 * 网页仪表板：[Yacd-meta](https://github.com/MetaCubeX/Yacd-meta)。
 
-应用、快捷设置磁贴和通知图标改编自 [OpenMoji](https://openmoji.org/) 的表情（U+26B0，[原作仓库](https://github.com/hfg-gmuend/openmoji)）。原作及本项目的衍生图标均按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 许可发布；仓库其余部分按 [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0) 发布。
+应用、快捷设置磁贴和通知图标取自 [Flaticon](https://www.flaticon.com/) 上 juicy_fish 的黑猫图标：[Black cat icons created by juicy_fish - Flaticon](https://www.flaticon.com/free-icons/black-cat)（应用图标用[手绘版](https://www.flaticon.com/free-icon/black-cat_8592304)，状态栏与磁贴用[线框版](https://www.flaticon.com/free-icon/black-cat_8592333)，缩放并略加粗线条）。这些图标按 [Flaticon 许可](https://www.flaticon.com/legal)使用、须署名，版权归原作者，不随本仓库的 GPL-3.0 授权；仓库其余部分按 [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0) 发布。
 
 ## 项目来源
 
