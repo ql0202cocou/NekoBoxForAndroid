@@ -201,8 +201,8 @@ abstract class GroupUpdater {
                             false
                         }
                     } finally {
-                        runCatching { fileLock.release() }
-                        runCatching { lockChannel.close() }
+                        val _ = runCatching { fileLock.release() }
+                        val _ = runCatching { lockChannel.close() }
                     }
                 } finally {
                     withContext(NonCancellable) {

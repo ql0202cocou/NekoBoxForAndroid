@@ -57,9 +57,9 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
         private val cmdName = File(cmd.first()).nameWithoutExtension
 
         private fun closeStreams(child: Process) {
-            runCatching { child.outputStream.close() }
-            runCatching { child.inputStream.close() }
-            runCatching { child.errorStream.close() }
+            val _ = runCatching { child.outputStream.close() }
+            val _ = runCatching { child.inputStream.close() }
+            val _ = runCatching { child.errorStream.close() }
         }
 
         fun start() {
@@ -76,7 +76,7 @@ class GuardedProcessPool(private val onFatal: suspend (IOException) -> Unit) : C
             process.destroy()
             val child = process
             thread(name = "reap-$cmdName", isDaemon = true) {
-                runCatching { child.waitFor() }
+                val _ = runCatching { child.waitFor() }
                 closeStreams(child)
             }
         }

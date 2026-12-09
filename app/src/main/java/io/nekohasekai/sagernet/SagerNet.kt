@@ -353,7 +353,7 @@ class SagerNet : Application(),
 
         fun notifyTrafficCleared(profileIds: List<Long>) {
             // 每个广播最多携带 32 KiB 的 id，避免大订阅超过 Binder 事务限制。
-            profileIds.chunked(4096) { ids ->
+            profileIds.chunked(4096).forEach { ids ->
                 application.sendBroadcast(
                     Intent(Action.CLEAR_TRAFFIC_STATISTICS).setPackage(application.packageName)
                         .putExtra(Action.EXTRA_PROFILE_IDS, ids.toLongArray())

@@ -613,9 +613,9 @@ private class ConfigBuild(
         val requirements = hop.choice.requirements
         if (decision !is CoreDecision.Selected || decision.core != DialCore.SING_BOX) return
         if (requirements.tls != TlsMode.REALITY) return
-        realityOnSingBox.getOrPut(hop.entity.id) {
+        if (hop.entity.id in realityOnSingBox) return
+        realityOnSingBox[hop.entity.id] =
             RealityOnSingBox(hop.entity.id, hop.bean.displayName(), coreConflicts(DialCore.XRAY, requirements))
-        }
     }
 
     // 外核跳的端口与凭据，内部核心跳为 null。凭据与本机 DNS 入站的端口整次构建只各要一次，在第一个需要它的跳实例处；

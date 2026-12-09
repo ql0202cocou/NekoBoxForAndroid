@@ -67,7 +67,7 @@ class TrafficAccounting(
     // 节点 id → [rx, tx]
     private val totals = LinkedHashMap<Long, LongArray>().apply {
         for (ids in sets.values) for (id in ids) {
-            getOrPut(id) { bindings.initial.getValue(id).let { longArrayOf(it.rx, it.tx) } }
+            if (id !in this) this[id] = bindings.initial.getValue(id).let { longArrayOf(it.rx, it.tx) }
         }
     }
 

@@ -59,7 +59,7 @@ class TestDialog(fragment: ConfigurationFragment) {
 
     // Activity 已销毁时 dismiss() 会抛 "not attached to window manager"
     fun dismiss() {
-        runCatching { dialogRef.get()?.dismiss() }
+        val _ = runCatching { dialogRef.get()?.dismiss() }
     }
 
     fun hide() {

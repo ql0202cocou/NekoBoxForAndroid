@@ -85,7 +85,7 @@ class GroupTestRunner(private val fragment: ConfigurationFragment) {
                     profile.error = null
                 } finally {
                     // OkHttp 5 的 okhttp3.internal.closeQuietly 不是公开 API
-                    runCatching { socket.close() }
+                    val _ = runCatching { socket.close() }
                 }
             } catch (e: Exception) {
                 if (!isActive) return@runGroupTest false

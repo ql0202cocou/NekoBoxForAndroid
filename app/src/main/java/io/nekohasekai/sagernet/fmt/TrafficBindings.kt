@@ -57,9 +57,9 @@ internal fun trafficBindingsOf(
 ): TrafficBindings {
     val initial = LinkedHashMap<Long, TrafficTotals>()
     val epochs = LinkedHashMap<Long, Long>()
-    for (list in chains.values) for (ent in list) initial.getOrPut(ent.id) {
+    for (list in chains.values) for (ent in list) if (ent.id !in initial) {
         if (ent.trafficEpoch != 0L) epochs[ent.id] = ent.trafficEpoch
-        TrafficTotals(rx = ent.rx, tx = ent.tx)
+        initial[ent.id] = TrafficTotals(rx = ent.rx, tx = ent.tx)
     }
     val excluded = (configMap?.get("inbounds") as? List<*>)
         ?.mapNotNull { (it as? Map<*, *>)?.get("tag") as? String }

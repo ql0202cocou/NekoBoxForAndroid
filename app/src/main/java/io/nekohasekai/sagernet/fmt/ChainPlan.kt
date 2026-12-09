@@ -392,6 +392,6 @@ internal fun probeExternalHop(
             createTempFile(prefix, ext).also { tempFiles.add(it) }
         }, settings)
     } finally {
-        tempFiles.forEach { runCatching { it.delete() } }
+        tempFiles.forEach { val _ = runCatching { it.delete() } }
     }
 }

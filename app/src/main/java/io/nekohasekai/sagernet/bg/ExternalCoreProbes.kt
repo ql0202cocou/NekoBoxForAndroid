@@ -85,7 +85,7 @@ suspend fun runCheckProcess(
         exit.complete(process.waitFor())
     }
     try {
-        runCatching { process.outputStream.close() }
+        val _ = runCatching { process.outputStream.close() }
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
         while (true) {
             val exitCode = withTimeoutOrNull(CHECK_POLL_MS) { exit.await() }
@@ -108,7 +108,7 @@ suspend fun runCheckProcess(
                 if (Build.VERSION.SDK_INT >= 26) process.destroyForcibly()
             }
         }
-        runCatching { process.inputStream.close() }
+        val _ = runCatching { process.inputStream.close() }
     }
 }
 

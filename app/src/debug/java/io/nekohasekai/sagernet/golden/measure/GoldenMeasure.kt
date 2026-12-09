@@ -274,7 +274,7 @@ object GoldenMeasure {
     // 绑定服务并等到连上；同一个连接一直用到 finish。状态变化由回调记下（回调在主线程上分发）
     private fun bind(): ISagerNetService {
         connection?.service?.let { return it }
-        connection?.let { runCatching { it.disconnect(app) } }
+        connection?.let { val _ = runCatching { it.disconnect(app) } }
         val latch = CountDownLatch(1)
         val conn = SagerConnection(SagerConnection.CONNECTION_ID_SHORTCUT)
         val callback = object : SagerConnection.Callback {
@@ -395,7 +395,7 @@ object GoldenMeasure {
         }
         result["stopped"] = true
         result["transitions"] = transitions.toList()
-        connection?.let { runCatching { it.disconnect(app) } }
+        connection?.let { val _ = runCatching { it.disconnect(app) } }
         connection = null
         requestedAtElapsed = -1L
         requestedAtWall = -1L

@@ -138,7 +138,9 @@ abstract class BoxInstance(
             checkExternalCores()
         } finally {
             // close() 可能早于 box 赋值；init 结束时再接手这个较晚创建的核心。
-            if (isClosed() && ::box.isInitialized) runCatching { box.close() }
+            if (isClosed() && ::box.isInitialized) {
+                val _ = runCatching { box.close() }
+            }
         }
     }
 

@@ -75,7 +75,7 @@ class GoldenTrialCorpusRegenerateTest {
                 val platform = scenario.platform(tempDir)
                 val configInput = scenario.configInput(mode, scenario.main(source), source, platform)
                 // 全部通过的平台上构建不该失败；失败时已发出的查询照样有效，所以不在这里断言
-                runCatching { buildConfig(configInput) { LocalSocksAuth.generate(Random(1)) } }
+                val _ = runCatching { buildConfig(configInput) { LocalSocksAuth.generate(Random(1)) } }
                 platform.trialQueries.map { (kind, json) -> kind to JsonParser.parseString(json) }
                     .filterTo(found) { (_, json) -> containsString(json, server) }
             }

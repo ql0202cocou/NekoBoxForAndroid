@@ -162,7 +162,7 @@ class BackupXhttpImportTest : UiTestBase() {
         assertEquals(listOf(1L, 99L), decoded.profiles!!.last().chainBean!!.proxies)
         assertEquals(99L, decoded.rules!!.single().outbound)
         for (attempt in listOf({ restore(2) }, { restore(99, unknown = true) })) {
-            val error = assertThrows(BackupIntegrityException::class.java) { attempt() }
+            val error = assertThrows(BackupIntegrityException::class.java) { val _ = attempt() }
             assertEquals(listOf(BackupIntegrity.Kind.CHAIN_MEMBER, BackupIntegrity.Kind.RULE_OUTBOUND), error.breaks.map { it.kind })
         }
     }

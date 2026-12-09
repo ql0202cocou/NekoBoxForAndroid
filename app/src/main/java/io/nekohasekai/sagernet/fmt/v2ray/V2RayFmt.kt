@@ -462,10 +462,10 @@ internal fun parseCsvVMess(csv: String): VMessBean {
             it.startsWith("obfs-path=") || it.contains("Host:") -> {
                 // each marker guarded on its own: substringAfter() without a match
                 // returns the whole field, which used to land in host/path
-                if (it.startsWith("obfs-path=")) runCatching {
+                if (it.startsWith("obfs-path=")) {
                     bean.path = it.substringAfter("obfs-path=\"").substringBefore("\"obfs")
                 }
-                if (it.contains("Host:")) runCatching {
+                if (it.contains("Host:")) {
                     bean.host = it.substringAfter("Host:").substringBefore("[")
                 }
             }

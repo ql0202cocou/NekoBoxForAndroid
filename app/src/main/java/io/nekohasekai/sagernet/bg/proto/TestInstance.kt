@@ -32,7 +32,7 @@ class TestInstance(profile: ProxyEntity, val link: String, private val timeout: 
                 // The test below runs on appScope and outlives the caller;
                 // close the instance so its box and plugin processes don't
                 // linger after the caller gave up. close() is idempotent.
-                runCatching { close() }
+                val _ = runCatching { close() }
             }
             // Dispatchers.IO, not Default: Libcore.urlTest blocks for seconds, and
             // connectionTestConcurrent would otherwise saturate Default — where

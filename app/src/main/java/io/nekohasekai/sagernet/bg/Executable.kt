@@ -78,7 +78,7 @@ object Executable {
     // 剩下的只有这次读取与 kill 之间的极短窗口。
     internal fun killVerified(handle: File, pid: Int, kill: (Int) -> Unit): Boolean {
         try {
-            File(handle, "stat").readText()
+            val _ = File(handle, "stat").readText()
         } catch (_: IOException) {
             return false
         }

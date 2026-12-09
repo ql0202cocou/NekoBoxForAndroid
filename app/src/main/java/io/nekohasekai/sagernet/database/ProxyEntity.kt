@@ -250,7 +250,7 @@ data class ProxyEntity(
                 File.createTempFile(prefix + "_", ".$ext", app.externalConfigDir).also { tempFiles.add(it) }
             }
         } finally {
-            tempFiles.forEach { runCatching { it.delete() } }
+            tempFiles.forEach { val _ = runCatching { it.delete() } }
         }
     }
 

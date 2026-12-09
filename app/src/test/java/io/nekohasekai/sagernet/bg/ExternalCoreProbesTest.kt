@@ -52,7 +52,7 @@ class ExternalCoreProbesTest {
 
     @After
     fun tearDown() {
-        servers.forEach { runCatching { it.close() } }
+        servers.forEach { val _ = runCatching { it.close() } }
     }
 
     private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
@@ -211,7 +211,7 @@ class ExternalCoreProbesTest {
             server.accept().use { socket ->
                 repeat(expectedHandshake.size) { socket.getInputStream().read() }
                 Thread.sleep(120)
-                runCatching { socket.getOutputStream().write(accepted) }
+                val _ = runCatching { socket.getOutputStream().write(accepted) }
             }
         }
         val target = LocalPortTarget(server.localPort, true, auth, alive())

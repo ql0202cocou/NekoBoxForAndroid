@@ -67,7 +67,7 @@ class StunActivity : ThemedActivity() {
                     binding.waitLayout.isVisible = false
                     binding.stunTest.isEnabled = true
                     testJob = null
-                    AlertDialog.Builder(this@StunActivity)
+                    val _ = AlertDialog.Builder(this@StunActivity)
                         .setTitle(R.string.error_title)
                         .setMessage(e.readableMessage)
                         .setPositiveButton(android.R.string.ok) { _, _ ->
