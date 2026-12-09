@@ -15,7 +15,10 @@ class ConfigurationSearch(private val fragment: ConfigurationFragment) : SearchV
         // 搜索框里的字记进 ViewModel：旋转与进程重建后据此把搜索框和列表过滤恢复原样
         fragment.model.searchQuery = query
         // 输入了字说明搜索框是展开的（含旋转后恢复出来的）：返回键先收起它
-        if (query.isNotEmpty()) searchViewBackCallback?.isEnabled = true
+        if (query.isNotEmpty()) {
+            searchViewBackCallback?.isEnabled = true
+            fragment.noteSearchPage()
+        }
         if (query.isEmpty()) {
             // 清空作用到每个分组页：滑到别的页时搜索框失焦收起才发出这次清空，
             // selectedGroup 此时已是新页，只清当前页的话原页留着搜索词，之后每次

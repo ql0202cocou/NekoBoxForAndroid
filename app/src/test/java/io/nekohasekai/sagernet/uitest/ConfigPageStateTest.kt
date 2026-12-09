@@ -326,6 +326,45 @@ class ConfigPageStateTest : UiBehaviorBase() {
         assertEquals("列表按搜索词过滤", listOf("Tokyo 01 VMess"), back.currentPage().names())
     }
 
+    // 切到后台再回来时各分组页也会 resume：搜索框里有字、分组页没换，不能把它的焦点抢走（失焦即收起并清空）
+    @Test
+    fun searchQueryKeptWhenReturningFromBackground() {
+        val main = openMain()
+        val config = main.config()
+        config.select(1)
+        val groupId = config.adapter.groupList[1].id
+        config.search("Sub | Hong")
+        config.searchView().requestFocus()
+        UiSettle.settle()
+
+        main.pause().stop()
+        UiSettle.settle()
+        main.start().resume()
+        UiSettle.settle()
+
+        assertEquals("搜索词保留", "Sub | Hong", config.model.searchQuery)
+        assertFalse("搜索框仍展开", config.searchView().isIconified)
+        assertEquals("列表仍按搜索词过滤", listOf("Sub | Hong Kong 01"), config.page(groupId).names())
+    }
+
+    // 翻到别的分组页才收起搜索：原页的过滤一并清掉
+    @Test
+    fun switchingGroupPageStillClearsTheSearch() {
+        val main = openMain()
+        val config = main.config()
+        val firstId = config.adapter.groupList[0].id
+        config.search("Tokyo")
+        config.searchView().requestFocus()
+        UiSettle.settle()
+        assertEquals(listOf("Tokyo 01 VMess"), config.page(firstId).names())
+
+        config.select(1)
+        UiSettle.settle()
+
+        assertEquals("搜索词清空", "", config.model.searchQuery)
+        assertTrue("原页不再按搜索词过滤", config.page(firstId).names().size > 1)
+    }
+
     // ---------------------------------------------------------------- 待写出的导出内容
 
     @Test

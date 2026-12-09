@@ -130,12 +130,28 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
         }
     }
 
-    // 旋转 / 进程重建后搜索框带着字恢复出来（SearchView 自己的视图状态），随后第一个分组页 resume 时的 requestFocus
-    // 会抢走它的焦点，触发「失焦收起」把搜索清掉。这一次不抢；之后用户滑到别的页，仍照旧抢焦点、收起搜索
-    private var keepSearchFocus = false
+    // 搜索框里有字时它所在的分组页（groupPager 的位置）。-1 表示还没记：搜索框带着字恢复出来（旋转 / 进程重建后，
+    // SearchView 自己的视图状态），以它恢复后第一次问的那一页为准
+    private var searchPagePosition = -1
 
-    /** 分组页 resume 时调用：这一次是否要把焦点留给恢复出来的搜索框（只管第一次） */
-    fun takeSearchFocusGuard(): Boolean = keepSearchFocus.also { keepSearchFocus = false }
+    /**
+     * 搜索框里的字变了（非空）时调用：记下此刻所在的分组页。只在页面 resumed 时记，那才是用户在输入；
+     * 视图状态恢复时搜索框先于 groupPager 恢复，那一刻的 currentItem 还不是恢复后的页
+     */
+    fun noteSearchPage() {
+        if (isResumed && ::groupPager.isInitialized) searchPagePosition = groupPager.currentItem
+    }
+
+    /**
+     * 分组页 resume 时调用：是否把焦点留给搜索框。分组页 resume 时会 requestFocus，搜索框随之失焦、收起并清空，
+     * 这只该发生在用户翻到别的分组页时。切到后台再回来、从别的页面返回、旋转 / 进程重建后各页同样会 resume，
+     * 搜索框里有字、分组页又没换，就把焦点留给它
+     */
+    fun keepsSearchFocus(): Boolean {
+        if (model.searchQuery.isEmpty() || !::groupPager.isInitialized) return false
+        if (searchPagePosition == -1) searchPagePosition = groupPager.currentItem
+        return searchPagePosition == groupPager.currentItem
+    }
 
     /** 当前选中的分组页能否播错位入场：用户切过分组，或本页不是经转场进入的 */
     fun allowsEnterAnimation(): Boolean = model.pageSelections > 1 || enterTransition == null
@@ -168,7 +184,6 @@ class ConfigurationFragment : ToolbarFragment(R.layout.layout_group_list),
         }
 
         search.setup(toolbar.findViewById<SearchView>(R.id.action_search))
-        keepSearchFocus = model.searchQuery.isNotEmpty()
 
         groupPager = view.findViewById(R.id.group_pager)
         tabLayout = view.findViewById(R.id.group_tab)

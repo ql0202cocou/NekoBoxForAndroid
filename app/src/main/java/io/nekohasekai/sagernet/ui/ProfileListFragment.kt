@@ -169,7 +169,7 @@ class ProfileListFragment : Fragment() {
         // 第一次可见才读库；旋转后的新页面里 ViewModel 已有列表，不会再读
         profileModel.start(parentConfiguration?.model?.searchQuery.orEmpty())
         checkOrderMenu()
-        if (parentConfiguration?.takeSearchFocusGuard() != true) configurationListView.requestFocus()
+        if (parentConfiguration?.keepsSearchFocus() != true) configurationListView.requestFocus()
         playEnterAnimationOnce()
         (parentFragment as? ConfigurationFragment)?.updateAppBarLift()
     }
