@@ -54,7 +54,7 @@ REPORT="$TMP/report.txt"
 # 只跑这一个测试类；--rerun 让输入没变时也真的执行，环境变量不算任务输入
 set +e
 NEKO_GOLDEN_ACTUAL="$ACTUAL" NEKO_GOLDEN_EXPECTED="$EXPECTED" NEKO_GOLDEN_REPORT="$REPORT" NEKO_GOLDEN_SCOPE="$SCOPE" \
-  ./gradlew app:testOssDebugUnitTest \
+  ./gradlew --no-daemon app:testOssDebugUnitTest \
   --tests 'io.nekohasekai.sagernet.golden.GoldenCompareBaselineTest' \
   --rerun --console=plain
 STATUS=$?

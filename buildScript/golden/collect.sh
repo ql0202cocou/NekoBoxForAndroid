@@ -89,7 +89,7 @@ APK_MODE=prebuilt
 if [ "$BUILD" = 1 ]; then
   APK_MODE=built
   echo ">> building oss debug APK"
-  ./gradlew -q app:assembleOssDebug
+  ./gradlew --no-daemon -q app:assembleOssDebug
 fi
 golden_select_apk
 XRAY_PACKAGED=$(unzip -p "$APK" "lib/$ABI/libxray.so" | shasum -a 256 | awk '{print $1}')

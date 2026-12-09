@@ -104,7 +104,7 @@ RAW="$OUT/raw"
 
 if [ "$BUILD" = 1 ]; then
   echo ">> building oss debug APK"
-  ./gradlew -q app:assembleOssDebug
+  ./gradlew --no-daemon -q app:assembleOssDebug
 fi
 golden_select_apk
 golden_check_other_session golden-collect.owned
