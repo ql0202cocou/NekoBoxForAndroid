@@ -24,18 +24,18 @@ okhttp = "5.5.1"
 snakeyaml = "2.7"
 material-about = "3.2.0-rc01"
 process-phoenix = "3.0.0"
-kryo = "5.6.2"
-guava = "33.7.2-android"
+kryo = "5.7.1"
+guava = "33.8.0-android"
 recyclerview-fastscroll = "2.0.1"
 desugar-jdk-libs = "2.1.5"
 junit = "4.13.2"
 # 只用于单测：在 JVM 上执行 Room 数据库迁移（SagerDatabaseMigrationTest）
-sqlite-jdbc = "3.53.4.0"
+sqlite-jdbc = "3.54.1.0"
 # 只用于单测：UI 测试基线（Robolectric 跑页面，Roborazzi 只用库做截图比较，不用它的 Gradle 插件）
-robolectric = "4.17"
-roborazzi = "1.77.0"
-# Robolectric 4.17 的 SDK 35 运行时（DefaultSdkProvider 的 15-robolectric-13954326-i7）；经 Gradle 下载并校验，测试离线读取
-robolectric-android-all = "15-robolectric-13954326-i7"
+robolectric = "4.18.1"
+roborazzi = "1.81.0"
+# Robolectric 4.18.1 的 SDK 35 运行时（DefaultSdkProvider 的 15-robolectric-14663667-2-i7）；经 Gradle 下载并校验，测试离线读取
+robolectric-android-all = "15-robolectric-14663667-2-i7"
 
 [libraries]
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
